@@ -44,14 +44,15 @@ import * as readiness from './runtime/readiness.js';
 import * as lifecycle from './runtime/lifecycle.js';
 import * as diagnostics from './runtime/diagnostics.js';
 import * as freeze from './runtime/freeze.js';
+import { trustedDracoDecoderConfiguration } from './runtime/dracoWorkers.js';
 
 // Point Babylon’s Draco loader at local folder for offline use
 BABYLON.DracoCompression.Configuration = {
-  decoder: {
+  decoder: trustedDracoDecoderConfiguration({
     wasmUrl: './draco/draco_wasm_wrapper_gltf.js',
     wasmBinaryUrl: './draco/draco_decoder_gltf.wasm',
     fallbackUrl: './draco/draco_decoder_gltf.js',
-  },
+  }),
 };
 
 const optionalBabylonDeps = { earcut, FlowGraphLog10Block };

@@ -69,12 +69,14 @@ function loadModuleEntriesByScript(html, fileName) {
   return preloaded.replace('</body>', `${loader}\n</body>`);
 }
 
+const TRUSTED_TYPES_POLICY = "require-trusted-types-for 'script'; trusted-types default";
+
 // `frame-ancestors` is only enforced from HTTP headers (ignored in CSP meta tags).
 // Browsers that support 'strict-dynamic' ignore 'self' and the Tag Manager host; they are a
 // fallback for browsers that don't.
 function productionMetaPolicy(pageScriptHashes) {
   const scriptHashes = [...new Set(pageScriptHashes)].join(' ');
-  return `default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' ${scriptHashes} 'strict-dynamic' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com; font-src 'self' data:; connect-src 'self' https: https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://stats.g.doubleclick.net; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; manifest-src 'self'`;
+  return `default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' ${scriptHashes} 'strict-dynamic' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com; font-src 'self' data:; connect-src 'self' https: https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://stats.g.doubleclick.net; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; manifest-src 'self'; ${TRUSTED_TYPES_POLICY}`;
 }
 
 let productionHeaderPolicy = null;
@@ -84,6 +86,7 @@ let productionHeaderPolicy = null;
 const CSP_DEV_META_POLICY =
   "default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: ws:; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; manifest-src 'self'";
 const CSP_DEV_POLICY = `${CSP_DEV_META_POLICY}; frame-ancestors 'self'`;
+const CSP_DEV_INDEX_META_POLICY = `${CSP_DEV_META_POLICY}; ${TRUSTED_TYPES_POLICY}`;
 const CSP_META_PLACEHOLDER = '__FLOCK_CSP_META__';
 
 // An Origin that will not parse is not this server's.
@@ -110,7 +113,7 @@ export default {
       transformIndexHtml: {
         order: 'pre',
         handler(html, ctx) {
-          return ctx.server ? html.replaceAll(CSP_META_PLACEHOLDER, CSP_DEV_META_POLICY) : html;
+          return ctx.server ? html.replaceAll(CSP_META_PLACEHOLDER, CSP_DEV_INDEX_META_POLICY) : html;
         },
       },
       generateBundle(_options, bundle) {

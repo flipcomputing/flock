@@ -6,6 +6,22 @@
       http-equiv="Content-Security-Policy"
       content="__FLOCK_CSP_META__"
     />
+    <script>
+      if (window.trustedTypes && trustedTypes.createPolicy) {
+        const allowedScriptUrl = (value) => {
+          try {
+            const url = new URL(value, document.baseURI);
+            return url.origin === location.origin || url.origin === 'https://www.googletagmanager.com';
+          } catch {
+            return false;
+          }
+        };
+        trustedTypes.createPolicy('default', {
+          createHTML: (value, _type, sink) => (sink === 'DOMParser parseFromString' ? value : null),
+          createScriptURL: (value) => (allowedScriptUrl(value) ? value : null),
+        });
+      }
+    </script>
     <title>Flock XR - Creative coding in 3D</title>
     <meta
       name="description"
