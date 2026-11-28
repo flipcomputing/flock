@@ -18,11 +18,28 @@ import { resetLiveEditsForRun } from '../ui/blockmesh.js';
 import { javascriptGenerator } from 'blockly/javascript';
 import { workspace } from './blocklyinit.js';
 import { generateWorkspaceCode } from '../blocks/sectionContainment.js';
+import { compileBlocks } from '../runtime/engine/run.js';
 import { showStatus, clearStatus } from '../ui/status.js';
 import { translate } from './translation.js';
 import { isMac } from '../accessibility/keyboardui.js';
 
 let isExecuting = false;
+
+const ENGINES = ['blocks', 'sandbox'];
+
+// ?engine=sandbox (or localStorage flockEngine) runs generated code in the SES
+// sandbox instead of the block engine.
+function selectedEngine() {
+  const param = new URLSearchParams(window.location.search).get('engine');
+  if (ENGINES.includes(param)) return param;
+  try {
+    const stored = localStorage.getItem('flockEngine');
+    if (ENGINES.includes(stored)) return stored;
+  } catch {
+    // Storage can be unavailable; use the default.
+  }
+  return 'blocks';
+}
 
 const ENGINE_READY_TIMEOUT_MS = 10000;
 
@@ -73,8 +90,16 @@ export async function executeCode(options = {}) {
       // Inside the try: a generator throw would escape with gizmos already disposed.
       // The code we're about to generate bakes current block values — nothing stale.
       resetLiveEditsForRun();
-      const code = generateWorkspaceCode(workspace, javascriptGenerator);
-      await flock.runCode(code, { ...options, startCamera: editorPose });
+      const program = selectedEngine() === 'blocks' ? compileBlocks(workspace) : null;
+      if (program && !program.unsupported.length) {
+        await flock.runBlocks(program, { ...options, startCamera: editorPose });
+      } else {
+        if (program) {
+          console.info('Block engine: not yet supported:', program.unsupported.join(', '));
+        }
+        const code = generateWorkspaceCode(workspace, javascriptGenerator);
+        await flock.runCode(code, { ...options, startCamera: editorPose });
+      }
     } catch (error) {
       // An aborted run (Play pressed again) is not a failure: skip the banner and the gizmo/debug
       // restore below. A real failure falls through so the editor UI that
