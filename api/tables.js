@@ -12,6 +12,46 @@ function allTables() {
   return flock.tables;
 }
 
+const tableObservers = new Set();
+let pendingChanges = null;
+
+export function observeTables(callback) {
+  tableObservers.add(callback);
+  return () => tableObservers.delete(callback);
+}
+
+export function liveTable(name) {
+  return flock?.tables?.get(name) ?? null;
+}
+
+export function resetTables() {
+  flock.tables = new Map();
+  changed(null);
+}
+
+function flushChanges() {
+  const names = pendingChanges;
+  pendingChanges = null;
+  for (const callback of [...tableObservers]) {
+    for (const name of names) {
+      try {
+        callback(name);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
+}
+
+function changed(name) {
+  if (tableObservers.size === 0) return;
+  if (!pendingChanges) {
+    pendingChanges = new Set();
+    queueMicrotask(flushChanges);
+  }
+  pendingChanges.add(name);
+}
+
 function cellValue(value) {
   if (typeof value === 'string' || typeof value === 'boolean') return value;
   if (typeof value === 'number') return Number.isFinite(value) ? value : '';
@@ -547,6 +587,29 @@ export const flockTables = {
     return table ? table.rows.length : 0;
   },
 };
+
+for (const key of [
+  'createTable',
+  'addTableRow',
+  'insertTableRow',
+  'setTableRow',
+  'addTableColumn',
+  'linkTableColumn',
+  'deleteTableColumn',
+  'deleteTableRow',
+  'deleteAllTableRows',
+  'setTableValue',
+  'setTableColumn',
+  'sortTable',
+  'shuffleTable',
+]) {
+  const method = flockTables[key];
+  flockTables[key] = function (name, ...rest) {
+    const result = method.call(this, name, ...rest);
+    changed(name);
+    return result;
+  };
+}
 
 export function isTableRow(value) {
   return (

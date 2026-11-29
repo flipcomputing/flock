@@ -326,8 +326,42 @@
   font-size: 13px;
 }
 
-.table-editor-problem[hidden] {
+.table-editor-problem[hidden],
+.table-editor-message[hidden],
+.table-editor-button[hidden] {
   display: none;
+}
+
+.table-editor-views {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.table-editor-views .table-editor-text-button[aria-pressed='true'] {
+  color: var(--color-text-on-primary);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+@keyframes table-editor-changed {
+  from {
+    box-shadow: inset 0 0 0 3px var(--color-primary);
+  }
+  to {
+    box-shadow: inset 0 0 0 3px transparent;
+  }
+}
+
+.table-editor-grid td.table-editor-changed {
+  animation: table-editor-changed 0.8s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-editor-grid td.table-editor-changed {
+    animation: none;
+  }
 }
 
 .table-editor-grid td.table-editor-colour {

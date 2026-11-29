@@ -3,6 +3,7 @@ import * as BABYLON_GUI from '@babylonjs/gui/2D/index.js';
 import * as BABYLON_EXPORT from '@babylonjs/serializers';
 import { flockRuntimeUrl } from './urls.js';
 import { getManifold } from '../api/shapes';
+import { resetTables } from '../api/tables.js';
 import { parkFallenBodies, releaseShape } from '../api/physics.js';
 import {
   getMicrobitManager,
@@ -920,7 +921,7 @@ export const flockLifecycle = {
 
     // Reset scene-wide state
     flock.events = new Map();
-    flock.tables = new Map();
+    resetTables();
     flock.modelCache = {};
     flock.globalSounds = [];
     flock.modelsBeingLoaded = {};

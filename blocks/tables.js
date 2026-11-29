@@ -3,7 +3,7 @@ import { loops } from 'blockly/blocks';
 import '@blockly/field-date';
 import './fieldTimes.js';
 import { DEFAULT_EMOJI } from './fieldEmoji.js';
-import { getHelpUrlFor } from './blocks.js';
+import { getHelpUrlFor, registerBlockHandler } from './blocks.js';
 import { nextVariableName } from './variableNames.js';
 import { translate, getTooltip } from '../main/translation.js';
 import { normaliseDate, normaliseMoney, uniqueColumnNames } from '../api/tables.js';
@@ -522,6 +522,19 @@ function setupStartData() {
   this.getInput('DATA')
     .appendField(makeTableDataField(openEditor), TABLE_DATA_FIELD_NAME)
     .appendField(new Blockly.FieldLabel(''), 'ROW_COUNT');
+  if (!this.isInFlyout) {
+    registerBlockHandler(this, () => {
+      if (this.disposed) return;
+      const list = this.getInputTargetBlock('COLUMNS');
+      if (list?.type !== 'lists_create_with' || list.getInputsInline()) return;
+      Blockly.Events.disable();
+      try {
+        list.setInputsInline(true);
+      } finally {
+        Blockly.Events.enable();
+      }
+    });
+  }
   this.saveExtraState = () => saveStartData(this);
   this.loadExtraState = (state) => {
     loadStartData(this, state);

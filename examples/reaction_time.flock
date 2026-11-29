@@ -219,13 +219,37 @@
                                 "TEXT": "Milliseconds"
                               }
                             }
+                          },
+                          "ADD2": {
+                            "shadow": {
+                              "type": "text",
+                              "fields": {
+                                "TEXT": "Colour"
+                              }
+                            }
                           }
                         },
                         "extraState": {
-                          "itemCount": 2
+                          "itemCount": 3
                         }
                       }
                     }
+                  },
+                  "extraState": {
+                    "columns": [
+                      "Try",
+                      "Milliseconds",
+                      "Colour"
+                    ],
+                    "rows": [],
+                    "types": [
+                      [
+                        "Colour",
+                        {
+                          "type": "color"
+                        }
+                      ]
+                    ]
                   },
                   "next": {
                     "block": {

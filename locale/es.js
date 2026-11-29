@@ -1664,7 +1664,15 @@ export default {
   table_edit_data: 'Editar datos de la tabla', // ai
   table_editor_row_count_one: '1 fila', // ai
   table_editor_row_count: '%1 filas', // ai
-  table_editor_title: 'Datos iniciales de %1', // ai
+  table_editor_view: 'Mostrar', // ai
+  table_editor_view_start: 'Datos iniciales', // ai
+  table_editor_view_now: 'Ahora', // ai
+  table_editor_live_note:
+    'Datos del proyecto en ejecución: %1. Esta vista no se puede cambiar. Para cambiar los datos con los que empieza el proyecto, elige Datos iniciales.', // ai
+  table_editor_live_not_made: 'El proyecto todavía no ha creado esta tabla.', // ai
+  table_editor_live_no_columns: 'Esta tabla no tiene columnas.', // ai
+  table_editor_keys_now: 'Usa las flechas para moverte entre las celdas.', // ai
+  table_editor_showing_now: 'Los datos cambiaron. Ahora se muestran los datos actuales.', // ai
   table_editor_close: 'Cerrar', // ai
   table_editor_resize: 'Cambiar tamaño. Usa las flechas para hacer el editor más grande o más pequeño.', // ai
   table_editor_add_row: 'Añadir fila debajo', // ai
