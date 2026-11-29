@@ -396,7 +396,7 @@ export default {
   print_text: 'imprimir %1 por %2 segundos %3', // human
   subtitle: 'subtítulo %1 por %2 segundos', // ai
   say: 'decir %1 por %2 s %3 \ntexto %4 en: %5 alfa %6 tamaño %7 %8 %9', // human
-  table_create: 'crear tabla %1 con columnas %2', // ai
+  table_create: 'crear tabla %1 %2 %3', // ai
   table_add_row: 'añadir fila a %1 %2 %3 %4 %5', // ai
   table_add_row_end_option: 'al final', // ai
   table_add_row_at_option: 'en la fila', // ai

@@ -519,7 +519,7 @@ function setupStartData() {
   const openEditor = () => {
     if (!block.isInFlyout) openTableEditor(block);
   };
-  this.appendDummyInput('DATA')
+  this.getInput('DATA')
     .appendField(makeTableDataField(openEditor), TABLE_DATA_FIELD_NAME)
     .appendField(new Blockly.FieldLabel(''), 'ROW_COUNT');
   this.saveExtraState = () => saveStartData(this);
@@ -584,6 +584,7 @@ export function defineTableBlocks() {
     (block) => ({
       args0: [
         { type: TABLE_FIELD, name: 'VAR', variable: nextVariableName(block, 'table') },
+        { type: 'input_end_row', name: 'DATA' },
         { type: 'input_value', name: 'COLUMNS', check: 'Array' },
       ],
       previousStatement: null,

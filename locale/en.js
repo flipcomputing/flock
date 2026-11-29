@@ -438,7 +438,7 @@ export default {
   print_text: 'print %1 for %2 seconds %3',
   subtitle: 'subtitle %1 for %2 seconds',
   say: 'say %1 for %2 s %3 \ntext: %4 on: %5 alpha: %6 size: %7 %8 %9',
-  table_create: 'create table %1 with columns %2',
+  table_create: 'create table %1 %2 %3',
   table_add_row: 'add row to %1 %2 %3 %4 %5',
   table_add_row_end_option: 'at end',
   table_add_row_at_option: 'at row',
