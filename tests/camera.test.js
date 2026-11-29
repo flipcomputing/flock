@@ -692,6 +692,24 @@ export function runCameraTests(flock) {
         expect(offset.up).to.be.closeTo(30, 1e-3);
       });
 
+      it('should switch to a camera rig that shares its name with a scene camera', async function () {
+        const clash = new flock.BABYLON.FreeCamera('camClash', flock.BABYLON.Vector3.Zero(), flock.scene);
+        try {
+          const { name, camera } = await addCamera('camClash', {
+            type: 'orbit',
+            target: '__origin__',
+            distance: 10,
+          });
+          expect(name).to.equal('camClash');
+
+          await flock.switchCamera(name);
+
+          expect(flock.scene.activeCamera === camera).to.be.true;
+        } finally {
+          clash.dispose();
+        }
+      });
+
       it('should not dispose an active rig camera when a follow camera is attached', async function () {
         const targetId = 'camAttachTarget';
         await flock.createBox(targetId, { width: 1, height: 1, depth: 1, position: [0, 0, 0] });

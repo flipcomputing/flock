@@ -654,6 +654,10 @@ export const flockCamera = {
   async _resolveCamera(name) {
     const scene = flock.scene;
     if (!scene || !name) return null;
+    const rigFrame = scene.getMeshByName(name);
+    if (rigFrame?.metadata?.shape === 'camera' && rigFrame.metadata.cameraReady) {
+      return await rigFrame.metadata.cameraReady;
+    }
     const namedCamera = scene.getCameraByName(name);
     if (namedCamera && !namedCamera.metadata?.cameraRig) return namedCamera;
 
