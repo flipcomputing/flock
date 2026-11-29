@@ -1672,6 +1672,8 @@ export default {
   table_editor_add_column: 'Añadir columna a la derecha', // ai
   table_editor_delete_column: 'Borrar columna', // ai
   table_editor_clear_cell: 'Vaciar celda', // ai
+  table_editor_select_all: 'Seleccionar todo', // ai
+  table_editor_clear_all: 'Vaciar todas las celdas', // ai
   table_editor_row_header: 'Fila', // ai
   table_editor_new_column: 'Columna', // ai
   table_editor_column_name: 'Nombre de la columna', // ai
@@ -1687,6 +1689,7 @@ export default {
   table_editor_column_added: 'Columna %1 añadida', // ai
   table_editor_column_deleted: 'Columna %1 borrada', // ai
   table_editor_cell_cleared: 'Celda vaciada', // ai
+  table_editor_all_cleared: 'Todas las celdas vaciadas', // ai
   table_editor_column_moved: 'Columna %1 movida', // ai
   table_editor_export_csv: 'Guardar como archivo CSV', // ai
   table_editor_csv_saved: 'Archivo CSV guardado', // ai

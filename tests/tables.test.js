@@ -2461,6 +2461,50 @@ export function runTablesTests(flock) {
         }
       });
 
+      it('selects everything from the corner cell and clears the cells in one undo step', async function () {
+        const creator = load(
+          { columns: ['Name', 'Height'], rows: [['Burj', 828], ['Shard', 310]] },
+          'Name',
+          'Height'
+        );
+        openTableEditor(creator);
+        const panel = document.querySelector('.table-editor');
+        try {
+          const corner = panel.querySelector('[data-row="-2"][data-column="-1"]');
+          expect(corner.getAttribute('aria-label')).to.equal('Select all');
+          corner.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }));
+          expect(document.activeElement).to.equal(corner);
+          const cells = panel.querySelectorAll('.table-editor-grid tbody td[data-row]');
+          const selected = panel.querySelectorAll('.table-editor-grid [aria-selected="true"]');
+          expect(selected.length).to.equal(cells.length);
+          const clearButton = [...panel.querySelectorAll('.table-editor-button')].find(
+            (button) => button.getAttribute('aria-label') === 'Clear all cells'
+          );
+          expect(clearButton).to.not.equal(undefined);
+          corner.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+          expect(columnTexts(creator)).to.deep.equal(['Name', 'Height']);
+          expect(startRows(creator)).to.deep.equal([
+            ['', ''],
+            ['', ''],
+          ]);
+          expect(document.activeElement.dataset.column).to.equal('-1');
+          await undo();
+          expect(startRows(creator)).to.deep.equal([
+            ['Burj', 828],
+            ['Shard', 310],
+          ]);
+          const first = panel.querySelector('[data-row="0"][data-column="0"]');
+          first.focus();
+          first.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+          expect(document.activeElement.dataset.column).to.equal('-1');
+          expect(document.activeElement.dataset.row).to.equal('-2');
+          first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+          expect(document.activeElement.textContent).to.equal('A');
+        } finally {
+          panel.hidden = true;
+        }
+      });
+
       it('drops an edit when the rows change under it and resizes from the keyboard', async function () {
         const creator = load({ columns: ['Name'], rows: [['a'], ['b'], ['c']] }, 'Name');
         openTableEditor(creator);

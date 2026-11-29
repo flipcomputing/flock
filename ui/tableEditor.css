@@ -204,6 +204,10 @@
   touch-action: none;
 }
 
+.table-editor-grid .table-editor-letters .table-editor-corner[data-row] {
+  cursor: pointer;
+}
+
 .table-editor-grid .table-editor-letters th {
   font-weight: normal;
   text-align: center;
@@ -272,7 +276,6 @@
   outline: none;
 }
 
-.table-editor-hint,
 .table-editor-message {
   margin: 0;
   font-size: 13px;

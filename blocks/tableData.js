@@ -198,6 +198,14 @@ export function setStartCell(block, row, column, text) {
   return added ? { added } : {};
 }
 
+export function clearStartCells(block) {
+  const current = editable(block);
+  if (!current) return false;
+  const rows = current.rows.map((row) => row.map(() => ''));
+  inGroup(() => writeStartData(block, current.columns, rows));
+  return true;
+}
+
 export function insertStartRow(block, index) {
   const current = editable(block);
   if (!current) return;

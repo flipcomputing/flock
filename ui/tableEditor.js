@@ -19,6 +19,7 @@ import {
   tableToCsv,
 } from '../main/tableCsv.js';
 import {
+  clearStartCells,
   deleteStartColumn,
   deleteStartRow,
   insertStartColumn,
@@ -245,7 +246,7 @@ class TableEditor {
     };
 
     this.title = h('h2', { id: 'tableEditorTitle', class: 'table-editor-title' });
-    this.hint = h('p', { id: 'tableEditorHint', class: 'table-editor-hint' });
+    this.hint = h('p', { id: 'tableEditorHint', class: 'sr-only' });
     this.message = h('p', { class: 'table-editor-message' });
     this.problem = h('p', { class: 'table-editor-problem', hidden: true });
     this.status = h('div', { class: 'sr-only', 'aria-live': 'polite' });
@@ -412,7 +413,7 @@ class TableEditor {
       row: clamp(this.active.row, LETTER_ROW, lastRow),
       column: clamp(this.active.column, -1, Math.max(0, (this.columns?.length ?? 0) - 1)),
     };
-    if (this.active.row < 0 && this.active.column < 0) this.active.column = 0;
+    if (this.active.row === NAME_ROW && this.active.column < 0) this.active.column = 0;
 
     if (this.panel && JSON.stringify(this.specs[this.panel.column]) !== this.panel.signature) {
       this.panel = null;
@@ -451,10 +452,14 @@ class TableEditor {
         'aria-colindex': 1,
         'aria-label': label,
       });
+    const selectAll = cell('th', 'columnheader', LETTER_ROW, -1, '');
+    selectAll.classList.add('table-editor-corner');
+    selectAll.setAttribute('aria-label', translate('table_editor_select_all'));
+    selectAll.title = translate('table_editor_select_all');
     const letters = h(
       'tr',
       { role: 'row', 'aria-rowindex': 1, class: 'table-editor-letters' },
-      corner(null),
+      selectAll,
       this.columns.map((_, c) => cell('th', 'columnheader', LETTER_ROW, c, columnLetter(c)))
     );
     const names = h(
@@ -548,11 +553,13 @@ class TableEditor {
     }
     const { row, column } = this.active;
     const selected =
-      column < 0
-        ? [this.grid.querySelector(`tbody tr[aria-rowindex="${row + this.headerRows() + 1}"]`)]
-        : row === LETTER_ROW
-          ? this.grid.querySelectorAll(`[data-column="${column}"]`)
-          : [];
+      row === LETTER_ROW && column < 0
+        ? this.grid.querySelectorAll('tbody td[data-row]')
+        : column < 0
+          ? [this.grid.querySelector(`tbody tr[aria-rowindex="${row + this.headerRows() + 1}"]`)]
+          : row === LETTER_ROW
+            ? this.grid.querySelectorAll(`[data-column="${column}"]`)
+            : [];
     for (const element of selected) {
       element?.setAttribute('aria-selected', 'true');
       element?.classList.add('table-editor-selected');
@@ -582,11 +589,13 @@ class TableEditor {
     for (const [name, off] of Object.entries(disabled)) this.buttons[name].disabled = off;
     this.label(
       'delete',
-      column < 0
-        ? 'table_editor_delete_row'
-        : row < 0
-          ? 'table_editor_delete_column'
-          : 'table_editor_clear_cell'
+      row === LETTER_ROW && column < 0
+        ? 'table_editor_clear_all'
+        : column < 0
+          ? 'table_editor_delete_row'
+          : row < 0
+            ? 'table_editor_delete_column'
+            : 'table_editor_clear_cell'
     );
   }
 
@@ -606,7 +615,7 @@ class TableEditor {
 
   setActive(row, column) {
     this.cellAt(this.active.row, this.active.column)?.setAttribute('tabindex', '-1');
-    this.active = { row, column: row < 0 ? Math.max(0, column) : column };
+    this.active = { row, column: row === NAME_ROW ? Math.max(0, column) : column };
     this.cellAt(this.active.row, this.active.column)?.setAttribute('tabindex', '0');
     this.showSelection();
     this.updateButtons();
@@ -864,8 +873,14 @@ class TableEditor {
     if (Object.hasOwn(moves, event.key) && !event.altKey && !event.shiftKey) {
       event.preventDefault();
       const [r, c] = moves[event.key];
-      const nextRow = clamp(r, LETTER_ROW, lastRow);
-      this.setActive(nextRow, clamp(c, nextRow < 0 ? 0 : -1, lastColumn));
+      let nextRow = clamp(r, LETTER_ROW, lastRow);
+      if (nextRow === NAME_ROW && c < 0) nextRow = r < row || lastRow < 0 ? LETTER_ROW : 0;
+      this.setActive(nextRow, clamp(c, nextRow === NAME_ROW ? 0 : -1, lastColumn));
+      return;
+    }
+    if (mod && !event.altKey && event.key.toLowerCase() === 'a') {
+      event.preventDefault();
+      this.setActive(LETTER_ROW, -1);
       return;
     }
     if (event.key === 'Enter' || event.key === 'F2') {
@@ -902,6 +917,7 @@ class TableEditor {
     if (this.editing) this.finishEdit(true);
     this.setActive(row, column);
     this.pressed = this.opensOnClick(row, column) ? { row, column } : null;
+    if (row === LETTER_ROW && column < 0) return;
     if (row === LETTER_ROW || column < 0) this.startDrag(event);
     else if (again && !this.opensOnClick(row, column)) this.startEdit();
   }
@@ -1375,9 +1391,17 @@ class TableEditor {
 
   deleteSelection() {
     const { row, column } = this.active;
-    if (column < 0) this.deleteRow();
+    if (row === LETTER_ROW && column < 0) this.clearAll();
+    else if (column < 0) this.deleteRow();
     else if (row === LETTER_ROW) this.deleteColumn();
     else if (row >= 0) this.clearCell();
+  }
+
+  clearAll() {
+    if (!clearStartCells(this.liveBlock())) return;
+    this.render();
+    this.setActive(LETTER_ROW, -1);
+    this.announce(translate('table_editor_all_cleared'));
   }
 
   clearCell() {
@@ -1446,7 +1470,7 @@ class TableEditor {
     const items = () =>
       axis === 'row'
         ? [...this.grid.querySelectorAll('tbody tr')]
-        : [...this.grid.querySelectorAll(`[data-row="${LETTER_ROW}"]`)];
+        : [...this.grid.querySelectorAll(`[data-row="${LETTER_ROW}"]:not([data-column="-1"])`)];
     const clearMarks = () => {
       for (const marked of this.grid.querySelectorAll('[data-drop]')) {
         marked.removeAttribute('data-drop');
