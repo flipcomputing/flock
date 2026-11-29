@@ -3229,6 +3229,21 @@ export function runTablesTests(flock) {
         });
       });
 
+      it('keeps a tally format on number columns only', function () {
+        const creator = load(['Count'], { columns: ['Count'], rows: [[3]] });
+        configureStartColumn(creator, 0, { type: 'number', format: 'tally' });
+        expect(startColumnSpecs(creator)[0]).to.deep.equal({
+          name: 'Count',
+          type: 'number',
+          format: 'tally',
+        });
+        configureStartColumn(creator, 0, { type: 'number', format: undefined });
+        expect(startColumnSpecs(creator)[0]).to.deep.equal({ name: 'Count', type: 'number' });
+        configureStartColumn(creator, 0, { type: 'text', format: 'tally' });
+        expect(startColumnSpecs(creator)[0]).to.deep.equal({ name: 'Count', type: 'text' });
+        expect(startRows(creator)).to.deep.equal([['3']]);
+      });
+
       it('forgets the type of a deleted column', function () {
         const creator = load(['Name', 'Height'], {
           columns: ['Name', 'Height'],

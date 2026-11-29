@@ -403,7 +403,13 @@ export function configureStartColumn(block, index, settings) {
           : distinctValues(current.rows.map((row) => row[index]))))
       : undefined;
   const currency = settings.currency ?? before.currency ?? translate('table_default_currency');
-  const after = { type, currency: type === 'money' ? currency : undefined, values };
+  const format = 'format' in settings ? settings.format : before.format;
+  const after = {
+    type,
+    currency: type === 'money' ? currency : undefined,
+    format: type === 'number' ? format : undefined,
+    values,
+  };
   const typeChanged = !sameType(before, after) || renames.size > 0;
   if (name === oldName && !typeChanged) return null;
   return inGroup(() => {

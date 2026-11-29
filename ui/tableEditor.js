@@ -2,6 +2,7 @@ import * as Blockly from 'blockly';
 import { translate } from '../main/translation.js';
 import { h, svgIcon } from './dom.js';
 import {
+  NUMBER_FORMATS,
   liveTable,
   normaliseDate,
   normaliseDateTime,
@@ -10,6 +11,7 @@ import {
 } from '../api/tables.js';
 import { cellText, colourRgb, textColourOn } from './tableCellText.js';
 import { createEmojiPicker } from './emojiPicker.js';
+import { isTally, tallyCount, tallySvg } from './tallyMarks.js';
 import { saveBlob } from '../main/saveFile.js';
 import { holdAutosave } from '../main/autosaveHold.js';
 import {
@@ -148,6 +150,7 @@ const warningIcon = () =>
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
 function typeLabel(spec) {
+  if (isTally(spec)) return translate('table_column_type_tally');
   if (spec?.type !== 'money') return baseTypeName(spec?.type ?? '');
   const symbol = currencyOptions().find(([, code]) => code === spec.currency)?.[0];
   return translate('table_column_type_money_in').replace('%1', symbol ?? spec.currency);
@@ -661,7 +664,12 @@ class TableEditor {
   }
 
   redecorate(element, row, column, value) {
-    element.classList.remove('table-editor-invalid', 'table-editor-emoji', 'table-editor-colour');
+    element.classList.remove(
+      'table-editor-invalid',
+      'table-editor-emoji',
+      'table-editor-colour',
+      'table-editor-tally-cell'
+    );
     for (const name of ['aria-invalid', 'aria-description', 'aria-label']) {
       element.removeAttribute(name);
     }
@@ -683,6 +691,12 @@ class TableEditor {
       return element;
     }
     if (spec?.type === 'emoji' && value !== '') element.classList.add('table-editor-emoji');
+    const tally = isTally(spec) ? tallyCount(value) : null;
+    if (tally !== null) {
+      element.replaceChildren(tallySvg(tally));
+      element.classList.add('table-editor-tally-cell');
+      element.setAttribute('aria-label', String(tally));
+    }
     if (spec?.type === 'color' && value !== '') {
       const text = textColourOn(value);
       element.style.background = value;
@@ -1230,6 +1244,15 @@ class TableEditor {
     );
     currencySelect.value = spec.currency ?? translate('table_default_currency');
     if (!currencySelect.value) currencySelect.selectedIndex = 0;
+    const formatSelect = control(
+      'select',
+      translate('table_editor_field_format'),
+      {},
+      ['', ...NUMBER_FORMATS].map((format) =>
+        h('option', { value: format }, translate(`table_number_format_${format || 'plain'}`))
+      )
+    );
+    formatSelect.value = spec.format ?? '';
 
     const valuesLabel = h(
       'span',
@@ -1259,6 +1282,7 @@ class TableEditor {
         name: nameInput.value.trim() || this.columns[column],
         type: typeSelect.value.toLowerCase() || null,
         currency: currencySelect.value,
+        format: formatSelect.value || undefined,
         values,
         renames,
       });
@@ -1323,6 +1347,7 @@ class TableEditor {
     );
     const showFields = () => {
       currencySelect.hidden = typeSelect.value !== 'MONEY';
+      formatSelect.hidden = typeSelect.value !== 'NUMBER';
       valuesField.hidden = typeSelect.value !== 'CATEGORY';
       if (typeSelect.value === 'CATEGORY' && !valueList.children.length) {
         for (const value of distinctValues(this.rows.map((row) => row[column]))) {
@@ -1335,6 +1360,7 @@ class TableEditor {
       save();
     });
     currencySelect.addEventListener('change', save);
+    formatSelect.addEventListener('change', save);
     nameInput.addEventListener('change', save);
 
     const config = h(
@@ -1342,6 +1368,7 @@ class TableEditor {
       { class: 'table-editor-header-editor' },
       typeSelect,
       currencySelect,
+      formatSelect,
       valuesField
     );
     const owns = (node) => node === nameInput || config.contains(node);

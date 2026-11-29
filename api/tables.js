@@ -113,7 +113,7 @@ function rowOf(name, table, r) {
   );
 }
 
-function cellNumber(value) {
+export function cellNumber(value) {
   if (typeof value === 'number') return value;
   if (typeof value !== 'string' || value.trim() === '') return null;
   const number = Number(value);
@@ -141,6 +141,8 @@ export const COLUMN_TYPES = [
   'emoji',
 ];
 
+export const NUMBER_FORMATS = ['tally'];
+
 export function columnSpec(column) {
   if (column === null || typeof column !== 'object' || Array.isArray(column)) {
     return { name: String(cellValue(column)), type: null };
@@ -154,6 +156,9 @@ export function columnSpec(column) {
   if (type === 'money') {
     const currency = String(column.currency ?? '').toUpperCase();
     return { name, type, currency: /^[A-Z]{3}$/.test(currency) ? currency : 'USD' };
+  }
+  if (type === 'number' && NUMBER_FORMATS.includes(column.format)) {
+    return { name, type, format: column.format };
   }
   return { name, type };
 }

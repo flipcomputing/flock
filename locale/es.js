@@ -438,6 +438,9 @@ export default {
   table_column_type_number: 'número', // ai
   table_column_type_money: 'dinero', // ai
   table_column_type_money_in: 'dinero (%1)', // ai
+  table_column_type_tally: 'número (marcas de conteo)', // ai
+  table_number_format_plain: 'cifras', // ai
+  table_number_format_tally: 'marcas de conteo', // ai
   table_column_type_date: 'fecha', // ai
   table_column_type_time: 'hora', // ai
   table_column_type_datetime: 'fecha y hora', // ai
@@ -1278,6 +1281,7 @@ export default {
   letter_frequency_ui: 'Frecuencia de letras', // ai
   reaction_time_ui: 'Prueba de tiempo de reacción', // ai
   hut_builder_ui: 'Constructor de cabañas', // ai
+  tally_counting_ui: 'Contar con palotes', // ai
   candy_dash_ui: 'Carrera de Dulces', // human
   flockenspiel_ui: 'Flockenspiel', // human
   pendant_ui: 'Colgante imprimible en 3D', // human
@@ -1731,6 +1735,7 @@ export default {
   table_column_type_any: 'cualquiera', // ai
   table_editor_field_type: 'Tipo', // ai
   table_editor_field_currency: 'Moneda', // ai
+  table_editor_field_format: 'Mostrar como', // ai
   table_editor_field_values: 'Valores', // ai
   table_editor_add_value: 'Añadir valor', // ai
   table_editor_add_value_option: 'Añadir…', // ai

@@ -4,6 +4,7 @@ import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { defineTableBlocks } from '../blocks/tables.js';
 import { BOARD_DEPTH, MAX_BOARD_ROWS } from '../api/boards.js';
 import { boardLayout, fitColumns } from '../ui/boardRender.js';
+import { MAX_TALLY, tallyCount, tallyStrokes } from '../ui/tallyMarks.js';
 import { EXAMPLES } from '../main/examples.js';
 
 const number = (NUM) => ({ shadow: { type: 'math_number', fields: { NUM } } });
@@ -77,6 +78,22 @@ export function runBoardsTests(flock) {
       expect(total).to.be.closeTo(layout.innerWidth, 0.001);
       const roomy = fitColumns(ctx, layout, ['A'], [['b']]);
       expect(roomy.fontSize).to.equal(layout.fontSize);
+    });
+
+    it('draws tallies in gates of five and leaves other numbers as digits', function () {
+      expect(tallyStrokes(0).lines).to.have.length(0);
+      expect(tallyStrokes(4).lines).to.have.length(4);
+      expect(tallyStrokes(5).lines).to.have.length(5);
+      expect(tallyStrokes(7).lines).to.have.length(7);
+      expect(tallyStrokes(10).width).to.be.above(tallyStrokes(5).width);
+      expect(
+        [' ', true, 2.5, -1, 1e20, MAX_TALLY + 1, '3', MAX_TALLY].map(tallyCount)
+      ).to.deep.equal([null, null, null, null, null, null, 3, MAX_TALLY]);
+      const ctx = document.createElement('canvas').getContext('2d');
+      const layout = boardLayout({ width: 400, height: 300, maxRows: 5 });
+      const plain = fitColumns(ctx, layout, ['A', 'B'], [['1', '1']]);
+      const tally = fitColumns(ctx, layout, ['A', 'B'], [['1', '20']], [[null, 20]]);
+      expect(tally.widths[1]).to.be.above(plain.widths[1]);
     });
 
     it('makes a thin board with an unpickable face that shows the table', function () {
@@ -161,6 +178,15 @@ export function runBoardsTests(flock) {
       expect(code).to.match(/onTrigger\(hut_site, \{\s+trigger: "OnPickTrigger"/);
       expect(() => flock.prepareUserCode(code)).not.to.throw();
       expect(EXAMPLES.map((ex) => ex.i18nKey)).to.include('hut_builder');
+    });
+
+    it('runs the tally counting example with a tally board', async function () {
+      const res = await fetch('/examples/tally_counting.flock');
+      const code = compileFlockProject(await res.json());
+      expect(code).to.match(/createBoard\("board__[^"]+", \{ table: "My count"/);
+      expect(code).to.include('"format":"tally"');
+      expect(() => flock.prepareUserCode(code)).not.to.throw();
+      expect(EXAMPLES.map((ex) => ex.i18nKey)).to.include('tally_counting');
     });
 
     describe('block', function () {
