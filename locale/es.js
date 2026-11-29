@@ -397,6 +397,7 @@ export default {
   subtitle: 'subtítulo %1 por %2 segundos', // ai
   say: 'decir %1 por %2 s %3 \ntexto %4 en: %5 alfa %6 tamaño %7 %8 %9', // human
   table_create: 'crear tabla %1 %2 %3', // ai
+  create_board: 'añadir tablero %1 que muestra %2 %3 ancho: %4 alto: %5 filas: %6 \n%10 x: %7 y: %8 z: %9', // ai
   table_add_row: 'añadir fila a %1 %2 %3 %4 %5', // ai
   table_add_row_end_option: 'al final', // ai
   table_add_row_at_option: 'en la fila', // ai
@@ -1276,6 +1277,7 @@ export default {
   tallest_buildings_tables_ui: 'Edificios Más Altos (tablas)', // ai
   letter_frequency_ui: 'Frecuencia de letras', // ai
   reaction_time_ui: 'Prueba de tiempo de reacción', // ai
+  hut_builder_ui: 'Constructor de cabañas', // ai
   candy_dash_ui: 'Carrera de Dulces', // human
   flockenspiel_ui: 'Flockenspiel', // human
   pendant_ui: 'Colgante imprimible en 3D', // human
@@ -1467,6 +1469,12 @@ export default {
   block_search_result: 'bloque encontrado', // ai
   block_search_results: 'bloques encontrados', // ai
   block_search_tooltip: 'Escribe para buscar un bloque y pulsa Intro para añadirlo.', // ai
+  create_board_tooltip:
+    'Añade un tablero que muestra una tabla en el mundo. Cambia cuando cambia la tabla.', // ai
+  board_more_rows_one: 'y 1 fila más', // ai
+  board_more_rows: 'y %1 filas más', // ai
+  board_no_table: 'Todavía no hay datos', // ai
+  board_no_columns: 'Esta tabla no tiene columnas.', // ai
   table_create_tooltip:
     'Crea una tabla con estos nombres de columna. Si la vuelves a crear, se vacía.', // ai
   table_add_row_tooltip:

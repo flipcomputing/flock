@@ -428,6 +428,42 @@ export const cases = {
       ),
     ]
   ),
+  board: {
+    ...project(
+      ['board'],
+      [
+        start(
+          {
+            type: 'table_create',
+            fields: { VAR: { id: 'v_Scores' } },
+            inputs: { COLUMNS: list(txt('Name'), txt('Points')) },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Scores' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Ada'), num(12)) },
+          },
+          {
+            type: 'create_board',
+            fields: { ID_VAR: varRef('board'), TABLE: { id: 'v_Scores' } },
+            inputs: {
+              COLOR: colour('#1f2937'),
+              WIDTH: num(4),
+              HEIGHT: num(3),
+              ROWS: num(5),
+              X: num(0),
+              Y: num(1),
+              Z: num(2),
+            },
+          }
+        ),
+      ]
+    ),
+    variables: [
+      { name: 'board', id: 'v_board' },
+      { name: 'Scores', id: 'v_Scores', type: 'Table' },
+    ],
+  },
   uses_score_variable: project(['score'], [start(set('score', num(3)), print(get('score')))]),
   score_procedure: project(
     [],

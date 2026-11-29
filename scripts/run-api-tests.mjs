@@ -132,6 +132,11 @@ const AVAILABLE_SUITES = [
     pattern: '@emoji',
   },
   {
+    id: 'boards',
+    name: 'Board Tests',
+    pattern: '@boards',
+  },
+  {
     id: 'terrain',
     name: 'Terrain From Table Tests',
     pattern: '@terrain',

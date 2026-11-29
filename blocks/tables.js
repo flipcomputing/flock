@@ -3,7 +3,13 @@ import { loops } from 'blockly/blocks';
 import '@blockly/field-date';
 import './fieldTimes.js';
 import { DEFAULT_EMOJI } from './fieldEmoji.js';
-import { getHelpUrlFor, registerBlockHandler } from './blocks.js';
+import {
+  addDoMutatorWithToggleBehavior,
+  getHelpUrlFor,
+  handleBlockChange,
+  registerBlockHandler,
+} from './blocks.js';
+import { addInitialTransformRows } from './initialTransformRows.js';
 import { nextVariableName } from './variableNames.js';
 import { translate, getTooltip } from '../main/translation.js';
 import { normaliseDate, normaliseMoney, uniqueColumnNames } from '../api/tables.js';
@@ -604,6 +610,31 @@ export function defineTableBlocks() {
       nextStatement: null,
     }),
     setupStartData
+  );
+
+  defineTableBlock(
+    'create_board',
+    (block) => ({
+      args0: [
+        { type: 'field_variable', name: 'ID_VAR', variable: nextVariableName(block, 'board') },
+        tableField(),
+        { type: 'input_value', name: 'COLOR', check: 'Colour' },
+        { type: 'input_value', name: 'WIDTH', check: 'Number' },
+        { type: 'input_value', name: 'HEIGHT', check: 'Number' },
+        { type: 'input_value', name: 'ROWS', check: 'Number' },
+        { type: 'input_value', name: 'X', check: 'Number' },
+        { type: 'input_value', name: 'Y', check: 'Number' },
+        { type: 'input_value', name: 'Z', check: 'Number' },
+        { type: 'field_pick_position', name: 'PICK_POSITION' },
+      ],
+      previousStatement: null,
+      nextStatement: null,
+    }),
+    function () {
+      registerBlockHandler(this, (changeEvent) => handleBlockChange(this, changeEvent, 'board'));
+      addDoMutatorWithToggleBehavior(this);
+      addInitialTransformRows(this);
+    }
   );
 
   defineTableBlock(TABLE_ADD_COLUMN, () => ({

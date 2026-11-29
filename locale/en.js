@@ -439,6 +439,7 @@ export default {
   subtitle: 'subtitle %1 for %2 seconds',
   say: 'say %1 for %2 s %3 \ntext: %4 on: %5 alpha: %6 size: %7 %8 %9',
   table_create: 'create table %1 %2 %3',
+  create_board: 'add board %1 showing %2 %3 width: %4 height: %5 rows: %6 \n%10 x: %7 y: %8 z: %9',
   table_add_row: 'add row to %1 %2 %3 %4 %5',
   table_add_row_end_option: 'at end',
   table_add_row_at_option: 'at row',
@@ -1376,6 +1377,7 @@ export default {
   letter_frequency_ui: 'Letter frequency',
   periodic_discovery_ui: 'Discovering the elements',
   reaction_time_ui: 'Reaction time test',
+  hut_builder_ui: 'Hut builder',
   candy_dash_ui: 'Candy dash',
   flockenspiel_ui: 'Flockenspiel',
   pendant_ui: '3D-printable pendant',
@@ -1568,6 +1570,12 @@ export default {
   block_search_results: 'blocks found',
   block_search_tooltip: 'Type to find a block, then press Enter to add it.',
   table_create_tooltip: 'Make a table with these column names. Making it again empties it.',
+  create_board_tooltip:
+    'Add a board that shows a table in the world. It changes when the table changes.',
+  board_more_rows_one: 'and 1 more row',
+  board_more_rows: 'and %1 more rows',
+  board_no_table: 'No data yet',
+  board_no_columns: 'This table has no columns.',
   table_add_row_tooltip:
     'Add a row at the end of the table, or at a row number. The rows from that number move down by one. Give one value for each column, in column order. Rows count from 0.',
   table_get_value_tooltip: 'The value in one cell of the table. Rows count from 0.',

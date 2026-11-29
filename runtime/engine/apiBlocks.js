@@ -1085,6 +1085,16 @@ export function registerApiExecutors(map) {
 
   // Tables
   const table = variable('TABLE');
+  define('create_board', (block, c) =>
+    createMesh('createBoard', [
+      opt.constant('table', c.variableName(block.getFieldValue('TABLE'))),
+      opt.input('color', 'COLOR', '#1f2937'),
+      opt.input('width', 'WIDTH', 4),
+      opt.input('height', 'HEIGHT', 3),
+      opt.input('rows', 'ROWS', 10),
+      opt.tuple('position'),
+    ])(block, c)
+  );
   define('table_add_row', (block, c) =>
     block.getFieldValue('POSITION') === 'ROW'
       ? callApi(block, c, 'insertTableRow', [table, input('ROW', 0), input('VALUES', [])])

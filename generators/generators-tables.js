@@ -1,6 +1,6 @@
 import * as Blockly from 'blockly';
 import { budgetYield } from './generators-control.js';
-import { getVariableInfo } from './generators-utilities.js';
+import { createMesh, getPositionTuple, getVariableInfo } from './generators-utilities.js';
 import { localVariableIds } from '../blocks/variableScope.js';
 import { startData, startRows } from '../blocks/tableData.js';
 
@@ -20,6 +20,18 @@ export function registerTablesGenerators(javascriptGenerator) {
     const typed = entries.length ? `, ${JSON.stringify(entries)}` : '';
     const data = rows.length || typed ? `, ${JSON.stringify(rows)}${typed}` : '';
     return `${generatedName} = createTable(${JSON.stringify(userVariableName)}, ${columns}${data});\n`;
+  };
+
+  javascriptGenerator.forBlock['create_board'] = function (block) {
+    const { userVariableName } = getVariableInfo(block, 'TABLE');
+    return createMesh(block, 'Board', [
+      `table: ${JSON.stringify(userVariableName)}`,
+      `color: ${value(block, 'COLOR', '"#1f2937"')}`,
+      `width: ${value(block, 'WIDTH', '4')}`,
+      `height: ${value(block, 'HEIGHT', '3')}`,
+      `rows: ${value(block, 'ROWS', '10')}`,
+      `position: ${getPositionTuple(block)}`,
+    ]);
   };
 
   javascriptGenerator.forBlock['table_add_row'] = function (block) {

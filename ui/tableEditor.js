@@ -7,10 +7,8 @@ import {
   normaliseDateTime,
   normaliseTime,
   observeTables,
-  typedCell,
 } from '../api/tables.js';
-import { formatDateTime, formatTime } from '../blocks/fieldTimes.js';
-import { contrastRatio } from '../blocks/colourcontrast.js';
+import { cellText, colourRgb, textColourOn } from './tableCellText.js';
 import { createEmojiPicker } from './emojiPicker.js';
 import { saveBlob } from '../main/saveFile.js';
 import { holdAutosave } from '../main/autosaveHold.js';
@@ -39,7 +37,6 @@ import {
   setStartCell,
   configureStartColumn,
   currencyOptions,
-  formatMoney,
   distinctValues,
   startColumnSpecs,
   startColumns,
@@ -156,40 +153,6 @@ function typeLabel(spec) {
   return translate('table_column_type_money_in').replace('%1', symbol ?? spec.currency);
 }
 
-let colourProbe;
-
-function colourRgb(css) {
-  colourProbe ??= document.createElement('canvas').getContext('2d');
-  colourProbe.fillStyle = '#000000';
-  colourProbe.fillStyle = css;
-  const resolved = colourProbe.fillStyle;
-  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(resolved);
-  if (hex) return hex.slice(1).map((part) => parseInt(part, 16));
-  const rgba = /^rgba\((\d+), (\d+), (\d+), [\d.]+\)$/.exec(resolved);
-  return rgba ? rgba.slice(1).map(Number) : null;
-}
-
-function textColourOn(css) {
-  const rgb = colourRgb(css);
-  if (!rgb) return null;
-  return contrastRatio(rgb, [0, 0, 0]) >= contrastRatio(rgb, [255, 255, 255])
-    ? '#000000'
-    : '#ffffff';
-}
-
-function displayText(spec, value) {
-  if (value === '' || !typedCell(spec, value).ok) return String(value);
-  try {
-    if (spec?.type === 'money') {
-      return formatMoney(value, spec.currency);
-    }
-    if (spec?.type === 'time') return formatTime(value);
-    if (spec?.type === 'datetime') return formatDateTime(value);
-  } catch {
-    return String(value);
-  }
-  return String(value);
-}
 
 function visibleArea() {
   const view = window.visualViewport;
@@ -709,7 +672,7 @@ class TableEditor {
 
   decorate(element, row, column, value) {
     const spec = this.specs[column];
-    element.textContent = displayText(spec, value);
+    element.textContent = cellText(spec, value);
     element.dataset.type = spec?.type ?? '';
     const problem = typeProblem(this.tableName(), spec, value);
     if (problem) {

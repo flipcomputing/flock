@@ -53,10 +53,12 @@ function _getFocusableElements() {
   if (!_srRoot) return [];
   return Array.from(_srRoot.querySelectorAll('[data-flock-twin]')).filter(
     (el) =>
-      el.tagName === 'BUTTON' ||
-      el.tagName === 'INPUT' ||
-      el.tagName === 'P' ||
-      el.tagName === 'SPAN'
+      !el.hidden &&
+      (el.tagName === 'BUTTON' ||
+        el.tagName === 'INPUT' ||
+        el.tagName === 'P' ||
+        el.tagName === 'SPAN' ||
+        el.tagName === 'TABLE')
   );
 }
 
@@ -436,6 +438,102 @@ function _announceToP(p, text) {
     if (p._announceSeq !== seq) return;
     p.textContent = String(text ?? '');
   }, 20);
+}
+
+// ─── Table twin (boards in the world) ─────────────────────────────────────────
+
+function _fillTable(table, { caption, columns, rows, footer }) {
+  const cell = (tag, text, attributes = {}) => {
+    const element = document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    element.textContent = text;
+    return element;
+  };
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  for (const column of columns) headRow.append(cell('th', column, { scope: 'col' }));
+  head.append(headRow);
+  const body = document.createElement('tbody');
+  for (const values of rows) {
+    const row = document.createElement('tr');
+    for (const value of values) row.append(cell('td', value));
+    body.append(row);
+  }
+  const parts = [cell('caption', caption)];
+  if (columns.length) parts.push(head, body);
+  if (footer) {
+    const foot = document.createElement('tfoot');
+    const row = document.createElement('tr');
+    row.append(cell('td', footer, { colspan: String(Math.max(1, columns.length)) }));
+    foot.append(row);
+    parts.push(foot);
+  }
+  table.replaceChildren(...parts);
+}
+
+export function registerUITable(id, data, getRect) {
+  if (!_srRoot) return;
+  const existing = _twins.get(id);
+  if (existing) {
+    _fillTable(existing.elements[0], data);
+    return;
+  }
+  const table = document.createElement('table');
+  table.setAttribute('data-flock-twin', id);
+  table.tabIndex = 0;
+  _fillTable(table, data);
+
+  const indicator = document.createElement('div');
+  indicator.style.cssText =
+    `display:none;position:fixed;pointer-events:none;z-index:${TWIN_Z_INDEX};` +
+    'outline:3px solid var(--color-focus-outline);outline-offset:2px;border-radius:3px;box-sizing:border-box;';
+  document.body.appendChild(indicator);
+
+  let frame = 0;
+  const place = () => {
+    const rect = getRect?.();
+    if (rect) {
+      indicator.style.left = `${rect.left}px`;
+      indicator.style.top = `${rect.top}px`;
+      indicator.style.width = `${rect.width}px`;
+      indicator.style.height = `${rect.height}px`;
+      indicator.style.display = 'block';
+    } else {
+      indicator.style.display = 'none';
+    }
+    frame = requestAnimationFrame(place);
+  };
+  const onFocus = () => {
+    if (!table.matches(':focus-visible')) return;
+    cancelAnimationFrame(frame);
+    place();
+  };
+  const onBlur = () => {
+    cancelAnimationFrame(frame);
+    indicator.style.display = 'none';
+  };
+  table.addEventListener('focus', onFocus);
+  table.addEventListener('blur', onBlur);
+  table.addEventListener('keydown', _onTwinKeydown);
+  _srRoot.appendChild(table);
+
+  _twins.set(id, {
+    elements: [table, indicator],
+    cleanup() {
+      cancelAnimationFrame(frame);
+      table.removeEventListener('focus', onFocus);
+      table.removeEventListener('blur', onBlur);
+      table.removeEventListener('keydown', _onTwinKeydown);
+      indicator.remove();
+    },
+  });
+}
+
+export function setUIControlHidden(id, hidden) {
+  const twin = _twins.get(id);
+  if (!twin) return;
+  twin.elements[0].hidden = hidden;
+  if (hidden) twin.elements[1].style.display = 'none';
 }
 
 // ─── Cleanup ──────────────────────────────────────────────────────────────────

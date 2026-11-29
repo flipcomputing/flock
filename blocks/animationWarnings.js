@@ -15,6 +15,7 @@ const SHAPE_TYPES = new Set([
   'create_donut',
   'create_ring',
   'create_plane',
+  'create_board',
   'create_marker',
   'create_wall',
   'create_3d_text',
@@ -36,6 +37,7 @@ function sourcesByVariable(workspace) {
   const sources = new Map();
   for (const block of workspace.getAllBlocks(false)) {
     if (block.isInsertionMarker?.()) continue;
+    if (!block.isEnabled() || block.getInheritedDisabled?.()) continue;
     const varId = block.getField('ID_VAR') ? block.getFieldValue('ID_VAR') : null;
     const source = varId && sourceFor(block);
     if (!source) continue;

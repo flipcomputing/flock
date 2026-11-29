@@ -4644,6 +4644,22 @@ export function tableFlyoutBlocks(
       fields: { TABLE, ORDER: 'ASCENDING' },
       inputs: { COLUMN: column },
     },
+    { kind: 'sep', gap: 24 },
+    {
+      kind: 'block',
+      type: 'create_board',
+      keyword: 'scoreboard',
+      fields: { TABLE },
+      inputs: {
+        COLOR: { shadow: { type: 'colour', fields: { COLOR: '#1f2937' } } },
+        WIDTH: numberShadow(4),
+        HEIGHT: numberShadow(3),
+        ROWS: numberShadow(10),
+        X: numberShadow(0),
+        Y: numberShadow(0),
+        Z: numberShadow(0),
+      },
+    },
   ];
 }
 
@@ -7964,6 +7980,7 @@ export const GROUND_PLACED_TYPES = new Set([
   'create_donut',
   'create_ring',
   'create_plane',
+  'create_board',
   'create_freeform',
   'create_marker',
   'create_3d_text',

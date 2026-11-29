@@ -3000,6 +3000,7 @@ function scaleMemberSizeInputs(block, factor, { mesh = null, suppress = null } =
   };
   switch (block.type) {
     case 'create_plane':
+    case 'create_board':
       mul(block, 'WIDTH');
       mul(block, 'HEIGHT');
       break;
@@ -3430,6 +3431,7 @@ export function updateScaleBlock(mesh, originalBottomY = null) {
 
     switch (block.type) {
       case 'create_plane':
+      case 'create_board':
         setNumberInputs(block, { WIDTH: w, HEIGHT: h });
         break;
 

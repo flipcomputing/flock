@@ -68,6 +68,12 @@ export function runAnimationWarningsTests() {
         ).to.equal(null);
       });
 
+      it('ignores a disabled block that makes a shape in the same variable', function () {
+        creator('load_model', 'Flock.glb');
+        creator('create_box').setDisabledReason(true, 'MANUALLY_DISABLED');
+        expect(animationWarningFor(append(playState('Fly', 'thing-id')))).to.equal(null);
+      });
+
       it('warns on switch animation too', function () {
         creator('load_model', 'lion.glb');
         const block = append(playState('Walk', 'thing-id', 'switch_animation'));

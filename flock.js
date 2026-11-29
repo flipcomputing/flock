@@ -39,6 +39,7 @@ import * as microbitManager from './microbit/manager.js';
 import * as math from './api/math';
 import * as sensing from './api/sensing';
 import * as tables from './api/tables';
+import * as boards from './api/boards.js';
 import * as sandbox from './runtime/sandbox.js';
 import * as blockEngine from './runtime/engine/run.js';
 import * as readiness from './runtime/readiness.js';
@@ -86,6 +87,7 @@ const flockModules = [
   microbit,
   sensing,
   tables,
+  boards,
   sandbox,
   blockEngine,
   readiness,
@@ -221,6 +223,7 @@ export const flock = {
   ...sensing.flockSensing,
   ...math.flockMath,
   ...tables.flockTables,
+  ...boards.flockBoards,
   ...sandbox.flockSandbox,
   ...blockEngine.flockEngine,
   ...readiness.flockReadiness,
