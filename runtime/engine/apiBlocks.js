@@ -15,6 +15,7 @@ import {
 import { meshBlockIdMap, meshMap, generateUniqueId } from '../../generators/mesh-state.js';
 import { normaliseColourInput } from '../../blocks/colourvalidation.js';
 import { CUBE_FACES } from '../../api/freeformgeometry.js';
+import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../../blocks/boardPlacementOptions.js';
 
 const { variable, input, constant, field, flag, name, object, list } = arg;
 
@@ -1085,16 +1086,33 @@ export function registerApiExecutors(map) {
 
   // Tables
   const table = variable('TABLE');
-  define('create_board', (block, c) =>
-    createMesh('createBoard', [
+  define('create_board', (block, c) => {
+    const board = [
       opt.constant('table', c.variableName(block.getFieldValue('TABLE'))),
       opt.input('color', 'COLOR', '#1f2937'),
       opt.input('width', 'WIDTH', 4),
       opt.input('height', 'HEIGHT', 3),
       opt.input('rows', 'ROWS', 10),
-      opt.tuple('position'),
-    ])(block, c)
-  );
+    ];
+    if (!isScreenBoard(block)) {
+      return createMesh('createBoard', [...board, opt.tuple('position')])(block, c);
+    }
+    const id = block.getFieldValue('ID_VAR');
+    const target = c.variable(id);
+    const boardId = `${c.variableName(id)}__${block.id}`;
+    const options = compileOptions(block, c, [
+      ...board,
+      opt.constant('placement', 'screen'),
+      opt.input('x', 'SCREEN_X', SCREEN_BOARD_DEFAULTS.x),
+      opt.input('y', 'SCREEN_Y', SCREEN_BOARD_DEFAULTS.y),
+      opt.constant('hAlign', block.getFieldValue('H_ALIGN') || SCREEN_BOARD_DEFAULTS.hAlign),
+      opt.constant('vAlign', block.getFieldValue('V_ALIGN') || SCREEN_BOARD_DEFAULTS.vAlign),
+      opt.constant('blockKey', block.id),
+    ]);
+    return statement(options.nodes, (vals, f) =>
+      target.set(f, c.apiCall('createBoard', [boardId, options.build(vals, f)]))
+    );
+  });
   define('table_add_row', (block, c) =>
     block.getFieldValue('POSITION') === 'ROW'
       ? callApi(block, c, 'insertTableRow', [table, input('ROW', 0), input('VALUES', [])])

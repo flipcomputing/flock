@@ -1575,11 +1575,13 @@ export default {
   block_search_tooltip: 'Type to find a block, then press Enter to add it.',
   table_create_tooltip: 'Make a table with these column names. Making it again empties it.',
   create_board_tooltip:
-    'Add a board that shows a table in the world. It changes when the table changes.',
+    'Add a board that shows a table, in the world or fixed on the screen. It changes when the table changes.',
   board_more_rows_one: 'and 1 more row',
   board_more_rows: 'and %1 more rows',
   board_no_table: 'No data yet',
   board_no_columns: 'This table has no columns.',
+  board_placement_world: 'in the world',
+  board_placement_screen: 'fixed on screen',
   table_add_row_tooltip:
     'Add a row at the end of the table, or at a row number. The rows from that number move down by one. Give one value for each column, in column order. Rows count from 0.',
   table_get_value_tooltip: 'The value in one cell of the table. Rows count from 0.',

@@ -1,12 +1,20 @@
 import { liveTable, observeTables } from './tables.js';
 import { cellText } from '../ui/tableCellText.js';
-import { boardFont, boardLayout, drawBoard } from '../ui/boardRender.js';
+import { boardFont, boardHeightForFont, boardLayout, drawBoard } from '../ui/boardRender.js';
 import {
   registerUITable,
   setUIControlHidden,
   unregisterUIControl,
 } from '../accessibility/uiA11y.js';
 import { translate } from '../main/translation.js';
+import {
+  anchorAxis,
+  anchorControl,
+  claimUIControl,
+  ensureUITexture,
+  registerUILayout,
+  storeLayout,
+} from './ui.js';
 
 let flock;
 
@@ -21,6 +29,8 @@ const MIN_TEXTURE_SIZE = 64;
 export const MAX_BOARD_ROWS = 30;
 const REDRAW_INTERVAL = 100;
 const DEFAULT_BACKGROUND = '#1f2937';
+export const SCREEN_BOARD_FONT = 20;
+const SCREEN_EDGE = 8;
 
 const boards = new Set();
 const dirty = new Set();
@@ -31,6 +41,10 @@ const size = (value, fallback) => {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : fallback;
 };
+
+const rowCount = (rows) => Math.min(MAX_BOARD_ROWS, Math.max(1, Math.round(Number(rows) || 0)));
+
+const background = (color) => (typeof color === 'string' && color ? color : DEFAULT_BACKGROUND);
 
 function textureSize(width, height) {
   const scale = Math.min(PIXELS_PER_UNIT, MAX_TEXTURE_SIZE / Math.max(width, height));
@@ -61,7 +75,7 @@ function boardData(board) {
   };
 }
 
-function screenRect(mesh) {
+function meshRect(mesh) {
   const scene = flock?.scene;
   const camera = scene?.activeCamera;
   const engine = scene?.getEngine();
@@ -108,6 +122,24 @@ function screenRect(mesh) {
   };
 }
 
+function controlRect(control) {
+  const texture = control.host;
+  const canvas = flock?.scene?.getEngine()?.getRenderingCanvas();
+  if (!texture || !canvas || !control.isVisible) return null;
+  const { width, height } = texture.getSize();
+  const measure = control._currentMeasure;
+  if (!width || !height || measure.width < 1 || measure.height < 1) return null;
+  const box = canvas.getBoundingClientRect();
+  const sx = box.width / width;
+  const sy = box.height / height;
+  return {
+    left: box.left + measure.left * sx,
+    top: box.top + measure.top * sy,
+    width: measure.width * sx,
+    height: measure.height * sy,
+  };
+}
+
 function updateTwin(board, data) {
   const shown = data.rows.slice(0, board.rows);
   registerUITable(
@@ -118,21 +150,20 @@ function updateTwin(board, data) {
       rows: shown.map((row) => data.columns.map((_, c) => cellText(data.specs[c], row[c] ?? ''))),
       footer: data.columns.length ? data.moreText : data.emptyText,
     },
-    () => screenRect(board.face)
+    board.rect
   );
 }
 
 function draw(board) {
   const data = boardData(board);
-  const ctx = board.texture.getContext();
-  drawBoard(ctx, {
+  drawBoard(board.context(), {
     width: board.pixels.width,
     height: board.pixels.height,
     maxRows: board.rows,
     background: board.background,
     ...data,
   });
-  board.texture.update();
+  board.commit();
   updateTwin(board, data);
 }
 
@@ -168,12 +199,19 @@ function whenFontReady(board) {
     .catch(() => {});
 }
 
+function trackBoard(board, isShown) {
+  boards.add(board);
+  stopObserving ??= observeTables(tableChanged);
+  draw(board);
+  setUIControlHidden(board.twinId, !isShown);
+  whenFontReady(board);
+}
+
 function removeBoard(board) {
   boards.delete(board);
   dirty.delete(board);
   unregisterUIControl(board.twinId);
-  if (board.enabledObserver)
-    board.box.onEnabledStateChangedObservable.remove(board.enabledObserver);
+  board.cleanup?.();
   if (boards.size === 0) {
     stopObserving?.();
     stopObserving = null;
@@ -218,10 +256,92 @@ function addFace(box, board) {
   return { face, texture };
 }
 
+let BoardControl = null;
+
+function boardControl(name, canvas) {
+  BoardControl ??= class extends flock.GUI.Control {
+    _getTypeName() {
+      return 'BoardControl';
+    }
+
+    _draw(context) {
+      const { boardCanvas } = this;
+      if (!boardCanvas?.width || !boardCanvas.height) return;
+      const { left, top, width, height } = this._currentMeasure;
+      context.drawImage(boardCanvas, left, top, width, height);
+    }
+  };
+  const control = new BoardControl(name);
+  control.boardCanvas = canvas;
+  control.isPointerBlocker = false;
+  return control;
+}
+
+function axisRoom(space, offset, align, endName, margin) {
+  const { edge, px } = anchorAxis(Number(offset) || 0, align, endName);
+  const taken = Math.abs(px) + margin;
+  return Math.max(1, space - (edge === 'center' ? taken * 2 : taken));
+}
+
+function axisStart(space, length, offset, align, endName) {
+  const { edge, px } = anchorAxis(Number(offset) || 0, align, endName);
+  if (edge === 'center') return (space - length) / 2 + px;
+  if (edge === 'end') return space - length + px;
+  return px;
+}
+
+export function screenBoardRect({ width, height, rows }, scale, space, layout = {}) {
+  const boardHeight = boardHeightForFont(SCREEN_BOARD_FONT * scale, rows);
+  const boardWidth = (boardHeight * width) / height;
+  const margin = SCREEN_EDGE * scale;
+  const fit = Math.min(
+    1,
+    axisRoom(space.width, layout.x, layout.hAlign, 'RIGHT', margin) / boardWidth,
+    axisRoom(space.height, layout.y, layout.vAlign, 'BOTTOM', margin) / boardHeight
+  );
+  const fitted = {
+    width: Math.max(1, Math.round(boardWidth * fit)),
+    height: Math.max(1, Math.round(boardHeight * fit)),
+  };
+  return {
+    left: axisStart(space.width, fitted.width, layout.x, layout.hAlign, 'RIGHT'),
+    top: axisStart(space.height, fitted.height, layout.y, layout.vAlign, 'BOTTOM'),
+    ...fitted,
+  };
+}
+
+function layoutScreenBoard(control, options) {
+  const board = control.board;
+  if (!board) return;
+  const layout = storeLayout(control, options);
+  board.table = String(layout.table ?? '');
+  board.width = size(layout.width, 4);
+  board.height = size(layout.height, 3);
+  board.rows = rowCount(layout.rows);
+  board.background = background(layout.color);
+  const { width, height } = screenBoardRect(
+    board,
+    flock.displayScale ?? 1,
+    control.host.getSize(),
+    layout
+  );
+  board.pixels = { width, height };
+  board.canvas.width = board.pixels.width;
+  board.canvas.height = board.pixels.height;
+  control.widthInPixels = board.pixels.width;
+  control.heightInPixels = board.pixels.height;
+  anchorControl(control, layout.x, layout.y, layout);
+  if (boards.has(board)) draw(board);
+}
+
+registerUILayout('board', layoutScreenBoard);
+
 export const flockBoards = {
-  createBoard(
-    boardId,
-    {
+  createBoard(boardId, options = {}) {
+    if (options.placement === 'screen') {
+      return flockBoards.createScreenBoard({ ...options, id: boardId });
+    }
+    let {
       table = '',
       width = 4,
       height = 3,
@@ -231,8 +351,7 @@ export const flockBoards = {
       rotation = null,
       callback = null,
       hasDo = false,
-    } = {}
-  ) {
+    } = options;
     width = size(width, 4);
     height = size(height, 3);
     const name = flock.createBox(boardId, {
@@ -252,25 +371,75 @@ export const flockBoards = {
       table: String(table ?? ''),
       width,
       height,
-      rows: Math.min(MAX_BOARD_ROWS, Math.max(1, Math.round(Number(rows) || 0))),
-      background: typeof color === 'string' && color ? color : DEFAULT_BACKGROUND,
+      rows: rowCount(rows),
+      background: background(color),
       pixels: textureSize(width, height),
       twinId: `board:${box.uniqueId}`,
-      box,
     };
     Object.assign(board, addFace(box, board));
+    board.context = () => board.texture.getContext();
+    board.commit = () => board.texture.update();
+    board.rect = () => meshRect(board.face);
     box.metadata ??= {};
     box.metadata.board = { table: board.table };
 
-    boards.add(board);
-    stopObserving ??= observeTables(tableChanged);
-    box.onDisposeObservable.add(() => removeBoard(board));
-    draw(board);
-    setUIControlHidden(board.twinId, !box.isEnabled());
-    board.enabledObserver = box.onEnabledStateChangedObservable.add((enabled) =>
+    const enabledObserver = box.onEnabledStateChangedObservable.add((enabled) =>
       setUIControlHidden(board.twinId, !enabled)
     );
-    whenFontReady(board);
+    board.cleanup = () => box.onEnabledStateChangedObservable.remove(enabledObserver);
+    box.onDisposeObservable.add(() => removeBoard(board));
+    trackBoard(board, box.isEnabled());
+    return name;
+  },
+
+  createScreenBoard({
+    id,
+    table = '',
+    width = 4,
+    height = 3,
+    rows = 10,
+    color = DEFAULT_BACKGROUND,
+    x = 20,
+    y = 20,
+    hAlign = 'RIGHT',
+    vAlign = 'TOP',
+    blockKey = null,
+    editorPreview = false,
+  } = {}) {
+    if (!flock.scene || !flock.GUI || !id) return null;
+    const name = String(id);
+    const texture = ensureUITexture();
+    texture.getControlByName(name)?.dispose();
+
+    const canvas = document.createElement('canvas');
+    const control = boardControl(name, canvas);
+    control.sectionOwner = flock._currentSection;
+    claimUIControl(control, 'board', blockKey, editorPreview);
+    texture.addControl(control);
+
+    const board = {
+      canvas,
+      twinId: `board:${name}`,
+      context: () => canvas.getContext('2d'),
+      commit: () => control.markAsDirty(),
+      rect: () => controlRect(control),
+    };
+    control.board = board;
+    layoutScreenBoard(control, { table, width, height, rows, color, x, y, hAlign, vAlign });
+
+    const engine = flock.scene.getEngine();
+    const resizeObserver = engine.onResizeObservable.add(() =>
+      flock._restyleUIControl(control, {})
+    );
+    const visibleObserver = control.onIsVisibleChangedObservable.add((visible) =>
+      setUIControlHidden(board.twinId, !visible)
+    );
+    board.cleanup = () => {
+      engine.onResizeObservable.remove(resizeObserver);
+      control.onIsVisibleChangedObservable.remove(visibleObserver);
+    };
+    control.onDisposeObservable.add(() => removeBoard(board));
+    trackBoard(board, control.isVisible);
     return name;
   },
 };

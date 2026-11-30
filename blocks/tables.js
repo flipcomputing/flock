@@ -3,13 +3,9 @@ import { loops } from 'blockly/blocks';
 import '@blockly/field-date';
 import './fieldTimes.js';
 import { DEFAULT_EMOJI } from './fieldEmoji.js';
-import {
-  addDoMutatorWithToggleBehavior,
-  getHelpUrlFor,
-  handleBlockChange,
-  registerBlockHandler,
-} from './blocks.js';
+import { addDoMutatorWithToggleBehavior, getHelpUrlFor, registerBlockHandler } from './blocks.js';
 import { addInitialTransformRows } from './initialTransformRows.js';
+import { addBoardPlacement, addPlacementOption, handleBoardBlockEvent } from './boardPlacement.js';
 import { nextVariableName } from './variableNames.js';
 import { translate, getTooltip } from '../main/translation.js';
 import { normaliseDate, normaliseMoney, uniqueColumnNames } from '../api/tables.js';
@@ -631,9 +627,11 @@ export function defineTableBlocks() {
       nextStatement: null,
     }),
     function () {
-      registerBlockHandler(this, (changeEvent) => handleBlockChange(this, changeEvent, 'board'));
+      registerBlockHandler(this, (changeEvent) => handleBoardBlockEvent(this, changeEvent));
+      addBoardPlacement(this);
       addDoMutatorWithToggleBehavior(this);
       addInitialTransformRows(this);
+      addPlacementOption(this);
     }
   );
 

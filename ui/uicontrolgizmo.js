@@ -61,6 +61,18 @@ const UI_BLOCKS = {
     },
     fields: { SIZE: 'size', ...ALIGN_FIELDS },
   },
+  create_board: {
+    inputs: {
+      SCREEN_X: { option: 'x', empty: 20 },
+      SCREEN_Y: { option: 'y', empty: 20 },
+      COLOR: { option: 'color', empty: '#1f2937' },
+      WIDTH: { option: 'width', empty: 4 },
+      HEIGHT: { option: 'height', empty: 3 },
+      ROWS: { option: 'rows', empty: 10 },
+    },
+    fields: ALIGN_FIELDS,
+    extra: (block) => ({ table: block.getField('TABLE')?.getVariable?.()?.name ?? '' }),
+  },
 };
 
 const UI_PREVIEWS = {
@@ -90,6 +102,11 @@ const UI_PREVIEWS = {
   ui_slider: {
     create: 'UISlider',
     defaults: { x: 100, y: 50, min: 0, max: 100, value: 50 },
+    id: (block) => ({ id: `preview_${block.id}` }),
+  },
+  create_board: {
+    create: 'createScreenBoard',
+    defaults: { table: '', width: 4, height: 3, rows: 10, x: 20, y: 20, hAlign: 'RIGHT' },
     id: (block) => ({ id: `preview_${block.id}` }),
   },
 };
@@ -191,7 +208,7 @@ function literalOptions(block, rollInput) {
     const value = block.getFieldValue(fieldName);
     if (value != null) options[option] = value;
   }
-  return options;
+  return { ...options, ...config.extra?.(block) };
 }
 
 export function updateUIControlFromBlock(block, event) {
@@ -219,6 +236,11 @@ export function previewUIControlFromBlock(block) {
 
 export function removeUIControlsForBlock(blockId) {
   for (const control of uiControlsForBlock(blockId)) flock._removeUIControl(control);
+}
+
+export function refreshUIControlPreview(block) {
+  if (!isLive(block)) removeUIControlsForBlock(block.id);
+  else previewUIControlFromBlock(block);
 }
 
 function isLive(block) {
@@ -277,6 +299,7 @@ const COLOUR_INPUTS = {
   input: { glyph: 'TEXT_COLOR', rest: 'BACKGROUND_COLOR' },
   submit: { glyph: 'BACKGROUND_COLOR', rest: 'TEXT_COLOR' },
   slider: { glyph: 'COLOR', rest: 'BACKGROUND' },
+  board: { glyph: 'COLOR', rest: 'COLOR' },
 };
 
 function inside(rect, x, y) {
@@ -355,6 +378,7 @@ function colourZone(control, x, y) {
     return { part: 'submit', zone };
   }
   if (kind === 'slider') return { part: kind, zone: sliderFillBox(control) };
+  if (kind === 'board') return { part: kind, zone: control._currentMeasure };
   const glyph =
     kind === 'text'
       ? textGlyphBox(control.children[0])
@@ -617,8 +641,13 @@ function positionOverlay() {
   overlay.root.hidden = !control.isVisible;
 }
 
+function axisInputName(block, axis) {
+  const inputs = Object.entries(UI_BLOCKS[block.type]?.inputs ?? {});
+  return inputs.find(([, { option }]) => option === axis)?.[0] ?? axis.toUpperCase();
+}
+
 function writeAxisToBlock(block, axis, value) {
-  const target = literalNumberBlock(block, axis === 'x' ? 'X' : 'Y');
+  const target = literalNumberBlock(block, axisInputName(block, axis));
   if (target) target.setFieldValue(String(value), 'NUM');
 }
 
@@ -768,7 +797,9 @@ export function selectUIControl(control, { axisColors, onMove, onConfirm, onCanc
   const canvas = renderCanvas();
   if (!block || !canvas?.parentElement) return;
 
-  const freeAxes = ['x', 'y'].filter((axis) => literalNumberBlock(block, axis === 'x' ? 'X' : 'Y'));
+  const freeAxes = ['x', 'y'].filter((axis) =>
+    literalNumberBlock(block, axisInputName(block, axis))
+  );
   const overlay = createOverlay(axisColors, freeAxes);
   canvas.parentElement.appendChild(overlay.root);
 

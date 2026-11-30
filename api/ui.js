@@ -267,7 +267,7 @@ function placeControl(control, h, v) {
   }[v.edge];
 }
 
-function anchorControl(control, x, y, { hAlign, vAlign } = {}) {
+export function anchorControl(control, x, y, { hAlign, vAlign } = {}) {
   const h = anchorAxis(x, hAlign, 'RIGHT');
   const v = anchorAxis(y, vAlign, 'BOTTOM');
   placeControl(control, h, v);
@@ -278,7 +278,7 @@ function a11yRect(h, v, w, height) {
   return { x: h.px, y: v.px, w, h: height, hEdge: h.edge, vEdge: v.edge };
 }
 
-function storeLayout(control, options) {
+export function storeLayout(control, options) {
   const layout = { ...options, x: Number(options.x || 0), y: Number(options.y || 0) };
   control.metadata = { ...control.metadata, layout };
   return layout;
@@ -464,6 +464,24 @@ function discardEditorPreview(blockKey) {
 function markEditorPreview(control, editorPreview) {
   if (editorPreview) control.metadata.editorPreview = true;
   else discardEditorPreview(control.metadata.blockKey);
+}
+
+export function registerUILayout(uiKind, layout) {
+  UI_LAYOUTS[uiKind] = layout;
+}
+
+export function ensureUITexture() {
+  flock.scene.UITexture ??= flock.GUI.AdvancedDynamicTexture.CreateFullscreenUI(
+    'UI',
+    true,
+    flock.scene
+  );
+  return flock.scene.UITexture;
+}
+
+export function claimUIControl(control, uiKind, blockKey, editorPreview) {
+  tagUIControl(control, uiKind, blockKey);
+  markEditorPreview(control, editorPreview);
 }
 
 export const flockUI = {

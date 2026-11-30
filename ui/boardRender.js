@@ -19,17 +19,30 @@ function fitText(ctx, text, width) {
   return low > 0 ? text.slice(0, low) + ellipsis : '';
 }
 
+const MIN_PADDING = 8;
+const PADDING_SHARE = 0.04;
+const FONT_SHARE = 0.6;
+
+const boardPadding = (height) => Math.max(MIN_PADDING, Math.round(height * PADDING_SHARE));
+
 export function boardLayout({ width, height, maxRows }) {
-  const padding = Math.max(8, Math.round(height * 0.04));
+  const padding = boardPadding(height);
   const lines = maxRows + 3;
   const lineHeight = (height - padding * 2) / lines;
   return {
     padding,
     lineHeight,
-    fontSize: Math.max(6, Math.floor(lineHeight * 0.6)),
+    fontSize: Math.max(6, Math.floor(lineHeight * FONT_SHARE)),
     cellPadding: Math.max(4, Math.round(lineHeight * 0.3)),
     innerWidth: width - padding * 2,
   };
+}
+
+export function boardHeightForFont(fontSize, maxRows) {
+  const lines = (maxRows + 3) * ((fontSize + 0.5) / FONT_SHARE);
+  let height = lines / (1 - PADDING_SHARE * 2);
+  for (let i = 0; i < 3; i++) height = Math.ceil(lines + boardPadding(height) * 2);
+  return height;
 }
 
 export function boardFont(fontSize, bold = false) {

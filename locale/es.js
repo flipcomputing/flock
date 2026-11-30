@@ -1474,11 +1474,13 @@ export default {
   block_search_results: 'bloques encontrados', // ai
   block_search_tooltip: 'Escribe para buscar un bloque y pulsa Intro para añadirlo.', // ai
   create_board_tooltip:
-    'Añade un tablero que muestra una tabla en el mundo. Cambia cuando cambia la tabla.', // ai
+    'Añade un tablero que muestra una tabla, en el mundo o fijo en la pantalla. Cambia cuando cambia la tabla.', // ai
   board_more_rows_one: 'y 1 fila más', // ai
   board_more_rows: 'y %1 filas más', // ai
   board_no_table: 'Todavía no hay datos', // ai
   board_no_columns: 'Esta tabla no tiene columnas.', // ai
+  board_placement_world: 'en el mundo', // ai
+  board_placement_screen: 'fijo en la pantalla', // ai
   table_create_tooltip:
     'Crea una tabla con estos nombres de columna. Si la vuelves a crear, se vacía.', // ai
   table_add_row_tooltip:

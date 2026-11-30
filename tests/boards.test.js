@@ -2,8 +2,8 @@ import { expect } from 'chai';
 import * as Blockly from 'blockly';
 import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { defineTableBlocks } from '../blocks/tables.js';
-import { BOARD_DEPTH, MAX_BOARD_ROWS } from '../api/boards.js';
-import { boardLayout, fitColumns } from '../ui/boardRender.js';
+import { BOARD_DEPTH, MAX_BOARD_ROWS, SCREEN_BOARD_FONT, screenBoardRect } from '../api/boards.js';
+import { boardHeightForFont, boardLayout, fitColumns } from '../ui/boardRender.js';
 import { MAX_TALLY, tallyCount, tallyStrokes } from '../ui/tallyMarks.js';
 import { EXAMPLES } from '../main/examples.js';
 
@@ -60,7 +60,22 @@ export function runBoardsTests(flock) {
     afterEach(function () {
       flock.reportBlockError = originalReport;
       for (const mesh of made) if (!mesh.isDisposed()) flock.disposeMesh(mesh);
+      for (const name of screens) flock.scene.UITexture?.getControlByName(name)?.dispose();
+      screens = [];
     });
+
+    let screens = [];
+    const screenBoard = (options) => {
+      const name = flock.createBoard(`screen${screens.length}`, {
+        table: 'Scores',
+        placement: 'screen',
+        ...options,
+      });
+      screens.push(name);
+      return flock.scene.UITexture.getControlByName(name);
+    };
+    const screenTwin = (control) =>
+      document.querySelector(`[data-flock-twin="board:${control.name}"]`);
 
     it('fits the caption, column names, rows and a footer line in the height', function () {
       const layout = boardLayout({ width: 1024, height: 768, maxRows: 10 });
@@ -94,6 +109,121 @@ export function runBoardsTests(flock) {
       const plain = fitColumns(ctx, layout, ['A', 'B'], [['1', '1']]);
       const tally = fitColumns(ctx, layout, ['A', 'B'], [['1', '20']], [[null, 20]]);
       expect(tally.widths[1]).to.be.above(plain.widths[1]);
+    });
+
+    it('sizes a fixed board so its text matches the on-screen controls', function () {
+      for (const rows of [1, 5, 10, 30]) {
+        for (const font of [16, 20, 31]) {
+          const height = boardHeightForFont(font, rows);
+          expect(boardLayout({ width: height, height, maxRows: rows }).fontSize).to.equal(font);
+        }
+      }
+      const space = { width: 4000, height: 4000 };
+      const pixels = screenBoardRect({ width: 4, height: 3, rows: 10 }, 1, space);
+      expect(pixels.width / pixels.height).to.be.closeTo(4 / 3, 0.01);
+      expect(boardLayout({ ...pixels, maxRows: 10 }).fontSize).to.equal(SCREEN_BOARD_FONT);
+      const fewer = screenBoardRect({ width: 4, height: 3, rows: 3 }, 1, space);
+      expect(boardLayout({ ...fewer, maxRows: 3 }).fontSize).to.equal(SCREEN_BOARD_FONT);
+      expect(fewer.height).to.be.below(pixels.height);
+      const doubled = screenBoardRect({ width: 4, height: 3, rows: 10 }, 2, space);
+      expect(boardLayout({ ...doubled, maxRows: 10 }).fontSize).to.equal(SCREEN_BOARD_FONT * 2);
+    });
+
+    it('shrinks a fixed board to the room left beside its offset', function () {
+      const board = { width: 4, height: 3, rows: 10 };
+      const space = { width: 300, height: 1000 };
+      for (const [hAlign, x] of [
+        ['RIGHT', 20],
+        ['RIGHT', 80],
+        ['LEFT', 80],
+        ['LEFT', -80],
+        ['CENTER', 60],
+      ]) {
+        const rect = screenBoardRect(board, 1, space, { x, y: 20, hAlign, vAlign: 'TOP' });
+        expect(rect.left, `${hAlign} ${x}`).to.be.at.least(0);
+        expect(rect.left + rect.width, `${hAlign} ${x}`).to.be.at.most(space.width);
+        expect(rect.width / rect.height).to.be.closeTo(4 / 3, 0.01);
+      }
+      const right = screenBoardRect(board, 1, space, { x: 80, y: 20, hAlign: 'RIGHT' });
+      expect(right.left + right.width).to.equal(space.width - 80);
+      const roomy = { width: 4000, height: 4000 };
+      expect(screenBoardRect(board, 1, roomy, { x: 80, y: 20, hAlign: 'RIGHT' })).to.include({
+        width: screenBoardRect(board, 1, roomy).width,
+        left: 4000 - 80 - screenBoardRect(board, 1, roomy).width,
+        top: 20,
+      });
+    });
+
+    it('keeps a wide fixed board inside the screen when drawn', async function () {
+      const control = screenBoard({ width: 60, height: 3, x: 80, y: 20 });
+      await new Promise((resolve) => flock.scene.onAfterRenderObservable.addOnce(resolve));
+      await new Promise((resolve) => flock.scene.onAfterRenderObservable.addOnce(resolve));
+      const space = flock.scene.UITexture.getSize();
+      const measure = control._currentMeasure;
+      const expected = screenBoardRect(
+        { width: 60, height: 3, rows: 10 },
+        flock.displayScale,
+        space,
+        control.metadata.layout
+      );
+      expect(measure.width).to.be.below(space.width);
+      expect(measure.left).to.be.at.least(0);
+      expect(measure.left + measure.width).to.be.closeTo(space.width - 80, 1);
+      expect(measure.left).to.be.closeTo(expected.left, 1);
+      expect(measure.top).to.be.closeTo(expected.top, 1);
+    });
+
+    it('puts a fixed board in the screen UI, top right by default', function () {
+      const control = screenBoard();
+      expect(control.metadata.uiKind).to.equal('board');
+      expect(control.horizontalAlignment).to.equal(flock.GUI.Control.HORIZONTAL_ALIGNMENT_RIGHT);
+      expect(control.verticalAlignment).to.equal(flock.GUI.Control.VERTICAL_ALIGNMENT_TOP);
+      const pixels = screenBoardRect(
+        { width: 4, height: 3, rows: 10 },
+        flock.displayScale,
+        flock.scene.UITexture.getSize(),
+        control.metadata.layout
+      );
+      expect(control.widthInPixels).to.equal(pixels.width);
+      expect(control.heightInPixels).to.equal(pixels.height);
+      expect(control.boardCanvas.width).to.equal(pixels.width);
+      expect(flock.scene.getMeshByName(control.name)).to.equal(null);
+      expect(reported).to.deep.equal([]);
+    });
+
+    it('gives a fixed board the same screen reader table and live updates', async function () {
+      const control = screenBoard({ rows: 2 });
+      const rowsOf = () =>
+        [...screenTwin(control).querySelectorAll('tbody tr')].map((row) =>
+          [...row.querySelectorAll('td')].map((cell) => cell.textContent)
+        );
+      expect(rowsOf()).to.deep.equal([
+        ['Ada', '12', '#ff0000'],
+        ['Ben', '7', '#00ff00'],
+      ]);
+      flock.setTableValue('Scores', 0, 'Points', 20);
+      await settle();
+      expect(rowsOf()[0]).to.deep.equal(['Ada', '20', '#ff0000']);
+    });
+
+    it('hides, shows and removes a fixed board by name', function () {
+      const control = screenBoard();
+      const id = `board:${control.name}`;
+      flock.hide(control.name);
+      expect(screenTwin(control).hidden).to.equal(true);
+      flock.show(control.name);
+      expect(screenTwin(control).hidden).to.equal(false);
+      flock.dispose(control.name);
+      expect(document.querySelector(`[data-flock-twin="${id}"]`)).to.equal(null);
+    });
+
+    it('moves and restyles a fixed board like other screen controls', function () {
+      const control = screenBoard();
+      flock._restyleUIControl(control, { x: 0, y: 40, hAlign: 'LEFT', rows: 4 });
+      expect(control.horizontalAlignment).to.equal(flock.GUI.Control.HORIZONTAL_ALIGNMENT_LEFT);
+      expect(control.top).to.equal('40px');
+      expect(control.board.rows).to.equal(4);
+      expect(control.metadata.layout.table).to.equal('Scores');
     });
 
     it('makes a thin board with an unpickable face that shows the table', function () {
@@ -214,6 +344,59 @@ export function runBoardsTests(flock) {
           /scoreboard = createBoard\("scoreboard__[^"]+", \{ table: "Scores", color: "#1f2937", width: 5, height: 2, rows: 6, position: \[1, 2, 3\]/
         );
         expect(() => flock.prepareUserCode(code)).not.to.throw();
+      });
+
+      it('generates a fixed board when the block is set to the screen', function () {
+        const code = compileFlockProject(
+          project({
+            type: 'create_board',
+            fields: {
+              ID_VAR: { name: 'scoreboard' },
+              TABLE: { name: 'Scores' },
+              PLACEMENT: 'SCREEN',
+              H_ALIGN: 'LEFT',
+              V_ALIGN: 'BOTTOM',
+            },
+            inputs: {
+              WIDTH: number(5),
+              ROWS: number(6),
+              X: number(1),
+              SCREEN_X: number(30),
+              SCREEN_Y: number(-10),
+            },
+          })
+        );
+        expect(code).to.match(
+          /scoreboard = createBoard\("scoreboard__[^"]+", \{ table: "Scores", color: "#1f2937", width: 5, height: 3, rows: 6, placement: "screen", x: 30, y: -10, hAlign: "LEFT", vAlign: "BOTTOM", blockKey: "[^"]+" \}\);/
+        );
+        expect(code).not.to.include('position');
+        expect(() => flock.prepareUserCode(code)).not.to.throw();
+      });
+
+      it('shows screen inputs instead of world ones when fixed', function () {
+        const workspace = new Blockly.Workspace();
+        try {
+          const block = workspace.newBlock('create_board');
+          const visible = (names) => names.map((name) => block.getInput(name).isVisible());
+          const world = ['X', 'Y', 'Z'];
+          const screen = ['SCREEN_X', 'SCREEN_Y', 'ALIGN'];
+          expect(visible(world)).to.deep.equal([true, true, true]);
+          expect(visible(screen)).to.deep.equal([false, false, false]);
+          expect(block.getFieldValue('H_ALIGN')).to.equal('RIGHT');
+          block.setOptionsOpen(true);
+          block.setFieldValue('SCREEN', 'PLACEMENT');
+          expect(visible(world)).to.deep.equal([false, false, false]);
+          expect(visible(screen)).to.deep.equal([true, true, true]);
+          expect(visible(['ROTATE_TOGGLE', 'DO_TOGGLE', 'PLACEMENT_ROW'])).to.deep.equal([
+            false,
+            false,
+            true,
+          ]);
+          block.setFieldValue('WORLD', 'PLACEMENT');
+          expect(visible(['ROTATE_TOGGLE', 'X', 'SCREEN_X'])).to.deep.equal([true, true, false]);
+        } finally {
+          workspace.dispose();
+        }
       });
     });
   });

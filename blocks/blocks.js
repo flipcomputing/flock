@@ -2527,6 +2527,7 @@ export function addDoMutatorWithToggleBehavior(block) {
     block.syncOptionsRow_?.();
     block.syncDisclosureIcons_();
   };
+  block.syncSections_ = syncMutatorButtons;
 
   block.syncDisclosureIcons_ = function () {
     const hasDo = isOpen('DO');

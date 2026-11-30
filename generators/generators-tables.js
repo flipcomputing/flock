@@ -3,6 +3,7 @@ import { budgetYield } from './generators-control.js';
 import { createMesh, getPositionTuple, getVariableInfo } from './generators-utilities.js';
 import { localVariableIds } from '../blocks/variableScope.js';
 import { startData, startRows } from '../blocks/tableData.js';
+import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../blocks/boardPlacementOptions.js';
 
 export function registerTablesGenerators(javascriptGenerator) {
   const value = (block, name, fallback) =>
@@ -24,6 +25,26 @@ export function registerTablesGenerators(javascriptGenerator) {
 
   javascriptGenerator.forBlock['create_board'] = function (block) {
     const { userVariableName } = getVariableInfo(block, 'TABLE');
+    if (isScreenBoard(block)) {
+      const board = getVariableInfo(block, 'ID_VAR');
+      const field = (name, fallback) => JSON.stringify(block.getFieldValue(name) || fallback);
+      const options = [
+        `table: ${JSON.stringify(userVariableName)}`,
+        `color: ${value(block, 'COLOR', '"#1f2937"')}`,
+        `width: ${value(block, 'WIDTH', '4')}`,
+        `height: ${value(block, 'HEIGHT', '3')}`,
+        `rows: ${value(block, 'ROWS', '10')}`,
+        `placement: "screen"`,
+        `x: ${value(block, 'SCREEN_X', String(SCREEN_BOARD_DEFAULTS.x))}`,
+        `y: ${value(block, 'SCREEN_Y', String(SCREEN_BOARD_DEFAULTS.y))}`,
+        `hAlign: ${field('H_ALIGN', SCREEN_BOARD_DEFAULTS.hAlign)}`,
+        `vAlign: ${field('V_ALIGN', SCREEN_BOARD_DEFAULTS.vAlign)}`,
+        `blockKey: ${JSON.stringify(block.id)}`,
+      ];
+      const boardId = JSON.stringify(`${board.userVariableName}__${block.id}`);
+      return `${board.generatedName} = createBoard(${boardId}, { ${options.join(', ')} });
+`;
+    }
     return createMesh(block, 'Board', [
       `table: ${JSON.stringify(userVariableName)}`,
       `color: ${value(block, 'COLOR', '"#1f2937"')}`,

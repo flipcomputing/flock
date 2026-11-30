@@ -4658,6 +4658,8 @@ export function tableFlyoutBlocks(
         X: numberShadow(0),
         Y: numberShadow(0),
         Z: numberShadow(0),
+        SCREEN_X: numberShadow(20),
+        SCREEN_Y: numberShadow(20),
       },
     },
   ];
