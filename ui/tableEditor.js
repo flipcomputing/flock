@@ -3,11 +3,9 @@ import { translate } from '../main/translation.js';
 import { h, svgIcon } from './dom.js';
 import {
   NUMBER_FORMATS,
-  liveTable,
   normaliseDate,
   normaliseDateTime,
   normaliseTime,
-  observeTables,
 } from '../api/tables.js';
 import { cellText, colourRgb, textColourOn } from './tableCellText.js';
 import { createEmojiPicker } from './emojiPicker.js';
@@ -52,9 +50,6 @@ const MIN_WIDTH = 280;
 const MIN_HEIGHT = 320;
 const RESIZE_STEP = 20;
 const HEADER_ROWS = 2;
-const LIVE_INTERVAL = 250;
-const LIVE_ANNOUNCE_INTERVAL = 2000;
-const EDIT_BUTTONS = ['addRow', 'addColumn', 'delete', 'importCsv'];
 
 const ICONS = {
   addRow: [
@@ -187,11 +182,6 @@ class TableEditor {
     this.editing = null;
     this.panel = null;
     this.size = null;
-    this.view = 'start';
-    this.viewChosen = false;
-    this.liveTimer = null;
-    this.lastLiveAnnounce = 0;
-    this.stopObserving = null;
     this.onChange = (event) => this.workspaceChanged(event);
     this.onViewportChange = () => this.fitToViewport();
     this.build();
@@ -229,22 +219,6 @@ class TableEditor {
     this.title = h('h2', { id: 'tableEditorTitle', class: 'table-editor-title' });
     this.hint = h('p', { id: 'tableEditorHint', class: 'sr-only' });
     this.message = h('p', { class: 'table-editor-message' });
-    this.liveNote = h('p', { class: 'table-editor-message', hidden: true });
-    const viewButton = (view) => {
-      const element = h('button', { type: 'button', class: 'table-editor-text-button' });
-      element.addEventListener('click', () => {
-        this.viewChosen = true;
-        this.setView(view);
-      });
-      return element;
-    };
-    this.viewButtons = { start: viewButton('start'), now: viewButton('now') };
-    this.views = h(
-      'div',
-      { class: 'table-editor-views', role: 'group' },
-      this.viewButtons.start,
-      this.viewButtons.now
-    );
     this.problem = h('p', { class: 'table-editor-problem', hidden: true });
     this.status = h('div', { class: 'sr-only', 'aria-live': 'polite' });
     this.grid = h('table', {
@@ -277,7 +251,6 @@ class TableEditor {
             'div',
             { class: 'table-editor-header' },
             this.title,
-            this.views,
             button('close', () => this.close({ restoreFocus: true }))
           ),
           (this.toolbar = h(
@@ -290,7 +263,6 @@ class TableEditor {
             button('exportCsv', () => this.exportCsv())
           )),
           this.message,
-          this.liveNote,
           this.scroller,
           this.problem,
           this.hint,
@@ -326,15 +298,7 @@ class TableEditor {
       exportCsv: 'table_editor_export_csv',
     };
     for (const [name, key] of Object.entries(labels)) this.label(name, key);
-    this.hint.textContent = translate(
-      this.view === 'now' ? 'table_editor_keys_now' : 'table_editor_keys'
-    );
-    this.views.setAttribute('aria-label', translate('table_editor_view'));
-    this.viewButtons.start.textContent = translate('table_editor_view_start');
-    this.viewButtons.now.textContent = translate('table_editor_view_now');
-    for (const [view, element] of Object.entries(this.viewButtons)) {
-      element.setAttribute('aria-pressed', String(this.view === view));
-    }
+    this.hint.textContent = translate('table_editor_keys');
     this.resizer.setAttribute('aria-label', translate('table_editor_resize'));
     this.resizer.title = translate('table_editor_resize');
   }
@@ -354,12 +318,7 @@ class TableEditor {
       this.closeEmojiPicker(false);
     }
     this.block = block;
-    if (!reopening) {
-      this.active = { row: 0, column: 0 };
-      this.view = 'start';
-      this.viewChosen = false;
-    }
-    this.stopObserving ??= observeTables((name) => this.tableChanged(name));
+    if (!reopening) this.active = { row: 0, column: 0 };
     if (this.container.hidden) {
       window.visualViewport?.addEventListener('resize', this.onViewportChange);
       window.visualViewport?.addEventListener('scroll', this.onViewportChange);
@@ -385,10 +344,6 @@ class TableEditor {
     window.visualViewport?.removeEventListener('resize', this.onViewportChange);
     window.visualViewport?.removeEventListener('scroll', this.onViewportChange);
     window.removeEventListener('resize', this.onViewportChange);
-    this.stopObserving?.();
-    this.stopObserving = null;
-    clearTimeout(this.liveTimer);
-    this.liveTimer = null;
     this.workspace?.removeChangeListener(this.onChange);
     this.workspace = null;
     this.block = null;
@@ -406,159 +361,20 @@ class TableEditor {
     else if (this.editing.stamp !== this.dataStamp()) this.finishEdit(false);
   }
 
-  setView(view) {
-    if (view === this.view) return;
-    if (this.editing) this.finishEdit(true);
-    this.closeColumnPanel(false);
-    this.cancelColourPicker();
-    this.closeEmojiPicker(false);
-    clearTimeout(this.liveTimer);
-    this.liveTimer = null;
-    this.view = view;
-    this.applyTranslations();
-    this.render();
-    this.viewButtons[view].focus();
-  }
-
-  busy() {
-    return Boolean(
-      this.editing ||
-        this.panel ||
-        this.importDialog ||
-        this.colourConfirm ||
-        this.emojiPopup ||
-        this.drag
-    );
-  }
-
-  liveDiffersFromStart() {
-    const block = this.liveBlock();
-    const table = liveTable(this.tableName());
-    if (!block || !table) return false;
-    const columns = startColumns(block);
-    if (columns === null) return true;
-    const rows = startRows(block, columns);
-    if (rows.length !== table.rows.length) return true;
-    const linked = new Set(table.formulas.map(({ column }) => column));
-    const added = table.columns.some((column) => !columns.includes(column) && !linked.has(column));
-    if (added) return true;
-    return columns.some((column, c) => {
-      const index = table.columns.indexOf(column);
-      if (index === -1) return true;
-      return rows.some((row, r) => String(row[c]) !== String(table.rows[r][index]));
-    });
-  }
-
-  showLiveWhenChanged() {
-    if (this.view !== 'start' || this.viewChosen || this.busy()) return;
-    if (!this.liveDiffersFromStart()) return;
-    const hadFocus = this.container.contains(document.activeElement);
-    const inGrid = this.grid.contains(document.activeElement);
-    this.view = 'now';
-    this.applyTranslations();
-    this.render();
-    if (hadFocus && !inGrid && !this.container.contains(document.activeElement)) {
-      this.viewButtons.now.focus();
-    }
-    this.announce(translate('table_editor_showing_now'));
-  }
-
-  tableChanged(name) {
-    if (this.container.hidden) return;
-    if (name === null) this.viewChosen = false;
-    else if (name !== this.tableName()) return;
-    if (this.view === 'start') {
-      if (name !== null) this.showLiveWhenChanged();
-      return;
-    }
-    if (this.liveTimer) return;
-    this.liveTimer = setTimeout(() => {
-      this.liveTimer = null;
-      this.refreshLive();
-    }, LIVE_INTERVAL);
-  }
-
-  refreshLive() {
-    if (this.view !== 'now' || this.container.hidden || !this.liveBlock()) return;
-    const table = liveTable(this.tableName());
-    const sameShape =
-      table &&
-      table.rows.length === this.rows.length &&
-      JSON.stringify([table.columns, table.specs]) === JSON.stringify([this.columns, this.specs]);
-    if (!sameShape) {
-      this.render();
-      return;
-    }
-    const focused = document.activeElement;
-    let spoken = null;
-    table.rows.forEach((values, r) =>
-      values.forEach((value, c) => {
-        if (Object.is(this.rows[r][c], value)) return;
-        this.rows[r][c] = value;
-        const cell = this.cellAt(r, c);
-        if (!cell) return;
-        this.redecorate(cell, r, c, value);
-        cell.classList.remove('table-editor-changed');
-        void cell.offsetWidth;
-        cell.classList.add('table-editor-changed');
-        if (cell === focused) spoken = cell.getAttribute('aria-label') ?? cell.textContent;
-      })
-    );
-    this.showSelection();
-    const now = Date.now();
-    if (spoken !== null && now - this.lastLiveAnnounce >= LIVE_ANNOUNCE_INTERVAL) {
-      this.lastLiveAnnounce = now;
-      this.announce(spoken);
-    }
-  }
-
-  liveData() {
-    const table = liveTable(this.tableName());
-    return {
-      table,
-      columns: table ? [...table.columns] : [],
-      specs: table ? table.specs.map((spec) => ({ ...spec })) : [],
-      rows: table ? table.rows.map((row) => [...row]) : [],
-    };
-  }
-
   render() {
     this.drag?.cancel();
     const block = this.liveBlock();
     const hadFocus = this.grid.contains(document.activeElement);
-    const live = this.view === 'now';
     this.title.textContent = this.tableName();
-    let made = true;
-    if (live) {
-      const data = this.liveData();
-      made = Boolean(data.table);
-      this.columns = data.columns;
-      this.specs = data.specs;
-      this.rows = data.rows;
-    } else {
-      this.columns = startColumns(block);
-      this.specs = startColumnSpecs(block) ?? [];
-      this.rows = this.columns !== null ? startRows(block, this.columns) : [];
-    }
+    this.columns = startColumns(block);
+    this.specs = startColumnSpecs(block) ?? [];
+    this.rows = this.columns !== null ? startRows(block, this.columns) : [];
     const editable = this.columns !== null;
     const hasColumns = editable && this.columns.length > 0;
 
     this.message.hidden = hasColumns;
     this.message.textContent = translate(
-      live
-        ? made
-          ? 'table_editor_live_no_columns'
-          : 'table_editor_live_not_made'
-        : editable
-          ? 'table_editor_no_columns'
-          : 'table_editor_computed_columns'
-    );
-    this.liveNote.hidden = !live || !hasColumns;
-    this.liveNote.textContent = translate('table_editor_live_note').replace(
-      '%1',
-      this.rows.length === 1
-        ? translate('table_editor_row_count_one')
-        : translate('table_editor_row_count').replace('%1', String(this.rows.length))
+      editable ? 'table_editor_no_columns' : 'table_editor_computed_columns'
     );
     this.scroller.hidden = !hasColumns;
     this.hint.hidden = !hasColumns;
@@ -763,7 +579,6 @@ class TableEditor {
       exportCsv: !hasColumns || importing,
     };
     for (const [name, off] of Object.entries(disabled)) this.buttons[name].disabled = off;
-    for (const name of EDIT_BUTTONS) this.buttons[name].hidden = this.view === 'now';
     this.label(
       'delete',
       row === LETTER_ROW && column < 0
@@ -786,12 +601,7 @@ class TableEditor {
       cell.focus();
       cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     } else {
-      const fallback =
-        this.view === 'now'
-          ? this.viewButtons.now
-          : this.buttons.addColumn.disabled
-            ? this.buttons.close
-            : this.buttons.addColumn;
+      const fallback = this.buttons.addColumn.disabled ? this.buttons.close : this.buttons.addColumn;
       fallback.focus();
     }
   }
@@ -809,10 +619,9 @@ class TableEditor {
     if (this.editing) this.finishEdit(true);
     const block = this.liveBlock();
     if (!block) return;
-    const { columns, rows } =
-      this.view === 'now' ? this.liveData() : { columns: startColumns(block), rows: null };
+    const columns = startColumns(block);
     if (!columns?.length) return;
-    const blob = new Blob([BOM, tableToCsv(columns, rows ?? startRows(block, columns))], {
+    const blob = new Blob([BOM, tableToCsv(columns, startRows(block, columns))], {
       type: 'text/csv',
     });
     const stillOpen = () => this.block === block && !this.container.hidden;
@@ -889,7 +698,6 @@ class TableEditor {
   }
 
   startImport(fileName, parsed, { group = null, onCancel = null } = {}) {
-    this.setView('start');
     const block = this.liveBlock();
     const snapshot = saveStartDataSnapshot(block);
     const owner = () => {
@@ -1069,7 +877,6 @@ class TableEditor {
       this.setActive(LETTER_ROW, -1);
       return;
     }
-    if (this.view === 'now') return;
     if (event.key === 'Enter' || event.key === 'F2') {
       event.preventDefault();
       this.startEdit();
@@ -1103,7 +910,6 @@ class TableEditor {
       document.activeElement === cell;
     if (this.editing) this.finishEdit(true);
     this.setActive(row, column);
-    if (this.view === 'now') return;
     this.pressed = this.opensOnClick(row, column) ? { row, column } : null;
     if (row === LETTER_ROW && column < 0) return;
     if (row === LETTER_ROW || column < 0) this.startDrag(event);
@@ -1127,7 +933,6 @@ class TableEditor {
   }
 
   startEdit(initial) {
-    if (this.view === 'now') return;
     const { row, column } = this.active;
     const cell = this.cellAt(row, column);
     if (!cell || !this.columns || column < 0) return;

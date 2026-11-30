@@ -29,7 +29,7 @@ import {
   startData,
   startRows,
 } from '../blocks/tableData.js';
-import { openTableEditor, openTableImport } from '../ui/tableEditor.js';
+import { openTableEditor } from '../ui/tableEditor.js';
 import { freeTableName, importTableFile, tableNameFromFile } from '../ui/tableDrop.js';
 import { autosaveHeld } from '../main/autosaveHold.js';
 import {
@@ -2467,127 +2467,21 @@ export function runTablesTests(flock) {
         }
       });
 
-      it('shows the running project data in Now, read only, and follows changes', async function () {
+      it('keeps showing the start data when the running table changes', async function () {
         const creator = load({ columns: ['Name', 'Height'], rows: [['Burj', 828]] }, 'Name', 'Height');
         openTableEditor(creator);
         const panel = document.querySelector('.table-editor');
-        const viewButton = (label) =>
-          [...panel.querySelectorAll('.table-editor-views button')].find(
-            (button) => button.textContent === label
-          );
         const shown = () =>
           [...panel.querySelectorAll('tbody tr')].map((row) =>
             [...row.querySelectorAll('td')].map((cell) => cell.textContent)
           );
-        const visibleButtons = () =>
-          [...panel.querySelectorAll('.table-editor-button')]
-            .filter((button) => !button.hidden)
-            .map((button) => button.getAttribute('aria-label'));
-        const key = (target, keyName) =>
-          target.dispatchEvent(new KeyboardEvent('keydown', { key: keyName, bubbles: true }));
-        const wait = () => new Promise((resolve) => setTimeout(resolve, 400));
         try {
-          expect(viewButton('Start data').getAttribute('aria-pressed')).to.equal('true');
-          viewButton('Now').click();
-          expect(viewButton('Now').getAttribute('aria-pressed')).to.equal('true');
-          expect(panel.querySelector('.table-editor-title').textContent).to.equal('Buildings');
-          expect(panel.querySelector('.table-editor-message').textContent).to.equal(
-            enLocale.table_editor_live_not_made
-          );
-
           flock.createTable('Buildings', ['Name', 'Height'], [['Shard', 310]]);
-          await wait();
-          expect(shown()).to.deep.equal([['Shard', '310']]);
-          expect(visibleButtons()).to.deep.equal(['Close', 'Save as CSV file']);
-
-          const cell = panel.querySelector('td[data-row="0"][data-column="1"]');
-          cell.focus();
-          flock.setTableValue('Buildings', 0, 'Height', 312);
-          await wait();
-          expect(document.activeElement).to.equal(cell);
-          expect(cell.textContent).to.equal('312');
-          expect(cell.classList.contains('table-editor-changed')).to.equal(true);
-
-          key(cell, 'Enter');
-          key(cell, 'Delete');
-          key(cell, 'x');
-          expect(panel.querySelector('.table-editor-input')).to.equal(null);
-          expect(flock.getTableValue('Buildings', 0, 'Height')).to.equal(312);
-
-          flock.addTableRow('Buildings', ['Burj', 828]);
-          await wait();
-          expect(shown()).to.deep.equal([['Shard', '312'], ['Burj', '828']]);
-          expect(panel.querySelector('.table-editor-message:not([hidden])').textContent).to.include(
-            '2 rows'
-          );
-
-          resetTables();
-          await wait();
-          expect(shown()).to.deep.equal([]);
-
-          viewButton('Start data').click();
-          expect(shown()).to.deep.equal([['Burj', '828']]);
-          expect(visibleButtons()).to.include('Add row below');
-        } finally {
-          panel.hidden = true;
-        }
-      });
-
-      it('switches to Now when the running data moves away from the start data', async function () {
-        const creator = load({ columns: ['Name', 'Height'], rows: [['Burj', 828]] }, 'Name', 'Height');
-        openTableEditor(creator);
-        const panel = document.querySelector('.table-editor');
-        const pressed = () =>
-          panel.querySelector('.table-editor-views [aria-pressed="true"]').textContent;
-        const key = (target, keyName) =>
-          target.dispatchEvent(new KeyboardEvent('keydown', { key: keyName, bubbles: true }));
-        const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-        try {
-          flock.createTable('Buildings', ['Name', 'Height'], [['Burj', 828]]);
-          await tick();
-          expect(pressed()).to.equal('Start data');
-          flock.addTableRow('Buildings', ['Shard', 310]);
-          await tick();
-          expect(pressed()).to.equal('Now');
-
-          panel.querySelector('.table-editor-views button').click();
           flock.addTableRow('Buildings', ['Gherkin', 180]);
-          await tick();
-          expect(pressed()).to.equal('Start data');
-
-          resetTables();
-          flock.createTable('Buildings', ['Name', 'Height'], [['Burj', 828]]);
-          await tick();
-          expect(pressed()).to.equal('Start data');
-          panel.querySelector('td[data-row="0"][data-column="0"]').focus();
-          key(document.activeElement, 'ArrowRight');
-          key(document.activeElement, 'Enter');
-          flock.setTableValue('Buildings', 0, 'Height', 830);
-          await tick();
-          expect(pressed()).to.equal('Start data');
-          key(panel.querySelector('.table-editor-input'), 'Escape');
-          flock.setTableValue('Buildings', 0, 'Height', 831);
-          await tick();
-          expect(pressed()).to.equal('Now');
-          expect(document.activeElement.textContent).to.equal('831');
-
-          panel.querySelector('.table-editor-views button').click();
-          resetTables();
-          flock.createTable('Buildings', ['Name', 'Height'], [['Burj', 828]]);
-          flock.linkTableColumn('Buildings', 'Double', () => 2);
-          await tick();
-          expect(pressed()).to.equal('Start data');
-          flock.addTableColumn('Buildings', 'Floors');
-          await tick();
-          expect(pressed()).to.equal('Now');
-
-          openTableImport(creator, 'towers.csv', parseCsv('Name,Height\r\nShard,310\r\n'));
-          expect(pressed()).to.equal('Start data');
-          expect(document.querySelector('.table-editor-import-dialog')).to.not.equal(null);
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          expect(shown()).to.deep.equal([['Burj', '828']]);
+          expect(panel.querySelector('.table-editor-views')).to.equal(null);
         } finally {
-          const importDialog = document.querySelector('.table-editor-import-dialog');
-          importDialog?.dispatchEvent(new Event('cancel', { cancelable: true }));
-          importDialog?.remove();
           panel.hidden = true;
         }
       });
