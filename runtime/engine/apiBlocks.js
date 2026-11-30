@@ -1123,15 +1123,6 @@ export function registerApiExecutors(map) {
     input('NAME', ''),
     ...(c.hasValue(block, 'VALUES') ? [input('VALUES', undefined)] : []),
   ]);
-  define('table_link_column', (block, c) => {
-    const rowId = block.getFieldValue('VAR');
-    const formula = c.valueCallback([rowId], () => c.value(block, 'VALUE', ''));
-    return callApi(block, c, 'linkTableColumn', [
-      table,
-      input('NAME', ''),
-      arg.callback(() => formula ?? (() => () => '')),
-    ]);
-  });
   value('table_get_value', 'getTableValue', () => [table, input('ROW', 0), input('COLUMN', '')]);
   api('table_set_value', 'setTableValue', () => [
     table,
