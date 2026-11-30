@@ -25,22 +25,6 @@ import { isMac } from '../accessibility/keyboardui.js';
 
 let isExecuting = false;
 
-const ENGINES = ['blocks', 'sandbox'];
-
-// ?engine=sandbox (or localStorage flockEngine) runs generated code in the SES
-// sandbox instead of the block engine.
-function selectedEngine() {
-  const param = new URLSearchParams(window.location.search).get('engine');
-  if (ENGINES.includes(param)) return param;
-  try {
-    const stored = localStorage.getItem('flockEngine');
-    if (ENGINES.includes(stored)) return stored;
-  } catch {
-    // Storage can be unavailable; use the default.
-  }
-  return 'blocks';
-}
-
 const ENGINE_READY_TIMEOUT_MS = 10000;
 
 export async function executeCode(options = {}) {
@@ -90,13 +74,13 @@ export async function executeCode(options = {}) {
       // Inside the try: a generator throw would escape with gizmos already disposed.
       // The code we're about to generate bakes current block values — nothing stale.
       resetLiveEditsForRun();
-      const program = selectedEngine() === 'blocks' ? compileBlocks(workspace) : null;
-      if (program && !program.unsupported.length) {
+      if (flock.useBlockEngine) {
+        const program = compileBlocks(workspace);
+        if (program.unsupported.length) {
+          throw new Error(`Block engine cannot run: ${program.unsupported.join(', ')}`);
+        }
         await flock.runBlocks(program, { ...options, startCamera: editorPose });
       } else {
-        if (program) {
-          console.info('Block engine: not yet supported:', program.unsupported.join(', '));
-        }
         const code = generateWorkspaceCode(workspace, javascriptGenerator);
         await flock.runCode(code, { ...options, startCamera: editorPose });
       }

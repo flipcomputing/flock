@@ -132,6 +132,7 @@ export const flock = {
   optionalBabylonDeps,
   engine: null,
   engineReady: false,
+  useBlockEngine: true,
   userCodeTimeoutMs: 5000,
   eventDebug: false,
   modelReadyPromises: new Map(),

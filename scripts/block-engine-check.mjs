@@ -100,14 +100,13 @@ async function runOnEngine(page, logs, pageErrors, json, engine, waitMs) {
   const error = await page.evaluate(
     async ({ json, engine }) => {
       try {
-        localStorage.setItem('flockEngine', engine);
+        const resources = performance.getEntriesByType('resource').map((e) => e.name);
+        const { flock } = await import(resources.find((n) => /\/flock\.js(\?|$)/.test(n)));
+        flock.useBlockEngine = engine === 'blocks';
         window.__flockApiTrace = [];
         window.__flockEngineLabel = engine;
         Math.random = () => 0.5;
-        const url = performance
-          .getEntriesByType('resource')
-          .map((e) => e.name)
-          .find((n) => /\.vite\/deps\/blockly\.js/.test(n));
+        const url = resources.find((n) => /\.vite\/deps\/blockly\.js/.test(n));
         const Blockly = await import(url);
         window.mainWorkspace.clear();
         Blockly.serialization.workspaces.load(JSON.parse(json), window.mainWorkspace);
@@ -329,7 +328,6 @@ try {
   const stale = await page.evaluate(() => window.__flockStaleCalls);
   if (Object.keys(stale).length)
     console.log('calls made by runs after a newer run started:', stale);
-  await page.evaluate(() => localStorage.removeItem('flockEngine'));
 } finally {
   await browser?.close().catch(() => {});
   stopServer(server);
