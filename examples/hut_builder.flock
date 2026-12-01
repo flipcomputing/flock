@@ -1084,7 +1084,7 @@
                                     "shadow": {
                                       "type": "math_number",
                                       "fields": {
-                                        "NUM": 2
+                                        "NUM": 3
                                       }
                                     }
                                   },
@@ -1201,7 +1201,7 @@
                                         "shadow": {
                                           "type": "math_number",
                                           "fields": {
-                                            "NUM": 2
+                                            "NUM": 3
                                           }
                                         }
                                       },
@@ -1482,7 +1482,7 @@
                                 "shadow": {
                                   "type": "math_number",
                                   "fields": {
-                                    "NUM": 2
+                                    "NUM": 3
                                   }
                                 }
                               },
@@ -1514,7 +1514,7 @@
                                             "shadow": {
                                               "type": "math_number",
                                               "fields": {
-                                                "NUM": 2
+                                                "NUM": 3
                                               }
                                             }
                                           },
@@ -1570,7 +1570,7 @@
                                             "shadow": {
                                               "type": "math_number",
                                               "fields": {
-                                                "NUM": 2
+                                                "NUM": 3
                                               }
                                             }
                                           },
@@ -1746,7 +1746,7 @@
                                                 "shadow": {
                                                   "type": "math_number",
                                                   "fields": {
-                                                    "NUM": 2
+                                                    "NUM": 3
                                                   }
                                                 }
                                               },
@@ -1844,7 +1844,7 @@
                                               "shadow": {
                                                 "type": "math_number",
                                                 "fields": {
-                                                  "NUM": 2
+                                                  "NUM": 3
                                                 }
                                               }
                                             },
@@ -1904,107 +1904,6 @@
               "fields": {
                 "MODEL_VAR": {
                   "id": "log-hut-0001"
-                }
-              },
-              "next": {
-                "block": {
-                  "type": "table_set_value",
-                  "fields": {
-                    "TABLE": {
-                      "id": "tbl-Inventory-0001"
-                    }
-                  },
-                  "inputs": {
-                    "ROW": {
-                      "shadow": {
-                        "type": "math_number",
-                        "fields": {
-                          "NUM": 0
-                        }
-                      }
-                    },
-                    "COLUMN": {
-                      "shadow": {
-                        "type": "table_column_menu",
-                        "fields": {
-                          "COLUMN": "Count"
-                        }
-                      }
-                    },
-                    "VALUE": {
-                      "block": {
-                        "type": "math_arithmetic",
-                        "fields": {
-                          "OP": "ADD"
-                        },
-                        "inputs": {
-                          "A": {
-                            "block": {
-                              "type": "table_get_value",
-                              "fields": {
-                                "TABLE": {
-                                  "id": "tbl-Inventory-0001"
-                                }
-                              },
-                              "inputs": {
-                                "ROW": {
-                                  "shadow": {
-                                    "type": "math_number",
-                                    "fields": {
-                                      "NUM": 0
-                                    }
-                                  }
-                                },
-                                "COLUMN": {
-                                  "shadow": {
-                                    "type": "table_column_menu",
-                                    "fields": {
-                                      "COLUMN": "Count"
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          },
-                          "B": {
-                            "shadow": {
-                              "type": "math_number",
-                              "fields": {
-                                "NUM": 1
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "x": 700,
-        "y": 900
-      },
-      {
-        "type": "on_collision",
-        "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" inline=\"false\"></mutation>",
-        "fields": {
-          "MODEL_VAR": {
-            "id": "player-hut-0001"
-          },
-          "TRIGGER": "OnIntersectionEnterTrigger",
-          "OTHER_MODEL_VAR": {
-            "id": "apple-hut-0001"
-          }
-        },
-        "inputs": {
-          "DO": {
-            "block": {
-              "type": "dispose",
-              "fields": {
-                "MODEL_VAR": {
-                  "id": "apple-hut-0001"
                 }
               },
               "next": {
@@ -2085,6 +1984,107 @@
           }
         },
         "x": 700,
+        "y": 900
+      },
+      {
+        "type": "on_collision",
+        "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" inline=\"false\"></mutation>",
+        "fields": {
+          "MODEL_VAR": {
+            "id": "player-hut-0001"
+          },
+          "TRIGGER": "OnIntersectionEnterTrigger",
+          "OTHER_MODEL_VAR": {
+            "id": "apple-hut-0001"
+          }
+        },
+        "inputs": {
+          "DO": {
+            "block": {
+              "type": "dispose",
+              "fields": {
+                "MODEL_VAR": {
+                  "id": "apple-hut-0001"
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "table_set_value",
+                  "fields": {
+                    "TABLE": {
+                      "id": "tbl-Inventory-0001"
+                    }
+                  },
+                  "inputs": {
+                    "ROW": {
+                      "shadow": {
+                        "type": "math_number",
+                        "fields": {
+                          "NUM": 2
+                        }
+                      }
+                    },
+                    "COLUMN": {
+                      "shadow": {
+                        "type": "table_column_menu",
+                        "fields": {
+                          "COLUMN": "Count"
+                        }
+                      }
+                    },
+                    "VALUE": {
+                      "block": {
+                        "type": "math_arithmetic",
+                        "fields": {
+                          "OP": "ADD"
+                        },
+                        "inputs": {
+                          "A": {
+                            "block": {
+                              "type": "table_get_value",
+                              "fields": {
+                                "TABLE": {
+                                  "id": "tbl-Inventory-0001"
+                                }
+                              },
+                              "inputs": {
+                                "ROW": {
+                                  "shadow": {
+                                    "type": "math_number",
+                                    "fields": {
+                                      "NUM": 2
+                                    }
+                                  }
+                                },
+                                "COLUMN": {
+                                  "shadow": {
+                                    "type": "table_column_menu",
+                                    "fields": {
+                                      "COLUMN": "Count"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "B": {
+                            "shadow": {
+                              "type": "math_number",
+                              "fields": {
+                                "NUM": 1
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x": 700,
         "y": 1200
       },
       {
@@ -2131,7 +2131,7 @@
                             "shadow": {
                               "type": "math_number",
                               "fields": {
-                                "NUM": 1
+                                "NUM": 2
                               }
                             }
                           },
@@ -2163,7 +2163,7 @@
                                         "shadow": {
                                           "type": "math_number",
                                           "fields": {
-                                            "NUM": 1
+                                            "NUM": 2
                                           }
                                         }
                                       },
@@ -2203,7 +2203,7 @@
                                 "shadow": {
                                   "type": "math_number",
                                   "fields": {
-                                    "NUM": 2
+                                    "NUM": 3
                                   }
                                 }
                               },
@@ -2239,7 +2239,7 @@
                                                   "shadow": {
                                                     "type": "math_number",
                                                     "fields": {
-                                                      "NUM": 2
+                                                      "NUM": 3
                                                     }
                                                   }
                                                 },
@@ -2373,7 +2373,7 @@
                               "shadow": {
                                 "type": "math_number",
                                 "fields": {
-                                  "NUM": 1
+                                  "NUM": 2
                                 }
                               }
                             },
@@ -2537,7 +2537,7 @@
                                 "shadow": {
                                   "type": "math_number",
                                   "fields": {
-                                    "NUM": 0
+                                    "NUM": 1
                                   }
                                 }
                               },
@@ -2569,7 +2569,7 @@
                                             "shadow": {
                                               "type": "math_number",
                                               "fields": {
-                                                "NUM": 0
+                                                "NUM": 1
                                               }
                                             }
                                           },
@@ -2873,7 +2873,7 @@
                                   "shadow": {
                                     "type": "math_number",
                                     "fields": {
-                                      "NUM": 0
+                                      "NUM": 1
                                     }
                                   }
                                 },

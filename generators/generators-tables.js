@@ -58,7 +58,7 @@ export function registerTablesGenerators(javascriptGenerator) {
   javascriptGenerator.forBlock['table_add_row'] = function (block) {
     const values = value(block, 'VALUES', '[]');
     if (block.getFieldValue('POSITION') === 'ROW') {
-      return `insertTableRow(${tableVar(block)}, ${value(block, 'ROW', '0')}, ${values});\n`;
+      return `insertTableRow(${tableVar(block)}, ${value(block, 'ROW', '1')}, ${values});\n`;
     }
     return `addTableRow(${tableVar(block)}, ${values});\n`;
   };
@@ -75,24 +75,24 @@ export function registerTablesGenerators(javascriptGenerator) {
 
   javascriptGenerator.forBlock['table_delete_row'] = function (block) {
     if (block.getFieldValue('MODE') === 'ALL') return `deleteAllTableRows(${tableVar(block)});\n`;
-    return `deleteTableRow(${tableVar(block)}, ${value(block, 'ROW', '0')});\n`;
+    return `deleteTableRow(${tableVar(block)}, ${value(block, 'ROW', '1')});\n`;
   };
 
   javascriptGenerator.forBlock['table_get_value'] = function (block) {
-    const row = value(block, 'ROW', '0');
+    const row = value(block, 'ROW', '1');
     const column = value(block, 'COLUMN', '""');
     return call(`getTableValue(${tableVar(block)}, ${row}, ${column})`);
   };
 
   javascriptGenerator.forBlock['table_set_value'] = function (block) {
-    const row = value(block, 'ROW', '0');
+    const row = value(block, 'ROW', '1');
     const column = value(block, 'COLUMN', '""');
     const newValue = value(block, 'VALUE', '""');
     return `setTableValue(${tableVar(block)}, ${row}, ${column}, ${newValue});\n`;
   };
 
   javascriptGenerator.forBlock['table_set_row'] = function (block) {
-    const row = value(block, 'ROW', '0');
+    const row = value(block, 'ROW', '1');
     return `setTableRow(${tableVar(block)}, ${row}, ${value(block, 'VALUES', '[]')});\n`;
   };
 
@@ -113,7 +113,7 @@ export function registerTablesGenerators(javascriptGenerator) {
     const picks = { FIRST: 'first', LAST: 'last', RANDOM: 'random' };
     const pick = picks[block.getFieldValue('MODE')];
     if (pick) return call(`pickTableRow(${tableVar(block)}, '${pick}')`);
-    return call(`getTableRow(${tableVar(block)}, ${value(block, 'ROW', '0')})`);
+    return call(`getTableRow(${tableVar(block)}, ${value(block, 'ROW', '1')})`);
   };
 
   javascriptGenerator.forBlock['table_find_row'] = function (block) {
@@ -158,7 +158,7 @@ export function registerTablesGenerators(javascriptGenerator) {
     const y = budgetYield(generator, `${row}_each`);
     return (
       y.decl +
-      `for (let ${counter} = 0; ${counter} < getTableRowCount(${table}); ${counter}++) {\n` +
+      `for (let ${counter} = 1; ${counter} <= getTableRowCount(${table}); ${counter}++) {\n` +
       `${generator.INDENT}${declare(rowId)}${row} = getTableRow(${table}, ${counter});\n` +
       indexAssignment +
       y.tick +

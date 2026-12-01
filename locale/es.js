@@ -1483,28 +1483,28 @@ export default {
   table_create_tooltip:
     'Crea una tabla con estos nombres de columna. Si la vuelves a crear, se vacía.', // ai
   table_add_row_tooltip:
-    'Añade una fila al final de la tabla, o en un número de fila. Las filas desde ese número bajan una posición. Da un valor para cada columna, en el orden de las columnas. Las filas empiezan en 0.', // ai
-  table_get_value_tooltip: 'El valor de una celda de la tabla. Las filas empiezan en 0.', // ai
-  table_set_value_tooltip: 'Cambia el valor de una celda de la tabla. Las filas empiezan en 0.', // ai
+    'Añade una fila al final de la tabla, o en un número de fila. Las filas desde ese número bajan una posición. Da un valor para cada columna, en el orden de las columnas. La primera fila es la fila 1.', // ai
+  table_get_value_tooltip: 'El valor de una celda de la tabla. La primera fila es la fila 1.', // ai
+  table_set_value_tooltip: 'Cambia el valor de una celda de la tabla. La primera fila es la fila 1.', // ai
   table_set_column_tooltip:
-    'Cambia todos los valores de una columna. Da una lista con un valor para cada fila, en el orden de las filas. Las filas empiezan en 0.', // ai
+    'Cambia todos los valores de una columna. Da una lista con un valor para cada fila, en el orden de las filas.', // ai
   table_set_row_tooltip:
-    'Cambia todos los valores de una fila. Da un valor para cada columna, en el orden de las columnas. Las filas empiezan en 0.', // ai
+    'Cambia todos los valores de una fila. Da un valor para cada columna, en el orden de las columnas. La primera fila es la fila 1.', // ai
   table_get_column_tooltip: 'Todos los valores de una columna, como una lista.', // ai
   table_column_names_tooltip: 'Los nombres de las columnas de la tabla, como una lista.', // ai
   table_delete_column_tooltip: 'Borra una columna y sus valores de todas las filas.', // ai
   table_add_column_tooltip:
     'Añade una columna al final de la tabla. Da una lista con un valor para cada fila, en el orden de las filas, o deja los valores vacíos para empezar con celdas en blanco.', // ai
   table_get_row_tooltip:
-    'Una fila de la tabla: por su número, o la primera, la última o una al azar. Usa un bloque «de» para leer una columna. Las filas empiezan en 0.', // ai
+    'Una fila de la tabla: por su número, o la primera, la última o una al azar. Usa un bloque «de» para leer una columna. La primera fila es la fila 1.', // ai
   table_find_row_tooltip:
-    'El número de la primera o la última fila donde la columna tiene este valor, o -1 si ninguna fila lo tiene. Las filas empiezan en 0.', // ai
+    'El número de la primera o la última fila donde la columna tiene este valor, o -1 si ninguna fila lo tiene. La primera fila es la fila 1.', // ai
   table_sort_tooltip:
     'Pone las filas en orden según una columna, o en un orden aleatorio. En orden ascendente los números van antes que el texto, y el orden descendente es al revés. Las mayúsculas se ordenan igual que las minúsculas.', // ai
   table_row_count_tooltip: 'Cuántas filas tiene la tabla.', // ai
   table_get_tooltip: 'La tabla entera, para usarla en bloques que trabajan con una tabla.', // ai
   table_for_each_row_tooltip:
-    'Ejecuta los bloques de dentro una vez por cada fila. La primera variable contiene la fila y la segunda su número, empezando por 0.', // ai
+    'Ejecuta los bloques de dentro una vez por cada fila. La primera variable contiene la fila y la segunda su número, empezando por 1.', // ai
   table_row_value_tooltip: 'El valor de esta columna en una fila.', // ai
   table_row_values_tooltip:
     'Una lista con los valores de una fila en el orden de las columnas. Úsala para copiar una fila a otra tabla o con bloques de listas.', // ai
@@ -1521,7 +1521,7 @@ export default {
   table_start_data_warning: 'Fila %1 de los datos iniciales: %2', // ai
   table_column_missing_warning: "%1 no tiene una columna llamada '%2'. Sus columnas son: %3.", // ai
   table_delete_row_tooltip:
-    'Borra una fila de la tabla, o todas sus filas. Las filas empiezan en 0, y las filas que siguen a una fila borrada suben un puesto.', // ai
+    'Borra una fila de la tabla, o todas sus filas. La primera fila es la fila 1, y las filas que siguen a una fila borrada suben un puesto.', // ai
   code_workspace_focused: 'Espacio de trabajo de código enfocado', // human
   interactive_element_label: 'Elemento interactivo', // human
   panel_resizer_focused:
@@ -1634,8 +1634,9 @@ export default {
   table_column_not_found: 'No hay ninguna columna llamada {column} en {table}.', // ai
   table_no_rows: '{table} aún no tiene filas, así que no hay fila {row}.', // ai
   table_empty: '{table} aún no tiene filas.', // ai
-  table_row_out_of_range: '{table} tiene {count} filas (de 0 a {last}), así que no hay fila {row}.', // ai
-  table_row_out_of_range_one: '{table} tiene 1 fila (la fila 0), así que no hay fila {row}.', // ai
+  table_row_out_of_range: '{table} tiene {count} filas (de 1 a {count}), así que no hay fila {row}.', // ai
+  table_row_out_of_range_one: '{table} tiene 1 fila (la fila 1), así que no hay fila {row}.', // ai
+  table_row_header: 'La fila 0 de {table} es el encabezado con los nombres de las columnas. La primera fila de valores es la fila 1.', // ai
   table_row_length: 'Esa fila tiene {given} valores, pero {table} tiene {count} columnas.', // ai
   table_column_length: 'Esa columna tiene {given} valores, pero {table} tiene {count} filas.', // ai
   table_duplicate_column:
@@ -1681,7 +1682,7 @@ export default {
   table_editor_clear_cell: 'Vaciar celda', // ai
   table_editor_select_all: 'Seleccionar todo', // ai
   table_editor_clear_all: 'Vaciar todas las celdas', // ai
-  table_editor_row_header: 'Fila', // ai
+  table_editor_row_header: 'Fila 0: nombres de columnas', // ai
   table_editor_new_column: 'Columna', // ai
   table_editor_column_name: 'Nombre de la columna', // ai
   table_editor_cell_label: '%1, fila %2', // ai

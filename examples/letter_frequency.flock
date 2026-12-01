@@ -1664,7 +1664,7 @@
                               "type": "math_number",
                               "id": "colour-row-0001",
                               "fields": {
-                                "NUM": 0
+                                "NUM": 1
                               }
                             },
                             "block": {

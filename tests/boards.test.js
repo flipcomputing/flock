@@ -201,7 +201,7 @@ export function runBoardsTests(flock) {
         ['Ada', '12', '#ff0000'],
         ['Ben', '7', '#00ff00'],
       ]);
-      flock.setTableValue('Scores', 0, 'Points', 20);
+      flock.setTableValue('Scores', 1, 'Points', 20);
       await settle();
       expect(rowsOf()[0]).to.deep.equal(['Ada', '20', '#ff0000']);
     });
@@ -260,7 +260,7 @@ export function runBoardsTests(flock) {
 
     it('follows changes to the table', async function () {
       const mesh = board();
-      flock.setTableValue('Scores', 1, 'Points', 9);
+      flock.setTableValue('Scores', 2, 'Points', 9);
       flock.addTableRow('Scores', ['Dee', 1, '']);
       await settle();
       expect(twinRows(mesh).map((row) => row.slice(0, 2))).to.deep.equal([

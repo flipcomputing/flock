@@ -90,7 +90,7 @@ export function runTerrainTests(flock) {
           [0, 2],
         ]);
         expect(grid.problems).to.deep.equal([
-          { key: 'map_table_not_number', values: { row: 0, column: 1, value: '' } },
+          { key: 'map_table_not_number', values: { row: 1, column: 1, value: '' } },
         ]);
       });
 
@@ -175,7 +175,7 @@ export function runTerrainTests(flock) {
         flock.createTable('Hills', ['a', 'b', 'c'], HILL);
         flock.createMapFromTable('Hills', '#71BC78');
         const first = flock.ground;
-        flock.setTableValue('Hills', 1, 'b', 6);
+        flock.setTableValue('Hills', 2, 'b', 6);
         flock.createMapFromTable('Hills', '#71BC78');
         expect(flock.ground).to.not.equal(first);
         expect(flock.getGroundLevelAt(0, 0)).to.be.closeTo(6, 0.01);
@@ -186,7 +186,7 @@ export function runTerrainTests(flock) {
         flock.createMapFromTable('Hills', '#71BC78');
         expect(reported).to.have.length(1);
         expect(reported[0].key).to.equal('map_table_not_number');
-        expect(reported[0].values).to.include({ table: 'Hills', row: 0, column: 'b' });
+        expect(reported[0].values).to.include({ table: 'Hills', row: 1, column: 'b' });
       });
 
       it('makes flat ground and reports a missing table', function () {

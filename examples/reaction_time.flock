@@ -1157,7 +1157,7 @@
                                                                                                                 "shadow": {
                                                                                                                   "type": "math_number",
                                                                                                                   "fields": {
-                                                                                                                    "NUM": 0
+                                                                                                                    "NUM": 1
                                                                                                                   }
                                                                                                                 }
                                                                                                               },
@@ -1243,31 +1243,13 @@
                                                                                                                       "inputs": {
                                                                                                                         "ROW": {
                                                                                                                           "block": {
-                                                                                                                            "type": "math_arithmetic",
+                                                                                                                            "type": "variables_get",
                                                                                                                             "fields": {
-                                                                                                                              "OP": "MINUS"
-                                                                                                                            },
-                                                                                                                            "inputs": {
-                                                                                                                              "A": {
-                                                                                                                                "block": {
-                                                                                                                                  "type": "variables_get",
-                                                                                                                                  "fields": {
-                                                                                                                                    "VAR": {
-                                                                                                                                      "id": "try-reaction-0001"
-                                                                                                                                    }
-                                                                                                                                  },
-                                                                                                                                  "inputs": {}
-                                                                                                                                }
-                                                                                                                              },
-                                                                                                                              "B": {
-                                                                                                                                "shadow": {
-                                                                                                                                  "type": "math_number",
-                                                                                                                                  "fields": {
-                                                                                                                                    "NUM": 1
-                                                                                                                                  }
-                                                                                                                                }
+                                                                                                                              "VAR": {
+                                                                                                                                "id": "try-reaction-0001"
                                                                                                                               }
-                                                                                                                            }
+                                                                                                                            },
+                                                                                                                            "inputs": {}
                                                                                                                           }
                                                                                                                         },
                                                                                                                         "COLUMN": {
@@ -1312,31 +1294,13 @@
                                                                                                                                   "inputs": {
                                                                                                                                     "ROW": {
                                                                                                                                       "block": {
-                                                                                                                                        "type": "math_arithmetic",
+                                                                                                                                        "type": "variables_get",
                                                                                                                                         "fields": {
-                                                                                                                                          "OP": "MINUS"
-                                                                                                                                        },
-                                                                                                                                        "inputs": {
-                                                                                                                                          "A": {
-                                                                                                                                            "block": {
-                                                                                                                                              "type": "variables_get",
-                                                                                                                                              "fields": {
-                                                                                                                                                "VAR": {
-                                                                                                                                                  "id": "try-reaction-0001"
-                                                                                                                                                }
-                                                                                                                                              },
-                                                                                                                                              "inputs": {}
-                                                                                                                                            }
-                                                                                                                                          },
-                                                                                                                                          "B": {
-                                                                                                                                            "shadow": {
-                                                                                                                                              "type": "math_number",
-                                                                                                                                              "fields": {
-                                                                                                                                                "NUM": 1
-                                                                                                                                              }
-                                                                                                                                            }
+                                                                                                                                          "VAR": {
+                                                                                                                                            "id": "try-reaction-0001"
                                                                                                                                           }
-                                                                                                                                        }
+                                                                                                                                        },
+                                                                                                                                        "inputs": {}
                                                                                                                                       }
                                                                                                                                     },
                                                                                                                                     "COLUMN": {
@@ -1507,31 +1471,13 @@
                                                                                                                                 "inputs": {
                                                                                                                                   "ROW": {
                                                                                                                                     "block": {
-                                                                                                                                      "type": "math_arithmetic",
+                                                                                                                                      "type": "variables_get",
                                                                                                                                       "fields": {
-                                                                                                                                        "OP": "MINUS"
-                                                                                                                                      },
-                                                                                                                                      "inputs": {
-                                                                                                                                        "A": {
-                                                                                                                                          "block": {
-                                                                                                                                            "type": "variables_get",
-                                                                                                                                            "fields": {
-                                                                                                                                              "VAR": {
-                                                                                                                                                "id": "try-reaction-0001"
-                                                                                                                                              }
-                                                                                                                                            },
-                                                                                                                                            "inputs": {}
-                                                                                                                                          }
-                                                                                                                                        },
-                                                                                                                                        "B": {
-                                                                                                                                          "shadow": {
-                                                                                                                                            "type": "math_number",
-                                                                                                                                            "fields": {
-                                                                                                                                              "NUM": 1
-                                                                                                                                            }
-                                                                                                                                          }
+                                                                                                                                        "VAR": {
+                                                                                                                                          "id": "try-reaction-0001"
                                                                                                                                         }
-                                                                                                                                      }
+                                                                                                                                      },
+                                                                                                                                      "inputs": {}
                                                                                                                                     }
                                                                                                                                   },
                                                                                                                                   "COLUMN": {
@@ -1564,31 +1510,13 @@
                                                                                                                                 "inputs": {
                                                                                                                                   "ROW": {
                                                                                                                                     "block": {
-                                                                                                                                      "type": "math_arithmetic",
+                                                                                                                                      "type": "variables_get",
                                                                                                                                       "fields": {
-                                                                                                                                        "OP": "MINUS"
-                                                                                                                                      },
-                                                                                                                                      "inputs": {
-                                                                                                                                        "A": {
-                                                                                                                                          "block": {
-                                                                                                                                            "type": "variables_get",
-                                                                                                                                            "fields": {
-                                                                                                                                              "VAR": {
-                                                                                                                                                "id": "try-reaction-0001"
-                                                                                                                                              }
-                                                                                                                                            },
-                                                                                                                                            "inputs": {}
-                                                                                                                                          }
-                                                                                                                                        },
-                                                                                                                                        "B": {
-                                                                                                                                          "shadow": {
-                                                                                                                                            "type": "math_number",
-                                                                                                                                            "fields": {
-                                                                                                                                              "NUM": 1
-                                                                                                                                            }
-                                                                                                                                          }
+                                                                                                                                        "VAR": {
+                                                                                                                                          "id": "try-reaction-0001"
                                                                                                                                         }
-                                                                                                                                      }
+                                                                                                                                      },
+                                                                                                                                      "inputs": {}
                                                                                                                                     }
                                                                                                                                   },
                                                                                                                                   "COLUMN": {
@@ -1822,7 +1750,7 @@
                                                                                         "shadow": {
                                                                                           "type": "math_number",
                                                                                           "fields": {
-                                                                                            "NUM": 0
+                                                                                            "NUM": 1
                                                                                           }
                                                                                         }
                                                                                       },
@@ -1909,7 +1837,7 @@
                                                                                                   "shadow": {
                                                                                                     "type": "math_number",
                                                                                                     "fields": {
-                                                                                                      "NUM": 0
+                                                                                                      "NUM": 1
                                                                                                     }
                                                                                                   }
                                                                                                 }

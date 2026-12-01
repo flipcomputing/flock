@@ -762,7 +762,7 @@ export function registerFlockExecutors(map) {
     return node.async(async (f) => {
       const tick = loopBudget(c.rt);
       let frame = { v: new Array(size), p: f };
-      for (let counter = 0; counter < c.apiCall('getTableRowCount', [table.get(f)]); counter++) {
+      for (let counter = 1; counter <= c.apiCall('getTableRowCount', [table.get(f)]); counter++) {
         if (captures) frame = { v: new Array(size), p: f };
         setRow(frame, c.apiCall('getTableRow', [table.get(f), counter]));
         if (setIndex) setIndex(frame, counter);

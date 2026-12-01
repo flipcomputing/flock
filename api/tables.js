@@ -84,10 +84,12 @@ function findColumn(api, table, name, column) {
 }
 
 function findRow(api, table, name, row) {
-  const index = Number(row);
-  if (Number.isInteger(index) && index >= 0 && index < table.rows.length) return index;
+  const number = Number(row);
+  if (Number.isInteger(number) && number >= 1 && number <= table.rows.length) return number - 1;
   const count = table.rows.length;
-  if (count === 0) {
+  if (number === 0) {
+    report(api, 'table_row_header', { table: name });
+  } else if (count === 0) {
     report(api, 'table_no_rows', { table: name, row: String(row) });
   } else if (count === 1) {
     report(api, 'table_row_out_of_range_one', { table: name, row: String(row) });
@@ -95,7 +97,6 @@ function findRow(api, table, name, row) {
     report(api, 'table_row_out_of_range', {
       table: name,
       count,
-      last: count - 1,
       row: String(row),
     });
   }
@@ -106,7 +107,7 @@ function rowOf(name, table, r) {
   return Object.freeze(
     Object.assign(Object.create(null), {
       table: name,
-      number: r,
+      number: r + 1,
       columns: Object.freeze([...table.columns]),
       values: Object.freeze([...table.rows[r]]),
     })
@@ -389,9 +390,9 @@ export const flockTables = {
   insertTableRow(name, row, values) {
     const table = findTable('insertTableRow', name);
     if (!table) return;
-    const index = Number(row);
-    if (Number.isInteger(index) && index >= 0 && index <= table.rows.length) {
-      table.rows.splice(index, 0, rowFrom('insertTableRow', name, table, values));
+    const number = Number(row);
+    if (Number.isInteger(number) && number >= 1 && number <= table.rows.length + 1) {
+      table.rows.splice(number - 1, 0, rowFrom('insertTableRow', name, table, values));
     } else {
       findRow('insertTableRow', table, name, row);
     }
@@ -491,7 +492,9 @@ export const flockTables = {
     if (c === -1) return -1;
     const wanted = String(cellValue(value));
     const matches = (row) => String(row[c]) === wanted;
-    return which === 'last' ? table.rows.findLastIndex(matches) : table.rows.findIndex(matches);
+    const index =
+      which === 'last' ? table.rows.findLastIndex(matches) : table.rows.findIndex(matches);
+    return index === -1 ? -1 : index + 1;
   },
   sortTable(name, column, order) {
     const table = findTable('sortTable', name);

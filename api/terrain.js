@@ -29,10 +29,10 @@ export function terrainGrid(rows) {
     Array.from({ length: columnCount }, (_, c) => {
       const height = cellHeight(row[c]);
       if (height === null) {
-        notNumber ??= { row: r, column: c, value: String(row[c] ?? '') };
+        notNumber ??= { row: r + 1, column: c, value: String(row[c] ?? '') };
         return 0;
       }
-      if (Math.abs(height) > TERRAIN_FAR_HEIGHT) far ??= { row: r, column: c, value: height };
+      if (Math.abs(height) > TERRAIN_FAR_HEIGHT) far ??= { row: r + 1, column: c, value: height };
       return height;
     })
   );

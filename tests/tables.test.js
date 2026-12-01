@@ -139,13 +139,13 @@ export function runTablesTests(flock) {
         try {
           makeShop();
           flock.createTable('Other', ['A']);
-          flock.getTableValue('Shop', 0, 'Name');
+          flock.getTableValue('Shop', 1, 'Name');
           await Promise.resolve();
           expect(seen).to.deep.equal(['Shop', 'Other']);
           seen.length = 0;
-          flock.setTableValue('Shop', 0, 'Price', 1);
+          flock.setTableValue('Shop', 1, 'Price', 1);
           flock.sortTable('Shop', 'Price', 'ASCENDING');
-          flock.deleteTableRow('Shop', 0);
+          flock.deleteTableRow('Shop', 1);
           await Promise.resolve();
           expect(seen).to.deep.equal(['Shop']);
           seen.length = 0;
@@ -168,8 +168,8 @@ export function runTablesTests(flock) {
 
       it('reads cells, columns, rows and the row count', function () {
         makeShop();
-        expect(flock.getTableValue('Shop', 1, 'Name')).to.equal('Pear');
-        expect(flock.getTableValue('Shop', 0, 'Price')).to.equal(0.5);
+        expect(flock.getTableValue('Shop', 2, 'Name')).to.equal('Pear');
+        expect(flock.getTableValue('Shop', 1, 'Price')).to.equal(0.5);
         expect(flock.getTableColumn('Shop', 'Price')).to.deep.equal([0.5, 0.75]);
         expect(flock.getTableRowCount('Shop')).to.equal(2);
         expect(reported).to.deep.equal([]);
@@ -177,18 +177,18 @@ export function runTablesTests(flock) {
 
       it('changes a cell', function () {
         makeShop();
-        flock.setTableValue('Shop', 0, 'Price', 0.6);
-        expect(flock.getTableValue('Shop', 0, 'Price')).to.equal(0.6);
+        flock.setTableValue('Shop', 1, 'Price', 0.6);
+        expect(flock.getTableValue('Shop', 1, 'Price')).to.equal(0.6);
       });
 
       it('accepts a row number given as text', function () {
         makeShop();
-        expect(flock.getTableValue('Shop', '1', 'Name')).to.equal('Pear');
+        expect(flock.getTableValue('Shop', '2', 'Name')).to.equal('Pear');
       });
 
       it('gives a row that reads columns by name', function () {
         makeShop();
-        const row = flock.getTableRow('Shop', 1);
+        const row = flock.getTableRow('Shop', 2);
         expect(flock.getRowValue(row, 'Name')).to.equal('Pear');
         expect(flock.getRowValue(row, 'Price')).to.equal(0.75);
         expect(tableRowText(row)).to.equal('Name: Pear, Price: 0.75');
@@ -198,16 +198,16 @@ export function runTablesTests(flock) {
       it('gives copies of columns and rows', function () {
         makeShop();
         flock.getTableColumn('Shop', 'Name').push('Plum');
-        const row = flock.getTableRow('Shop', 0);
+        const row = flock.getTableRow('Shop', 1);
         expect(Object.isFrozen(row) && Object.isFrozen(row.values)).to.equal(true);
-        flock.setTableValue('Shop', 0, 'Name', 'Changed');
+        flock.setTableValue('Shop', 1, 'Name', 'Changed');
         expect(flock.getRowValue(row, 'Name')).to.equal('Apple');
         expect(flock.getTableColumn('Shop', 'Name')).to.deep.equal(['Changed', 'Pear']);
       });
 
       it('reports a missing column in a row and values that are not rows', function () {
         makeShop();
-        const row = flock.getTableRow('Shop', 0);
+        const row = flock.getTableRow('Shop', 1);
         expect(flock.getRowValue(row, 'Prise')).to.equal('');
         expect(flock.getRowValue(['Apple', 0.5], 'Name')).to.equal('');
         expect(flock.getRowValue(5, 'Name')).to.equal('');
@@ -221,10 +221,10 @@ export function runTablesTests(flock) {
 
       it("gives a row's values as a new list in column order", function () {
         makeShop();
-        const values = flock.getRowValues(flock.getTableRow('Shop', 1));
+        const values = flock.getRowValues(flock.getTableRow('Shop', 2));
         expect(values).to.deep.equal(['Pear', 0.75]);
         values.push('extra');
-        expect(flock.getRowValues(flock.getTableRow('Shop', 1))).to.deep.equal(['Pear', 0.75]);
+        expect(flock.getRowValues(flock.getTableRow('Shop', 2))).to.deep.equal(['Pear', 0.75]);
         expect(flock.getRowValues(['Pear', 0.75])).to.deep.equal([]);
         expect(flock.getRowValues('')).to.deep.equal([]);
         expect(keys()).to.deep.equal(['table_not_a_row']);
@@ -232,7 +232,7 @@ export function runTablesTests(flock) {
 
       it('stays quiet when a row is missing because of an earlier problem', function () {
         makeShop();
-        const row = flock.getTableRow('Shop', 9);
+        const row = flock.getTableRow('Shop', 10);
         expect(flock.getRowValue(row, 'Name')).to.equal('');
         expect(keys()).to.deep.equal(['table_row_out_of_range']);
       });
@@ -243,7 +243,7 @@ export function runTablesTests(flock) {
         expect(flock.getTableRowCount('Shop')).to.equal(0);
         expect(reported).to.deep.equal([]);
         flock.addTableRow('Shop', ['Plum']);
-        expect(flock.getTableValue('Shop', 0, 'Item')).to.equal('Plum');
+        expect(flock.getTableValue('Shop', 1, 'Item')).to.equal('Plum');
         expect(flock.getTableRowCount('Shop')).to.equal(1);
         expect(reported).to.deep.equal([]);
         expect(flock.getTableColumn('Shop', 'Name')).to.deep.equal([]);
@@ -252,11 +252,11 @@ export function runTablesTests(flock) {
       it('keeps only text, numbers and true/false in cells', function () {
         flock.createTable('Mixed', ['A', 'B', 'C', 'D', 'E']);
         flock.addTableRow('Mixed', ['x', 2, true, { a: 1 }, NaN]);
-        expect([...flock.getTableRow('Mixed', 0).values]).to.deep.equal(['x', 2, true, '', '']);
+        expect([...flock.getTableRow('Mixed', 1).values]).to.deep.equal(['x', 2, true, '', '']);
       });
 
       it('reports a table that was never made', function () {
-        expect(flock.getTableValue(undefined, 0, 'Name')).to.equal('');
+        expect(flock.getTableValue(undefined, 1, 'Name')).to.equal('');
         expect(keys()).to.deep.equal(['table_not_made']);
       });
 
@@ -272,9 +272,9 @@ export function runTablesTests(flock) {
         ]);
         expect(flock.getTableColumn('Shop', 'Stock')).to.deep.equal([3, 7]);
         expect(flock.getTableColumn('Shop', 'Notes')).to.deep.equal(['', '']);
-        expect([...flock.getTableRow('Shop', 1).values]).to.deep.equal(['Pear', 0.75, 7, '']);
+        expect([...flock.getTableRow('Shop', 2).values]).to.deep.equal(['Pear', 0.75, 7, '']);
         flock.addTableRow('Shop', ['Plum', 0.4, 1, 'new']);
-        expect(flock.getTableValue('Shop', 2, 'Notes')).to.equal('new');
+        expect(flock.getTableValue('Shop', 3, 'Notes')).to.equal('new');
         expect(reported).to.deep.equal([]);
       });
 
@@ -313,10 +313,10 @@ export function runTablesTests(flock) {
       it('deletes a column and its values from every row', function () {
         makeShop();
         flock.addTableColumn('Shop', 'Stock', [3, 7]);
-        const before = flock.getTableRow('Shop', 0);
+        const before = flock.getTableRow('Shop', 1);
         flock.deleteTableColumn('Shop', 'Price');
         expect(flock.getTableColumnNames('Shop')).to.deep.equal(['Name', 'Stock']);
-        expect([...flock.getTableRow('Shop', 1).values]).to.deep.equal(['Pear', 7]);
+        expect([...flock.getTableRow('Shop', 2).values]).to.deep.equal(['Pear', 7]);
         expect(flock.getRowValue(before, 'Price')).to.equal(0.5);
         flock.addTableRow('Shop', ['Plum', 1]);
         expect(flock.getTableColumn('Shop', 'Stock')).to.deep.equal([3, 7, 1]);
@@ -343,19 +343,19 @@ export function runTablesTests(flock) {
 
       it('reports a missing column', function () {
         makeShop();
-        expect(flock.getTableValue('Shop', 0, 'Prise')).to.equal('');
+        expect(flock.getTableValue('Shop', 1, 'Prise')).to.equal('');
         expect(reported[0]).to.include({ key: 'table_column_not_found' });
         expect(reported[0].values).to.deep.equal({ table: 'Shop', column: 'Prise' });
       });
 
       it('reports rows out of range for empty, one-row and longer tables', function () {
         flock.createTable('Empty', ['A']);
-        flock.getTableRow('Empty', 0);
+        flock.getTableRow('Empty', 1);
         flock.createTable('One', ['A']);
         flock.addTableRow('One', ['x']);
-        flock.getTableRow('One', 1);
+        flock.getTableRow('One', 2);
         makeShop();
-        expect(flock.getTableValue('Shop', 7, 'Name')).to.equal('');
+        expect(flock.getTableValue('Shop', 8, 'Name')).to.equal('');
         flock.getTableRow('Shop', -1);
         flock.getTableRow('Shop', 0.5);
         expect(keys()).to.deep.equal([
@@ -365,15 +365,25 @@ export function runTablesTests(flock) {
           'table_row_out_of_range',
           'table_row_out_of_range',
         ]);
-        expect(reported[2].values).to.deep.equal({ table: 'Shop', count: 2, last: 1, row: '7' });
+        expect(reported[2].values).to.deep.equal({ table: 'Shop', count: 2, row: '8' });
+      });
+
+      it('reports row 0 as the header row', function () {
+        makeShop();
+        expect(flock.getTableValue('Shop', 0, 'Name')).to.equal('');
+        flock.setTableValue('Shop', 0, 'Name', 'x');
+        flock.insertTableRow('Shop', 0, ['Fig']);
+        expect(flock.getTableColumn('Shop', 'Name')).to.deep.equal(['Apple', 'Pear']);
+        expect(keys()).to.deep.equal(['table_row_header', 'table_row_header', 'table_row_header']);
+        expect(reported[0].values).to.deep.equal({ table: 'Shop' });
       });
 
       it('pads a short row and drops extra values', function () {
         flock.createTable('Shop', ['Name', 'Price', 'Stock']);
         flock.addTableRow('Shop', ['Apple']);
         flock.addTableRow('Shop', ['Pear', 1, 2, 3]);
-        expect([...flock.getTableRow('Shop', 0).values]).to.deep.equal(['Apple', '', '']);
-        expect([...flock.getTableRow('Shop', 1).values]).to.deep.equal(['Pear', 1, 2]);
+        expect([...flock.getTableRow('Shop', 1).values]).to.deep.equal(['Apple', '', '']);
+        expect([...flock.getTableRow('Shop', 2).values]).to.deep.equal(['Pear', 1, 2]);
         expect(keys()).to.deep.equal(['table_row_length', 'table_row_length']);
         expect(reported[0].values).to.deep.equal({ table: 'Shop', given: 1, count: 3 });
       });
@@ -392,17 +402,17 @@ export function runTablesTests(flock) {
 
       it('changes nothing when setting a missing row or column', function () {
         makeShop();
-        flock.setTableValue('Shop', 5, 'Name', 'x');
-        flock.setTableValue('Shop', 0, 'Colour', 'x');
-        expect([...flock.getTableRow('Shop', 0).values]).to.deep.equal(['Apple', 0.5]);
+        flock.setTableValue('Shop', 6, 'Name', 'x');
+        flock.setTableValue('Shop', 1, 'Colour', 'x');
+        expect([...flock.getTableRow('Shop', 1).values]).to.deep.equal(['Apple', 0.5]);
         expect(keys()).to.deep.equal(['table_row_out_of_range', 'table_column_not_found']);
       });
 
       it('inserts a row at a number and moves the later rows down', function () {
         makeShop();
-        flock.insertTableRow('Shop', 1, ['Plum', 0.4]);
-        flock.insertTableRow('Shop', 0, ['Fig', 1]);
-        flock.insertTableRow('Shop', 4, ['Kiwi']);
+        flock.insertTableRow('Shop', 2, ['Plum', 0.4]);
+        flock.insertTableRow('Shop', 1, ['Fig', 1]);
+        flock.insertTableRow('Shop', 5, ['Kiwi']);
         expect(flock.getTableColumn('Shop', 'Name')).to.deep.equal([
           'Fig',
           'Apple',
@@ -411,7 +421,7 @@ export function runTablesTests(flock) {
           'Kiwi',
         ]);
         expect(flock.getTableColumn('Shop', 'Price')).to.deep.equal([1, 0.5, 0.4, 0.75, '']);
-        flock.insertTableRow('Shop', 6, ['Lime', 2]);
+        flock.insertTableRow('Shop', 7, ['Lime', 2]);
         flock.insertTableRow('Shop', -1, ['Lime', 2]);
         expect(flock.getTableRowCount('Shop')).to.equal(5);
         expect(keys()).to.deep.equal([
@@ -421,20 +431,20 @@ export function runTablesTests(flock) {
         ]);
       });
 
-      it('inserts the first row of an empty table at 0', function () {
+      it('inserts the first row of an empty table at 1', function () {
         flock.createTable('Shop', ['Name']);
+        flock.insertTableRow('Shop', 2, ['Fig']);
         flock.insertTableRow('Shop', 1, ['Fig']);
-        flock.insertTableRow('Shop', 0, ['Fig']);
         expect(flock.getTableColumn('Shop', 'Name')).to.deep.equal(['Fig']);
         expect(keys()).to.deep.equal(['table_no_rows']);
       });
 
       it('replaces all the values in a row', function () {
         makeShop();
-        flock.setTableRow('Shop', 1, ['Plum', 0.4]);
-        flock.setTableRow('Shop', 0, ['Fig']);
-        flock.setTableRow('Shop', 2, ['Kiwi', 1]);
-        flock.setTableRow('Nope', 0, ['Kiwi', 1]);
+        flock.setTableRow('Shop', 2, ['Plum', 0.4]);
+        flock.setTableRow('Shop', 1, ['Fig']);
+        flock.setTableRow('Shop', 3, ['Kiwi', 1]);
+        flock.setTableRow('Nope', 1, ['Kiwi', 1]);
         expect(flock.getTableColumn('Shop', 'Name')).to.deep.equal(['Fig', 'Plum']);
         expect(flock.getTableColumn('Shop', 'Price')).to.deep.equal(['', 0.4]);
         expect(keys()).to.deep.equal([
@@ -447,9 +457,9 @@ export function runTablesTests(flock) {
       it('deletes one row and moves the later rows up', function () {
         makeShop();
         flock.addTableRow('Shop', ['Plum', 0.4]);
-        flock.deleteTableRow('Shop', 1);
+        flock.deleteTableRow('Shop', 2);
         expect(flock.getTableColumn('Shop', 'Name')).to.deep.equal(['Apple', 'Plum']);
-        flock.deleteTableRow('Shop', 5);
+        flock.deleteTableRow('Shop', 6);
         expect(flock.getTableRowCount('Shop')).to.equal(2);
         expect(keys()).to.deep.equal(['table_row_out_of_range']);
       });
@@ -459,7 +469,7 @@ export function runTablesTests(flock) {
         flock.deleteAllTableRows('Shop');
         expect(flock.getTableRowCount('Shop')).to.equal(0);
         flock.addTableRow('Shop', ['Plum', 0.4]);
-        expect(flock.getTableValue('Shop', 0, 'Price')).to.equal(0.4);
+        expect(flock.getTableValue('Shop', 1, 'Price')).to.equal(0.4);
         flock.deleteAllTableRows('Nope');
         expect(keys()).to.deep.equal(['table_not_found']);
       });
@@ -470,10 +480,10 @@ export function runTablesTests(flock) {
         expect(flock.getRowValue(flock.pickTableRow('Shop', 'first'), 'Name')).to.equal('Apple');
         const last = flock.pickTableRow('Shop', 'last');
         expect(flock.getRowValue(last, 'Name')).to.equal('Plum');
-        expect(last.number).to.equal(2);
+        expect(last.number).to.equal(3);
         const seen = new Set();
         for (let i = 0; i < 60; i++) seen.add(flock.pickTableRow('Shop', 'random').number);
-        expect([...seen].sort()).to.deep.equal([0, 1, 2]);
+        expect([...seen].sort()).to.deep.equal([1, 2, 3]);
         expect(reported).to.deep.equal([]);
       });
 
@@ -489,13 +499,13 @@ export function runTablesTests(flock) {
       it('finds the first or last row with a value in a column', function () {
         makeShop();
         flock.addTableRow('Shop', ['Pear', 0.8]);
-        expect(flock.findTableRow('Shop', 'Name', 'Pear')).to.equal(1);
-        expect(flock.findTableRow('Shop', 'Price', 0.5)).to.equal(0);
-        expect(flock.findTableRow('Shop', 'Price', '0.75')).to.equal(1);
+        expect(flock.findTableRow('Shop', 'Name', 'Pear')).to.equal(2);
+        expect(flock.findTableRow('Shop', 'Price', 0.5)).to.equal(1);
+        expect(flock.findTableRow('Shop', 'Price', '0.75')).to.equal(2);
         expect(flock.findTableRow('Shop', 'Name', 'pear')).to.equal(-1);
         expect(flock.findTableRow('Shop', 'Name', 'Plum')).to.equal(-1);
-        expect(flock.findTableRow('Shop', 'Name', 'Pear', 'last')).to.equal(2);
-        expect(flock.findTableRow('Shop', 'Name', 'Apple', 'last')).to.equal(0);
+        expect(flock.findTableRow('Shop', 'Name', 'Pear', 'last')).to.equal(3);
+        expect(flock.findTableRow('Shop', 'Name', 'Apple', 'last')).to.equal(1);
         expect(flock.findTableRow('Shop', 'Name', 'Plum', 'last')).to.equal(-1);
         expect(reported).to.deep.equal([]);
       });
@@ -824,7 +834,7 @@ export function runTablesTests(flock) {
         });
         const code = compileFlockProject(project(loop));
         expect(code, code).to.include(
-          'for (let row_index = 0; row_index < getTableRowCount(A); row_index++)'
+          'for (let row_index = 1; row_index <= getTableRowCount(A); row_index++)'
         );
         expect(code, code).to.include('row = getTableRow(A, row_index);');
         expect(code, code).to.include('count = row_index;');
@@ -895,7 +905,7 @@ export function runTablesTests(flock) {
         );
         await run(project(chain(...createBuildings(), loop, tallest)));
         await waitForPrints(5);
-        expect(printed).to.deep.equal(['Burj Khalifa', 0, 'Merdeka 118', 1, 828]);
+        expect(printed).to.deep.equal(['Burj Khalifa', 1, 'Merdeka 118', 2, 828]);
       });
 
       it('copies rows into another table with their values', async function () {
@@ -918,7 +928,7 @@ export function runTablesTests(flock) {
           value(
             block('table_get_value', {
               fields: { TABLE: table('Copy') },
-              inputs: { ROW: num(1), COLUMN: text('Name') },
+              inputs: { ROW: num(2), COLUMN: text('Name') },
             })
           )
         );
@@ -1064,7 +1074,7 @@ export function runTablesTests(flock) {
           `Reactions = createTable("Reactions", ['Try', 'Milliseconds', 'Seconds', 'Rating', 'Colour'], [], [["Colour",{"type":"color"}]]);`
         );
         expect(code).to.match(/addTableRow\(Reactions, \[\w+, \w+, \w+, \w+, \w+\]\)/);
-        expect(code).to.match(/insertTableRow\(Reactions, 0, \['Average', \w+, \w+, \w+, \w+\]\)/);
+        expect(code).to.match(/insertTableRow\(Reactions, 1, \['Average', \w+, \w+, \w+, \w+\]\)/);
         expect(code).to.match(/getTableColumn\(Reactions, 'Milliseconds'\)/);
         expect(EXAMPLES.map((ex) => ex.i18nKey)).to.include('reaction_time');
         expect(() => flock.prepareUserCode(code)).not.to.throw();
@@ -1823,7 +1833,7 @@ export function runTablesTests(flock) {
       it('makes a table with its start rows', function () {
         flock.createTable('Shop', ['Name', 'Price'], [['Apple', 0.5], ['Pear']]);
         expect(flock.getTableColumn('Shop', 'Price')).to.deep.equal([0.5, '']);
-        expect(flock.getTableValue('Shop', 1, 'Name')).to.equal('Pear');
+        expect(flock.getTableValue('Shop', 2, 'Name')).to.equal('Pear');
         expect(keys()).to.deep.equal(['table_row_length']);
       });
 
@@ -2359,7 +2369,7 @@ export function runTablesTests(flock) {
           expect(document.activeElement.textContent).to.equal('828');
           key(document.activeElement, 'Enter');
           const input = panel.querySelector('.table-editor-input');
-          expect(input.getAttribute('aria-label')).to.equal('Height, row 0');
+          expect(input.getAttribute('aria-label')).to.equal('Height, row 1');
           input.value = '830';
           key(input, 'Tab');
           expect(startRows(creator)).to.deep.equal([['Burj', 830], ['', '']]);
@@ -2551,7 +2561,7 @@ export function runTablesTests(flock) {
           Colour: { type: 'color' },
         });
         flock.addTableRow('Shop', [7, '1,200', '£1,200.505', '2026-1-5', 'm', 'ABC']);
-        expect(flock.getRowValues(flock.getTableRow('Shop', 0))).to.deep.equal([
+        expect(flock.getRowValues(flock.getTableRow('Shop', 1))).to.deep.equal([
           '7',
           1200,
           1200.51,
@@ -2561,7 +2571,7 @@ export function runTablesTests(flock) {
         ]);
         expect(reported).to.deep.equal([]);
         flock.addTableRow('Shop', ['x', 'lots', 'free', '2026-02-30', 'XL', 'not a colour']);
-        expect(flock.getRowValues(flock.getTableRow('Shop', 1))).to.deep.equal([
+        expect(flock.getRowValues(flock.getTableRow('Shop', 2))).to.deep.equal([
           'x',
           'lots',
           'free',
@@ -2682,7 +2692,7 @@ export function runTablesTests(flock) {
         const code = compileFlockProject(json);
         expect(code, code).to.include('[["__proto__",{"type":"number"}]]');
         flock.createTable('Odd', ['__proto__'], [['7']], [['__proto__', { type: 'number' }]]);
-        expect(flock.getTableValue('Odd', 0, '__proto__')).to.equal(7);
+        expect(flock.getTableValue('Odd', 1, '__proto__')).to.equal(7);
       });
 
       it('skips row position checks when a column name is computed', function () {
@@ -2903,9 +2913,9 @@ export function runTablesTests(flock) {
 
       it('checks values set by code', function () {
         flock.createTable('Shop', ['Name', 'Stock'], [['Apple', '3']], { Stock: { type: 'number' } });
-        expect(flock.getTableValue('Shop', 0, 'Stock')).to.equal(3);
-        flock.setTableValue('Shop', 0, 'Stock', 'many');
-        expect(flock.getTableValue('Shop', 0, 'Stock')).to.equal('many');
+        expect(flock.getTableValue('Shop', 1, 'Stock')).to.equal(3);
+        flock.setTableValue('Shop', 1, 'Stock', 'many');
+        expect(flock.getTableValue('Shop', 1, 'Stock')).to.equal('many');
         expect(keys()).to.deep.equal(['table_value_not_number']);
         flock.setTableColumn('Shop', 'Stock', ['5']);
         expect(flock.getTableColumn('Shop', 'Stock')).to.deep.equal([5]);
@@ -2969,7 +2979,7 @@ export function runTablesTests(flock) {
           ['Burj', 828],
           ['Tower', 'tall'],
         ]);
-        expect(tableStartDataWarningFor(creator)).to.match(/row 1.*tall/);
+        expect(tableStartDataWarningFor(creator)).to.match(/row 2.*tall/);
         renameStartColumn(creator, 1, 'Tall');
         expect(startColumnSpecs(creator)[1]).to.deep.equal({ name: 'Tall', type: 'number' });
         creator

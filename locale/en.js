@@ -1582,28 +1582,28 @@ export default {
   board_placement_world: 'in the world',
   board_placement_screen: 'fixed on screen',
   table_add_row_tooltip:
-    'Add a row at the end of the table, or at a row number. The rows from that number move down by one. Give one value for each column, in column order. Rows count from 0.',
-  table_get_value_tooltip: 'The value in one cell of the table. Rows count from 0.',
-  table_set_value_tooltip: 'Change the value in one cell of the table. Rows count from 0.',
+    'Add a row at the end of the table, or at a row number. The rows from that number move down by one. Give one value for each column, in column order. The first row is row 1.',
+  table_get_value_tooltip: 'The value in one cell of the table. The first row is row 1.',
+  table_set_value_tooltip: 'Change the value in one cell of the table. The first row is row 1.',
   table_set_column_tooltip:
-    'Change all the values in a column. Give a list with one value for each row, in row order. Rows count from 0.',
+    'Change all the values in a column. Give a list with one value for each row, in row order.',
   table_set_row_tooltip:
-    'Change all the values in a row. Give one value for each column, in column order. Rows count from 0.',
+    'Change all the values in a row. Give one value for each column, in column order. The first row is row 1.',
   table_get_column_tooltip: 'All the values in a column, as a list.',
   table_column_names_tooltip: "The names of the table's columns, as a list.",
   table_delete_column_tooltip: 'Delete a column and its values from every row.',
   table_add_column_tooltip:
     'Add a column to the end of the table. Give a list with one value for each row, in row order, or leave the values empty to start with blank cells.',
   table_get_row_tooltip:
-    'One row of the table: by its number, or the first, last or a random row. Use an "of" block to read a column from it. Rows count from 0.',
+    'One row of the table: by its number, or the first, last or a random row. Use an "of" block to read a column from it. The first row is row 1.',
   table_find_row_tooltip:
-    'The number of the first or last row where the column has this value, or -1 if no row has it. Rows count from 0.',
+    'The number of the first or last row where the column has this value, or -1 if no row has it. The first row is row 1.',
   table_sort_tooltip:
     'Put the rows in order of one column, or in a random order. In ascending order numbers come before text, and descending order is the reverse. Capital letters sort the same as small letters.',
   table_row_count_tooltip: 'How many rows the table has.',
   table_get_tooltip: 'The whole table, to use in blocks that work with a table.',
   table_for_each_row_tooltip:
-    'Run the blocks inside once for each row. The first variable holds the row and the second holds its number, starting at 0.',
+    'Run the blocks inside once for each row. The first variable holds the row and the second holds its number, starting at 1.',
   table_row_value_tooltip: 'The value in this column of a row.',
   table_row_values_tooltip:
     "A list of a row's values in column order. Use it to copy a row into another table or with list blocks.",
@@ -1620,7 +1620,7 @@ export default {
   table_start_data_warning: 'Start data row %1: %2',
   table_column_missing_warning: "%1 doesn't have a column called '%2'. Its columns are: %3.",
   table_delete_row_tooltip:
-    'Delete one row from the table, or all its rows. Rows count from 0, and the rows after a deleted row move up by one.',
+    'Delete one row from the table, or all its rows. The first row is row 1, and the rows after a deleted row move up by one.',
   code_workspace_focused: 'Code workspace focused',
   interactive_element_label: 'Interactive element',
   panel_resizer_focused: 'Panel resizer focused. Use arrow keys to resize panels, Home to reset.',
@@ -1736,8 +1736,9 @@ export default {
   table_column_not_found: "There's no column called {column} in {table}.",
   table_no_rows: "{table} has no rows yet, so there's no row {row}.",
   table_empty: '{table} has no rows yet.',
-  table_row_out_of_range: "{table} has {count} rows (0 to {last}), so there's no row {row}.",
-  table_row_out_of_range_one: "{table} has 1 row (row 0), so there's no row {row}.",
+  table_row_out_of_range: "{table} has {count} rows (1 to {count}), so there's no row {row}.",
+  table_row_out_of_range_one: "{table} has 1 row (row 1), so there's no row {row}.",
+  table_row_header: 'Row 0 of {table} is the header with the column names. The first row of values is row 1.',
   table_row_length: 'That row has {given} values but {table} has {count} columns.',
   table_column_length: 'That column has {given} values but {table} has {count} rows.',
   table_duplicate_column:
@@ -1780,7 +1781,7 @@ export default {
   table_editor_clear_cell: 'Clear cell',
   table_editor_select_all: 'Select all',
   table_editor_clear_all: 'Clear all cells',
-  table_editor_row_header: 'Row',
+  table_editor_row_header: 'Row 0: column names',
   table_editor_new_column: 'Column',
   table_editor_column_name: 'Column name',
   table_editor_cell_label: '%1, row %2',

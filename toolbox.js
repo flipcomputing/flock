@@ -4517,7 +4517,7 @@ export function tableFlyoutBlocks(
       type: 'table_delete_row',
       keyword: 'remove',
       fields: { TABLE },
-      inputs: { ROW: numberShadow(0) },
+      inputs: { ROW: numberShadow(1) },
     },
     {
       kind: 'block',
@@ -4538,7 +4538,7 @@ export function tableFlyoutBlocks(
       type: 'table_get_value',
       keyword: 'cell',
       fields: { TABLE },
-      inputs: { ROW: numberShadow(0), COLUMN: column },
+      inputs: { ROW: numberShadow(1), COLUMN: column },
     },
     {
       kind: 'block',
@@ -4553,7 +4553,7 @@ export function tableFlyoutBlocks(
       type: 'table_get_row',
       keyword: 'row',
       fields: { TABLE },
-      inputs: { ROW: numberShadow(0) },
+      inputs: { ROW: numberShadow(1) },
     },
     { kind: 'block', type: 'table_row_count', keyword: 'rows', fields: { TABLE } },
     {
@@ -4587,7 +4587,7 @@ export function tableFlyoutBlocks(
           block: {
             type: 'table_get_row',
             fields: { MODE: 'ROW', TABLE },
-            inputs: { ROW: numberShadow(0) },
+            inputs: { ROW: numberShadow(1) },
           },
         },
       },
@@ -4598,7 +4598,7 @@ export function tableFlyoutBlocks(
       type: 'table_set_value',
       fields: { TABLE },
       inputs: {
-        ROW: numberShadow(0),
+        ROW: numberShadow(1),
         COLUMN: column,
         VALUE: valueShadowFor(specs.find((spec) => spec.name === firstColumn)),
       },
@@ -4608,7 +4608,7 @@ export function tableFlyoutBlocks(
       type: 'table_set_row',
       keyword: 'replace',
       fields: { TABLE },
-      inputs: { ROW: numberShadow(0), VALUES: listOf(specs.map(valueShadowFor), true) },
+      inputs: { ROW: numberShadow(1), VALUES: listOf(specs.map(valueShadowFor), true) },
     },
     {
       kind: 'block',

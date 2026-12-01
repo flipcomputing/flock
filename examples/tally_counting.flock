@@ -1243,7 +1243,7 @@
                               "shadow": {
                                 "type": "math_number",
                                 "fields": {
-                                  "NUM": 0
+                                  "NUM": 1
                                 }
                               }
                             },
@@ -1381,7 +1381,7 @@
                                   "shadow": {
                                     "type": "math_number",
                                     "fields": {
-                                      "NUM": 1
+                                      "NUM": 2
                                     }
                                   }
                                 },
@@ -1519,7 +1519,7 @@
                                       "shadow": {
                                         "type": "math_number",
                                         "fields": {
-                                          "NUM": 2
+                                          "NUM": 3
                                         }
                                       }
                                     },
@@ -1673,94 +1673,6 @@
                   "shadow": {
                     "type": "math_number",
                     "fields": {
-                      "NUM": 0
-                    }
-                  }
-                },
-                "COLUMN": {
-                  "shadow": {
-                    "type": "table_column_menu",
-                    "fields": {
-                      "COLUMN": "Count"
-                    }
-                  }
-                },
-                "VALUE": {
-                  "block": {
-                    "type": "math_arithmetic",
-                    "fields": {
-                      "OP": "ADD"
-                    },
-                    "inputs": {
-                      "A": {
-                        "block": {
-                          "type": "table_get_value",
-                          "fields": {
-                            "TABLE": {
-                              "id": "tbl-Count-0001"
-                            }
-                          },
-                          "inputs": {
-                            "ROW": {
-                              "shadow": {
-                                "type": "math_number",
-                                "fields": {
-                                  "NUM": 0
-                                }
-                              }
-                            },
-                            "COLUMN": {
-                              "shadow": {
-                                "type": "table_column_menu",
-                                "fields": {
-                                  "COLUMN": "Count"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      },
-                      "B": {
-                        "shadow": {
-                          "type": "math_number",
-                          "fields": {
-                            "NUM": 1
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "x": 900,
-        "y": 420
-      },
-      {
-        "type": "when_clicked",
-        "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" inline=\"false\"></mutation>",
-        "fields": {
-          "MODEL_VAR": {
-            "id": "plus-pumpkins-0001"
-          },
-          "TRIGGER": "OnPickTrigger"
-        },
-        "inputs": {
-          "DO": {
-            "block": {
-              "type": "table_set_value",
-              "fields": {
-                "TABLE": {
-                  "id": "tbl-Count-0001"
-                }
-              },
-              "inputs": {
-                "ROW": {
-                  "shadow": {
-                    "type": "math_number",
-                    "fields": {
                       "NUM": 1
                     }
                   }
@@ -1824,14 +1736,14 @@
           }
         },
         "x": 900,
-        "y": 620
+        "y": 420
       },
       {
         "type": "when_clicked",
         "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" inline=\"false\"></mutation>",
         "fields": {
           "MODEL_VAR": {
-            "id": "plus-donuts-0001"
+            "id": "plus-pumpkins-0001"
           },
           "TRIGGER": "OnPickTrigger"
         },
@@ -1912,6 +1824,94 @@
           }
         },
         "x": 900,
+        "y": 620
+      },
+      {
+        "type": "when_clicked",
+        "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" inline=\"false\"></mutation>",
+        "fields": {
+          "MODEL_VAR": {
+            "id": "plus-donuts-0001"
+          },
+          "TRIGGER": "OnPickTrigger"
+        },
+        "inputs": {
+          "DO": {
+            "block": {
+              "type": "table_set_value",
+              "fields": {
+                "TABLE": {
+                  "id": "tbl-Count-0001"
+                }
+              },
+              "inputs": {
+                "ROW": {
+                  "shadow": {
+                    "type": "math_number",
+                    "fields": {
+                      "NUM": 3
+                    }
+                  }
+                },
+                "COLUMN": {
+                  "shadow": {
+                    "type": "table_column_menu",
+                    "fields": {
+                      "COLUMN": "Count"
+                    }
+                  }
+                },
+                "VALUE": {
+                  "block": {
+                    "type": "math_arithmetic",
+                    "fields": {
+                      "OP": "ADD"
+                    },
+                    "inputs": {
+                      "A": {
+                        "block": {
+                          "type": "table_get_value",
+                          "fields": {
+                            "TABLE": {
+                              "id": "tbl-Count-0001"
+                            }
+                          },
+                          "inputs": {
+                            "ROW": {
+                              "shadow": {
+                                "type": "math_number",
+                                "fields": {
+                                  "NUM": 3
+                                }
+                              }
+                            },
+                            "COLUMN": {
+                              "shadow": {
+                                "type": "table_column_menu",
+                                "fields": {
+                                  "COLUMN": "Count"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "B": {
+                        "shadow": {
+                          "type": "math_number",
+                          "fields": {
+                            "NUM": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x": 900,
         "y": 820
       },
       {
@@ -1937,7 +1937,7 @@
                   "shadow": {
                     "type": "math_number",
                     "fields": {
-                      "NUM": 0
+                      "NUM": 1
                     }
                   }
                 },
@@ -1971,7 +1971,7 @@
                       "shadow": {
                         "type": "math_number",
                         "fields": {
-                          "NUM": 1
+                          "NUM": 2
                         }
                       }
                     },
@@ -2005,7 +2005,7 @@
                           "shadow": {
                             "type": "math_number",
                             "fields": {
-                              "NUM": 2
+                              "NUM": 3
                             }
                           }
                         },

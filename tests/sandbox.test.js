@@ -143,7 +143,7 @@ export function runSandboxTests(flock) {
         const t = createTable('T', ['a']);
         addTableRow(t, ['x']);
         const column = getTableColumn(t, 'a');
-        const row = getTableRow(t, 0);
+        const row = getTableRow(t, 1);
         printText({
           text:
             column instanceof Array &&
@@ -163,7 +163,7 @@ export function runSandboxTests(flock) {
         addTableRow(t, ['x']);
         let result;
         try {
-          result = getTableRow(t, 0)[k][k]('return typeof document')();
+          result = getTableRow(t, 1)[k][k]('return typeof document')();
         } catch (e) {
           result = 'blocked';
         }
@@ -179,7 +179,7 @@ export function runSandboxTests(flock) {
         addTableRow(t, ['x']);
         let result;
         try {
-          result = getTableRow(t, 0).values[k][k]('return typeof document')();
+          result = getTableRow(t, 1).values[k][k]('return typeof document')();
         } catch (e) {
           result = 'blocked';
         }

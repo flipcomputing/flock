@@ -377,7 +377,7 @@ export function tableStartDataWarningFor(creator) {
       const problem = typeProblem(table, spec, row[c]);
       if (problem) {
         return translate('table_start_data_warning')
-          .replace('%1', String(r))
+          .replace('%1', String(r + 1))
           .replace('%2', problem);
       }
     }

@@ -1115,7 +1115,7 @@ export function registerApiExecutors(map) {
   });
   define('table_add_row', (block, c) =>
     block.getFieldValue('POSITION') === 'ROW'
-      ? callApi(block, c, 'insertTableRow', [table, input('ROW', 0), input('VALUES', [])])
+      ? callApi(block, c, 'insertTableRow', [table, input('ROW', 1), input('VALUES', [])])
       : callApi(block, c, 'addTableRow', [table, input('VALUES', [])])
   );
   api('table_add_column', 'addTableColumn', (block, c) => [
@@ -1123,10 +1123,10 @@ export function registerApiExecutors(map) {
     input('NAME', ''),
     ...(c.hasValue(block, 'VALUES') ? [input('VALUES', undefined)] : []),
   ]);
-  value('table_get_value', 'getTableValue', () => [table, input('ROW', 0), input('COLUMN', '')]);
+  value('table_get_value', 'getTableValue', () => [table, input('ROW', 1), input('COLUMN', '')]);
   api('table_set_value', 'setTableValue', () => [
     table,
-    input('ROW', 0),
+    input('ROW', 1),
     input('COLUMN', ''),
     input('VALUE', ''),
   ]);
@@ -1134,7 +1134,7 @@ export function registerApiExecutors(map) {
     const pick = { FIRST: 'first', LAST: 'last', RANDOM: 'random' }[block.getFieldValue('MODE')];
     return pick
       ? apiValue(block, c, 'pickTableRow', [table, constant(pick)])
-      : apiValue(block, c, 'getTableRow', [table, input('ROW', 0)]);
+      : apiValue(block, c, 'getTableRow', [table, input('ROW', 1)]);
   });
   value('table_find_row', 'findTableRow', (block) => [
     table,
@@ -1155,9 +1155,9 @@ export function registerApiExecutors(map) {
   define('table_delete_row', (block, c) =>
     block.getFieldValue('MODE') === 'ALL'
       ? callApi(block, c, 'deleteAllTableRows', [table])
-      : callApi(block, c, 'deleteTableRow', [table, input('ROW', 0)])
+      : callApi(block, c, 'deleteTableRow', [table, input('ROW', 1)])
   );
-  api('table_set_row', 'setTableRow', () => [table, input('ROW', 0), input('VALUES', [])]);
+  api('table_set_row', 'setTableRow', () => [table, input('ROW', 1), input('VALUES', [])]);
   api('table_set_column', 'setTableColumn', () => [
     table,
     input('COLUMN', ''),

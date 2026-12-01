@@ -417,13 +417,17 @@ class TableEditor {
         },
         text
       );
-    const corner = (label) =>
-      h('th', {
-        role: 'columnheader',
-        class: 'table-editor-corner',
-        'aria-colindex': 1,
-        'aria-label': label,
-      });
+    const corner = (label, text) =>
+      h(
+        'th',
+        {
+          role: 'columnheader',
+          class: 'table-editor-corner',
+          'aria-colindex': 1,
+          'aria-label': label,
+        },
+        text
+      );
     const selectAll = cell('th', 'columnheader', LETTER_ROW, -1, '');
     selectAll.classList.add('table-editor-corner');
     selectAll.setAttribute('aria-label', translate('table_editor_select_all'));
@@ -437,7 +441,7 @@ class TableEditor {
     const names = h(
       'tr',
       { role: 'row', 'aria-rowindex': 2, class: 'table-editor-names' },
-      corner(translate('table_editor_row_header')),
+      corner(translate('table_editor_row_header'), '0'),
       this.columns.map((name, c) => {
         if (this.panel?.column === c) {
           const element = cell('th', 'columnheader', NAME_ROW, c, [name, this.panel.nameInput]);
@@ -455,7 +459,7 @@ class TableEditor {
       h(
         'tr',
         { role: 'row', 'aria-rowindex': r + headerRows + 1 },
-        cell('th', 'rowheader', r, -1, String(r)),
+        cell('th', 'rowheader', r, -1, String(r + 1)),
         values.map((value, c) => this.decorate(cell('td', 'gridcell', r, c, ''), r, c, value))
       )
     );
@@ -523,7 +527,7 @@ class TableEditor {
         'aria-label',
         translate('table_editor_color_label')
           .replace('%1', this.columns[column])
-          .replace('%2', String(row))
+          .replace('%2', String(row + 1))
           .replace('%3', String(value))
       );
     }
@@ -953,7 +957,7 @@ class TableEditor {
     const original = this.rows[row][column];
     const label = translate('table_editor_cell_label')
       .replace('%1', this.columns[column])
-      .replace('%2', String(row));
+      .replace('%2', String(row + 1));
     if (spec?.type === 'category' && initial === undefined) {
       this.startCategoryEdit(cell, spec, original, label);
       return;
@@ -1383,7 +1387,7 @@ class TableEditor {
       if (row < 0) return { row, column };
       if (row < lastRow) return { row: row + 1, column: 0 };
       insertStartRow(this.liveBlock(), row + 1);
-      this.announce(translate('table_editor_row_added').replace('%1', String(row + 1)));
+      this.announce(translate('table_editor_row_added').replace('%1', String(row + 2)));
       return { row: row + 1, column: 0 };
     }
     return { row, column };
@@ -1394,7 +1398,7 @@ class TableEditor {
     insertStartRow(this.liveBlock(), index);
     this.render();
     this.setActive(index, this.active.column);
-    this.announce(translate('table_editor_row_added').replace('%1', String(index)));
+    this.announce(translate('table_editor_row_added').replace('%1', String(index + 1)));
   }
 
   deleteSelection() {
@@ -1426,7 +1430,7 @@ class TableEditor {
     deleteStartRow(this.liveBlock(), row);
     this.render();
     this.setActive(Math.min(row, this.rows.length - 1), column);
-    this.announce(translate('table_editor_row_deleted').replace('%1', String(row)));
+    this.announce(translate('table_editor_row_deleted').replace('%1', String(row + 1)));
   }
 
   addColumn() {
@@ -1454,7 +1458,7 @@ class TableEditor {
     if (!moveStartRow(this.liveBlock(), from, to)) return;
     this.render();
     this.setActive(to, -1);
-    this.announce(translate('table_editor_row_moved').replace('%1', String(to)));
+    this.announce(translate('table_editor_row_moved').replace('%1', String(to + 1)));
   }
 
   moveColumn(from, to) {
