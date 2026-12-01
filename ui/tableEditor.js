@@ -40,6 +40,7 @@ import {
   distinctValues,
   startColumnSpecs,
   startColumns,
+  startDataVersion,
   startRows,
   typeProblem,
 } from '../blocks/tableData.js';
@@ -196,7 +197,7 @@ class TableEditor {
 
   dataStamp() {
     const block = this.liveBlock();
-    return block ? JSON.stringify([startColumnSpecs(block), startRows(block)]) : '';
+    return block ? JSON.stringify([startDataVersion(block), startColumnSpecs(block)]) : '';
   }
 
   tableName() {

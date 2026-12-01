@@ -27,6 +27,7 @@ import {
   startColumnSpecs,
   startColumns,
   startData,
+  startDataVersion,
   startRows,
 } from '../blocks/tableData.js';
 import { openTableEditor } from '../ui/tableEditor.js';
@@ -2448,6 +2449,55 @@ export function runTablesTests(flock) {
           expect(content.offsetWidth).to.equal(width - 20);
           expect(resizer.getAttribute('aria-label')).to.match(/arrow keys/);
           key(document.activeElement, 'Escape');
+        } finally {
+          panel.hidden = true;
+        }
+      });
+
+      it('drops an edit when its own cell is changed from outside', async function () {
+        const creator = load({ columns: ['Name'], rows: [['a'], ['b']] }, 'Name');
+        openTableEditor(creator);
+        const panel = document.querySelector('.table-editor');
+        try {
+          document.activeElement.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+          );
+          panel.querySelector('.table-editor-input').value = 'draft';
+          const version = startDataVersion(creator);
+          setStartCell(creator, 0, 0, 'external');
+          expect(startDataVersion(creator)).to.not.equal(version);
+          workspace.newBlock('text');
+          await settle();
+          expect(panel.querySelector('.table-editor-input')).to.equal(null);
+          expect(startRows(creator)).to.deep.equal([['external'], ['b']]);
+        } finally {
+          panel.hidden = true;
+        }
+      });
+
+      it('keeps an edit through other block changes and drops it when undo changes the rows', async function () {
+        const creator = load({ columns: ['Name'], rows: [['a'], ['b']] }, 'Name');
+        setStartCell(creator, 1, 0, 'x');
+        await settle();
+        openTableEditor(creator);
+        const panel = document.querySelector('.table-editor');
+        try {
+          const key = (keyName) =>
+            document.activeElement.dispatchEvent(
+              new KeyboardEvent('keydown', { key: keyName, bubbles: true })
+            );
+          key('Enter');
+          panel.querySelector('.table-editor-input').value = 'changed';
+          workspace.newBlock('text');
+          await settle();
+          expect(panel.querySelector('.table-editor-input')?.value).to.equal('changed');
+          workspace.undo(false);
+          await settle();
+          expect(panel.querySelector('.table-editor-input')?.value).to.equal('changed');
+          workspace.undo(false);
+          await settle();
+          expect(panel.querySelector('.table-editor-input')).to.equal(null);
+          expect(startRows(creator)).to.deep.equal([['a'], ['b']]);
         } finally {
           panel.hidden = true;
         }

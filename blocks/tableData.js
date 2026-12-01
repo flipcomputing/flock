@@ -67,6 +67,19 @@ export function cellFromText(text, spec = null) {
   return String(text);
 }
 
+let startDataWrites = 0;
+
+function setStartData(block, data) {
+  block.tableData_ = data;
+  block.tableDataVersion_ = ++startDataWrites;
+}
+
+export function startDataVersion(block) {
+  startData(block);
+  block.tableDataVersion_ ??= ++startDataWrites;
+  return block.tableDataVersion_;
+}
+
 export function startData(block) {
   block.tableData_ ??= emptyData();
   block.tableData_.types ??= {};
@@ -105,7 +118,7 @@ export function loadStartData(block, state) {
     const kept = typeState(spec);
     if (kept) setOwn(types, String(name), kept);
   }
-  block.tableData_ = { columns, rows, types };
+  setStartData(block, { columns, rows, types });
 }
 
 function columnItems(block) {
@@ -200,7 +213,7 @@ function applyStartDataDiff(block, diff, forward) {
     const [out, into] = forward ? [removed, added] : [added, removed];
     rows = rows.slice(0, start).concat(copyRows(into), rows.slice(start + out.length));
   }
-  block.tableData_ = { columns, rows, types };
+  setStartData(block, { columns, rows, types });
   block.updateRowCount_?.();
 }
 
@@ -238,8 +251,12 @@ function reversed(diff) {
 function writeStartData(block, columns, rows, types = startData(block).types) {
   const after = { columns: [...columns], rows, types };
   const diff = startDataDiff(startData(block), after);
-  block.tableData_ = after;
-  if (diff) Blockly.Events.fire(new StartDataChange(block, diff));
+  if (!diff) {
+    block.tableData_ = after;
+    return;
+  }
+  setStartData(block, after);
+  Blockly.Events.fire(new StartDataChange(block, diff));
   block.updateRowCount_?.();
 }
 
@@ -435,7 +452,7 @@ export function restoreStartDataSnapshot(block, snapshot) {
     const list = Blockly.serialization.blocks.append(snapshot.list, block.workspace);
     connection.connect(list.outputConnection);
   }
-  block.tableData_ = structuredClone(snapshot.data);
+  setStartData(block, structuredClone(snapshot.data));
   block.updateRowCount_?.();
 }
 
