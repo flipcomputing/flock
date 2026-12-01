@@ -1875,6 +1875,40 @@ export function runTablesTests(flock) {
         expect(startRows(creator)).to.deep.equal([['Burj']]);
       });
 
+      it('keeps only the changed row in the undo step and redoes it', async function () {
+        const rows = Array.from({ length: 500 }, (_, i) => [`Building ${i}`]);
+        const creator = load({ columns: ['Name'], rows }, 'Name');
+        setStartCell(creator, 250, 0, 'Burj');
+        await settle();
+        const [event] = workspace.getUndoStack();
+        expect(JSON.stringify(event.diff).length).to.be.below(200);
+        await undo();
+        expect(startRows(creator)[250]).to.deep.equal(['Building 250']);
+        workspace.undo(true);
+        await settle();
+        expect(startRows(creator)[250]).to.deep.equal(['Burj']);
+        expect(startRows(creator)).to.have.length(500);
+      });
+
+      it('undoes several edits made in one group as one step', async function () {
+        const creator = load({ columns: ['Name'], rows: [['a'], ['b']] }, 'Name');
+        Blockly.Events.setGroup(true);
+        try {
+          setStartCell(creator, 0, 0, 'x');
+          insertStartRow(creator, 2);
+          setStartCell(creator, 1, 0, 'y');
+        } finally {
+          Blockly.Events.setGroup(false);
+        }
+        expect(startRows(creator)).to.deep.equal([['x'], ['y'], ['']]);
+        await undo();
+        expect(startRows(creator)).to.deep.equal([['a'], ['b']]);
+        expect(creator.getFieldValue('ROW_COUNT')).to.equal('2 rows');
+        workspace.undo(true);
+        await settle();
+        expect(startRows(creator)).to.deep.equal([['x'], ['y'], ['']]);
+      });
+
       it('moves a row past several others and keeps their order', function () {
         const creator = load({ columns: ['Name'], rows: [['a'], ['b'], ['c'], ['d']] }, 'Name');
         moveStartRow(creator, 0, 3);

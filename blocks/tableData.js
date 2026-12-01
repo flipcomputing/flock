@@ -150,13 +150,96 @@ function inGroup(action) {
   }
 }
 
-function writeStartData(block, columns, rows, types = startData(block).types) {
-  const before = Blockly.Events.BlockChange.getExtraBlockState_(block);
-  block.tableData_ = { columns: [...columns], rows, types };
-  const after = Blockly.Events.BlockChange.getExtraBlockState_(block);
-  if (before !== after) {
-    Blockly.Events.fire(new Blockly.Events.BlockChange(block, 'mutation', null, before, after));
+const sameRow = (a, b) =>
+  a === b || (a.length === b.length && a.every((cell, i) => Object.is(cell, b[i])));
+
+const sameList = (a, b) => a.length === b.length && a.every((item, i) => Object.is(item, b[i]));
+
+const typesText = (types) => JSON.stringify(Object.entries(types));
+
+const copyRows = (rows) => rows.map((row) => [...row]);
+
+function rowsDiff(before, after) {
+  const shorter = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < shorter && sameRow(before[start], after[start])) start++;
+  let end = 0;
+  while (
+    end < shorter - start &&
+    sameRow(before[before.length - 1 - end], after[after.length - 1 - end])
+  ) {
+    end++;
   }
+  const removed = before.slice(start, before.length - end);
+  const added = after.slice(start, after.length - end);
+  if (!removed.length && !added.length) return null;
+  return { start, removed: copyRows(removed), added: copyRows(added) };
+}
+
+function startDataDiff(before, after) {
+  const diff = {};
+  if (!sameList(before.columns, after.columns)) {
+    diff.columns = { before: [...before.columns], after: [...after.columns] };
+  }
+  if (typesText(before.types) !== typesText(after.types)) {
+    diff.types = { before: structuredClone(before.types), after: structuredClone(after.types) };
+  }
+  const rows = rowsDiff(before.rows, after.rows);
+  if (rows) diff.rows = rows;
+  return Object.keys(diff).length ? diff : null;
+}
+
+function applyStartDataDiff(block, diff, forward) {
+  const data = startData(block);
+  const side = forward ? 'after' : 'before';
+  const columns = diff.columns ? [...diff.columns[side]] : data.columns;
+  const types = diff.types ? structuredClone(diff.types[side]) : data.types;
+  let rows = data.rows;
+  if (diff.rows) {
+    const { start, removed, added } = diff.rows;
+    const [out, into] = forward ? [removed, added] : [added, removed];
+    rows = rows.slice(0, start).concat(copyRows(into), rows.slice(start + out.length));
+  }
+  block.tableData_ = { columns, rows, types };
+  block.updateRowCount_?.();
+}
+
+let startDataEventCount = 0;
+
+class StartDataChange extends Blockly.Events.BlockChange {
+  constructor(block, diff) {
+    super(block, 'mutation', block && `start_data_${++startDataEventCount}`, null, null);
+    this.diff = diff;
+  }
+
+  isNull() {
+    return !this.diff;
+  }
+
+  run(forward) {
+    const block = this.getEventWorkspace_().getBlockById(this.blockId);
+    if (!block) return;
+    applyStartDataDiff(block, this.diff, forward);
+    Blockly.Events.fire(new StartDataChange(block, forward ? this.diff : reversed(this.diff)));
+  }
+}
+
+function reversed(diff) {
+  const flip = (pair) => pair && { before: pair.after, after: pair.before };
+  const result = {};
+  if (diff.columns) result.columns = flip(diff.columns);
+  if (diff.types) result.types = flip(diff.types);
+  if (diff.rows) {
+    result.rows = { start: diff.rows.start, removed: diff.rows.added, added: diff.rows.removed };
+  }
+  return result;
+}
+
+function writeStartData(block, columns, rows, types = startData(block).types) {
+  const after = { columns: [...columns], rows, types };
+  const diff = startDataDiff(startData(block), after);
+  block.tableData_ = after;
+  if (diff) Blockly.Events.fire(new StartDataChange(block, diff));
   block.updateRowCount_?.();
 }
 
