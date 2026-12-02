@@ -405,6 +405,24 @@ export default {
   freeform_rounding_smooth: 'smooth',
   freeform_points: 'points',
   freeform_invalid: 'That change would make the shape cross itself or break apart, so it was undone.',
+  create_line: 'add line %1 %2 width: %3 edit: %8\n%7 x: %4 y: %5 z: %6',
+  line_points: 'points',
+  line_colours: 'colors:',
+  line_colours_smooth: 'smooth',
+  line_colours_bands: 'bands',
+  line_colours_repeat: 'repeat',
+  line_style: 'style:',
+  line_style_solid: '———',
+  line_style_dashed: '– – –',
+  line_style_dotted: '• • •',
+  line_ends: 'ends:',
+  line_ends_none: '—',
+  line_ends_end: '—▶',
+  line_ends_start: '◀—',
+  line_ends_both: '◀—▶',
+  line_curved: 'curved:',
+  line_closed: 'closed:',
+  add_line_point: 'add point %1 to %2',
   create_donut:
     'add donut %1 %2 outer: %3 inner: %4 thickness: %5 sides: %6\n%10 x: %7 y: %8 z: %9',
   create_ring:
@@ -796,6 +814,9 @@ export default {
   create_capsule_tooltip: 'Create a colored capsule with specified dimensions and position.',
   create_wedge_tooltip:
     'Add a wedge \u2014 a triangular prism for building ramps, slopes and roofs. Move the peak to change the shape: 0 makes a ramp, 0.5 makes a roof.',
+  create_line_tooltip:
+    'Add a line through a list of points. Width can be one number or a list to make it thicker or thinner along the way. Give a list of colors to color it along its length. Tick edit to drag its points. Click + for dashes, arrows, curves and loops.',
+  add_line_point_tooltip: 'Add a point to the end of a line. The point is a position in the world.',
   create_freeform_tooltip:
     'Add a shape you can reshape. Tick edit to drag its points and pull faces out with the arrows. Rounding softens its edges by the radius, or smooths the whole shape. Click + to see the list of points.',
   create_donut_tooltip:
@@ -1124,6 +1145,7 @@ export default {
   wrist_option: 'wrist',
   smooth_option: 'smooth',
   bands_option: 'bands',
+  drawn_option: 'drawn',
   by_height_option: 'by height',
   across_option: 'across',
   comfort_option: 'comfort',
@@ -1381,6 +1403,7 @@ export default {
   reaction_time_ui: 'Reaction time test',
   hut_builder_ui: 'Hut builder',
   tally_counting_ui: 'Tally counting',
+  treasure_trail_ui: 'Treasure trail',
   candy_dash_ui: 'Candy dash',
   flockenspiel_ui: 'Flockenspiel',
   pendant_ui: '3D-printable pendant',

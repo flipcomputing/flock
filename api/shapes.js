@@ -2,6 +2,17 @@ import earcut from 'earcut';
 import Module from 'manifold-3d';
 import opentype from 'opentype.js';
 import { roundingSettings } from './freeformgeometry.js';
+import {
+  COLOUR_SPREADS,
+  LINE_ENDS,
+  LINE_POINTS,
+  LINE_STYLES,
+  MAX_LINE_POINTS,
+  lineError,
+  linePointList,
+  lineShape,
+  tableLine,
+} from './linegeometry.js';
 import { releaseShape } from './physics.js';
 import { clampToRange } from '../config.js';
 
@@ -1271,6 +1282,195 @@ export const flockShapes = {
     mesh.metadata = mesh.metadata || {};
     mesh.metadata.freeformPoints = points.map((p) => [...p]);
     mesh.metadata.freeformFaces = faces.map((f) => [...f]);
+  },
+  createLine(
+    lineId,
+    {
+      points,
+      color = '#ef7a7a',
+      colorSpread = 'smooth',
+      width = 0.1,
+      style = 'solid',
+      ends = 'none',
+      curved = false,
+      closed = false,
+      position = new flock.BABYLON.Vector3(0, 0, 0),
+      rotation = null,
+      callback = null,
+      hasDo = false,
+    } = {}
+  ) {
+    if (!validateShapeId(lineId, 'createLine')) return null;
+
+    let blockKey;
+    [lineId, blockKey] = flock._splitBlockKey(lineId);
+
+    let groupName = lineId;
+    lineId = flock._reserveName(lineId);
+
+    if (flock.maxMeshesReached()) return null;
+    flock._recycleOldestByKey(blockKey);
+
+    const settings = flock.lineSettings({
+      points,
+      color,
+      colorSpread,
+      width,
+      style,
+      ends,
+      curved,
+      closed,
+    });
+    const newLine = flock.BABYLON.CreateGreasedLine(
+      lineId,
+      { points: [[0, 0, 0, 1, 0, 0]], updatable: true },
+      {
+        materialType: flock.BABYLON.GreasedLineMeshMaterialType.MATERIAL_TYPE_STANDARD,
+        width: 1,
+        sizeAttenuation: false,
+        colorMode: flock.BABYLON.GreasedLineMeshColorMode.COLOR_MODE_MULTIPLY,
+        colorDistribution: flock.BABYLON.GreasedLineMeshColorDistribution.COLOR_DISTRIBUTION_NONE,
+        colorsSampling: flock.BABYLON.RawTexture.NEAREST_NEAREST,
+      },
+      flock.scene
+    );
+    const material = newLine.material;
+    material.disableLighting = true;
+    material.backFaceCulling = false;
+    material.diffuseColor = flock.BABYLON.Color3.Black();
+    material.specularColor = flock.BABYLON.Color3.Black();
+    flock.setLineShape(newLine, settings);
+
+    flock.initializeMesh(newLine, position, null, 'Line', 1, false, { rotation });
+    flock.setDepthPrePass(material, false);
+
+    newLine.metadata.blockKey = blockKey;
+    newLine.metadata.sectionOwner = flock._currentSection;
+    newLine.metadata.sharedMaterial = false;
+    newLine.metadata.sharedGeometry = false;
+    newLine.receiveShadows = false;
+    flock._awaitDo(newLine, hasDo);
+
+    flock.announceMeshReady(newLine.name, groupName);
+    flock._registerInstance(blockKey, newLine.name, newLine);
+
+    if (callback) {
+      requestAnimationFrame(() => callback());
+    }
+
+    return newLine.name;
+  },
+  lineSettings({ points, color, colorSpread, width, style, ends, curved, closed }) {
+    let list = points;
+    let tableColours = null;
+    if (typeof points === 'string') {
+      const fromTable = tableLine(flock.tables?.get(points));
+      list = fromTable?.points;
+      tableColours = fromTable?.colours ?? null;
+    }
+    const error = lineError(list);
+    if (error) {
+      if (points != null) console.warn(`createLine: ${error}, using the default line`);
+      list = LINE_POINTS;
+      tableColours = null;
+    }
+    tableColours = tableColours?.slice(-MAX_LINE_POINTS) ?? null;
+    const colourList = tableColours ?? (Array.isArray(color) ? color.flat() : [color]);
+    const colours = colourList.length
+      ? colourList.map((c) => flock.getColorFromString(c))
+      : ['#ef7a7a'];
+    const widthList = (Array.isArray(width) ? width.flat() : [width])
+      .map(Number)
+      .filter(Number.isFinite)
+      .map((w) => Math.max(0, w));
+    return {
+      points: linePointList(list).slice(-MAX_LINE_POINTS),
+      colours,
+      colourSpread: COLOUR_SPREADS.includes(colorSpread) ? colorSpread : 'smooth',
+      widths: widthList.length ? widthList : [0.1],
+      style: LINE_STYLES.includes(style) ? style : 'solid',
+      ends: LINE_ENDS.includes(ends) ? ends : 'none',
+      curved: !!curved,
+      closed: !!closed,
+    };
+  },
+  setLineShape(line, settings, { recolour = false } = {}) {
+    flock.ownLineMaterial(line);
+    const shape = lineShape(settings.points, settings);
+    const flat = shape.points.flat();
+    const lineWidths = shape.widths.flatMap((w) => [w, w]);
+    line._widths = lineWidths;
+    line.setPoints([flat]);
+    line.refreshBoundingInfo();
+    line.intersectionThreshold = Math.max(...shape.widths, 0.05) / 2;
+
+    const material = line.material;
+    const plugin = line.greasedLineMaterial;
+    const previous = line.metadata?.line;
+    const colourChanged =
+      recolour ||
+      !previous ||
+      plugin.useColors !== !!shape.colour ||
+      previous.colours.join() !== settings.colours.join();
+    if (colourChanged) {
+      material.emissiveColor = flock.BABYLON.Color3.FromHexString(
+        shape.colour ? '#ffffff' : settings.colours[0]
+      );
+    }
+    plugin.useColors = !!shape.colour;
+    if (shape.colour) {
+      plugin.colorsDistributionType =
+        shape.colour.type === 'line'
+          ? flock.BABYLON.GreasedLineMeshColorDistributionType.COLOR_DISTRIBUTION_TYPE_LINE
+          : flock.BABYLON.GreasedLineMeshColorDistributionType.COLOR_DISTRIBUTION_TYPE_SEGMENT;
+      plugin.setColors(shape.colour.table.map(([r, g, b]) => new flock.BABYLON.Color3(r, g, b)));
+    }
+    plugin.useDash = !!shape.dash;
+    if (shape.dash) {
+      plugin.dashCount = shape.dash.count;
+      plugin.dashRatio = shape.dash.gap;
+    }
+    plugin.markAllDefinesAsDirty();
+
+    line.metadata = line.metadata || {};
+    line.metadata.line = settings;
+  },
+  isLine(mesh) {
+    return !!mesh?.metadata?.line && mesh instanceof flock.BABYLON.GreasedLineBaseMesh;
+  },
+  ownLineMaterial(line) {
+    if (!line.metadata?.sharedMaterial) return;
+    const material = line.material.clone(line.material.name);
+    if (!material.pluginManager?.getPlugin?.('GreasedLinePluginMaterial')) {
+      material.dispose();
+      return;
+    }
+    line.material = material;
+    line.metadata.sharedMaterial = false;
+  },
+  changeLineColor(line, color) {
+    const settings = flock.lineSettings({
+      ...line.metadata.line,
+      color,
+      colorSpread: line.metadata.line.colourSpread,
+      width: line.metadata.line.widths,
+    });
+    flock.setLineShape(line, settings, { recolour: true });
+  },
+  async addLinePoint(lineName, point) {
+    const line = await flock.whenModelReady(lineName);
+    if (!flock.requireMesh(line, { api: 'addLinePoint', name: lineName })) return;
+    if (!flock.isLine(line)) return;
+    const [p] = linePointList([point]) ?? [];
+    if (!p) return;
+    line.computeWorldMatrix(true);
+    const local = flock.BABYLON.Vector3.TransformCoordinates(
+      new flock.BABYLON.Vector3(...p),
+      line.getWorldMatrix().clone().invert()
+    );
+    const settings = line.metadata.line;
+    const points = [...settings.points, [local.x, local.y, local.z]].slice(-MAX_LINE_POINTS);
+    flock.setLineShape(line, { ...settings, points });
   },
   createDonut(
     donutId,

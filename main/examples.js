@@ -128,6 +128,13 @@ const ALL_EXAMPLES = [
     category: 'data',
     feature: 'dataScience',
   },
+  {
+    i18nKey: 'treasure_trail',
+    file: 'examples/treasure_trail.flock',
+    category: 'data',
+    feature: 'dataScience',
+    thumbnailSettleMs: 8000,
+  },
   { i18nKey: 'pendant', file: 'examples/pendant.flock', category: 'xr' },
   {
     i18nKey: 'flockxr_keyring',

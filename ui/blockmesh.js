@@ -14,7 +14,9 @@ import { isInsideProcedureDefinition } from '../blocks/variableScope.js';
 export { getOwnVar };
 import { objectColours, TEXTURE_TILE_SIZE } from '../config.js';
 import { terrainGrid } from '../api/terrain.js';
-import { tableStartRows } from '../blocks/tables.js';
+import { tableStartData, tableStartRows } from '../blocks/tables.js';
+import { lineBlockOptions } from '../blocks/lineOptions.js';
+import { tableLine } from '../api/linegeometry.js';
 import { shapeError } from '../api/freeformgeometry.js';
 import { markPendingBodyStale, releaseShape } from '../api/physics.js';
 import {
@@ -88,11 +90,23 @@ const LATE_BOUND_CREATE_TYPES = new Set([
   'create_capsule',
   'create_wedge',
   'create_freeform',
+  'create_line',
   'create_donut',
   'create_ring',
   'create_plane',
   'create_marker',
   'create_3d_text',
+]);
+
+const LINE_CHANGES = new Set([
+  'COLOR',
+  'WIDTH',
+  'POINTS',
+  'COLOR_SPREAD',
+  'STYLE',
+  'ENDS',
+  'CURVED',
+  'CLOSED',
 ]);
 
 export function resetLiveEditsForRun() {
@@ -664,6 +678,34 @@ export function readNumberOrList(parent, inputName, fallback = 1) {
   return list.inputList
     .filter((input) => input.name?.startsWith('ADD'))
     .map((input) => readNumberInput(list, input.name, fallback));
+}
+
+export function readLineFromBlock(block, current = null) {
+  const pointsBlock = block.getInputTargetBlock('POINTS');
+  let points = block.getPoints();
+  let tableColours = null;
+  if (pointsBlock?.type === 'table_get') {
+    const table = tableStartData(pointsBlock);
+    const fromTable = table && tableLine(table);
+    points = fromTable?.points.length ? fromTable.points : null;
+    tableColours = fromTable?.colours ?? null;
+  }
+  const colourBlock = block.getInputTargetBlock('COLOR');
+  const colour =
+    colourBlock?.type === 'lists_create_with'
+      ? readColourList(colourBlock).filter(Boolean)
+      : readColourFromInputOrShadow(block, 'COLOR').value;
+  const widthBlock = block.getInputTargetBlock('WIDTH');
+  const literalWidth =
+    widthBlock?.type === 'math_number' ||
+    (widthBlock?.type === 'lists_create_with' &&
+      widthBlock.getChildren(false).every((child) => child.type === 'math_number'));
+  return flock.lineSettings({
+    points: points ?? current?.points,
+    color: tableColours ?? (colour?.length ? colour : (current?.colours ?? '#ef7a7a')),
+    width: literalWidth ? readNumberOrList(block, 'WIDTH', 0.1) : (current?.widths ?? 0.1),
+    ...Object.fromEntries(lineBlockOptions(block)),
+  });
 }
 
 // Reads a colour from an input's target block, falling back to the shadow's value when present.
@@ -1409,6 +1451,14 @@ function handlePrimitiveGeometryChange(mesh, block, changed) {
 
         updateWedgeGeometry(mesh, w, h, d, peak, axis);
         applyPrimitiveUVTiling('Wedge', { width: w, height: h, depth: d });
+        repositionPrimitiveFromBlock();
+      }
+      break;
+    }
+
+    case 'create_line': {
+      if (LINE_CHANGES.has(changed)) {
+        flock.setLineShape(mesh, readLineFromBlock(block, mesh.metadata.line));
         repositionPrimitiveFromBlock();
       }
       break;
@@ -2243,6 +2293,8 @@ export function updateMeshFromBlock(meshesOrMesh, block, changeEvent) {
       changed = 'HORIZONTAL';
     } else if (block.type === 'create_freeform' && changeEvent.name === 'ROUNDING') {
       changed = 'ROUNDING';
+    } else if (block.type === 'create_line' && LINE_CHANGES.has(changeEvent.name)) {
+      changed = changeEvent.name;
     } else if (
       CAMERA_BLOCK_TYPES.has(block.type) &&
       ['TARGET', 'VISIBLE', 'MODE'].includes(changeEvent.name)
@@ -2325,6 +2377,19 @@ export function updateMeshFromBlock(meshesOrMesh, block, changeEvent) {
       isBlockIdDescendantOf(list, changeEvent.newParentId) ||
       isBlockIdDescendantOf(list, changeEvent.oldParentId);
     if (touched) changed = 'VERTICES';
+  }
+
+  if (block.type === 'create_line') {
+    for (const inputName of ['POINTS', 'WIDTH']) {
+      const target = block.getInputTargetBlock(inputName);
+      const touched =
+        changeEvent.newInputName === inputName ||
+        changeEvent.oldInputName === inputName ||
+        isBlockIdDescendantOf(target, changeEvent.blockId) ||
+        isBlockIdDescendantOf(target, changeEvent.newParentId) ||
+        isBlockIdDescendantOf(target, changeEvent.oldParentId);
+      if (touched) changed = inputName;
+    }
   }
 
   if (!changed && block.type === 'create_map') {

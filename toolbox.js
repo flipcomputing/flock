@@ -894,6 +894,42 @@ const toolboxSceneMeshes = {
         },
       },
     },
+    ...(isFeatureEnabled('dataScience')
+      ? [
+          {
+            kind: 'block',
+            type: 'create_line',
+            keyword: 'line',
+            inputs: {
+              COLOR: { shadow: { type: 'colour', fields: { COLOR: '#ef7a7a' } } },
+              WIDTH: { shadow: { type: 'math_number', fields: { NUM: 0.1 } } },
+              POINTS: {
+                block: {
+                  type: 'lists_create_with',
+                  extraState: { itemCount: 3 },
+                  inline: false,
+                  inputs: Object.fromEntries(
+                    [
+                      [-1, 0, 0],
+                      [0, 1, 0],
+                      [1, 0, 0],
+                    ].map((point, i) => [`ADD${i}`, { block: vectorBlockSpec(...point) }])
+                  ),
+                },
+              },
+              X: { shadow: { type: 'math_number', fields: { NUM: 0 } } },
+              Y: { shadow: { type: 'math_number', fields: { NUM: 0 } } },
+              Z: { shadow: { type: 'math_number', fields: { NUM: 0 } } },
+            },
+          },
+          {
+            kind: 'block',
+            type: 'add_line_point',
+            keyword: 'point',
+            inputs: { POINT: { block: vectorBlockSpec(0, 0, 0) } },
+          },
+        ]
+      : []),
     {
       kind: 'block',
       type: 'clone_mesh',
@@ -7963,6 +7999,7 @@ export const GROUND_PLACED_TYPES = new Set([
   'create_plane',
   'create_board',
   'create_freeform',
+  'create_line',
   'create_marker',
   'create_3d_text',
 ]);

@@ -10,6 +10,9 @@ import { nextVariableName, otherObjectName } from './variableNames.js';
 import { animationNames } from '../config.js';
 import { translate, getTooltip, getDropdownOption } from '../main/translation.js';
 import { isProjectLoading } from '../main/projectLoading.js';
+import { isFeatureEnabled } from '../main/features.js';
+
+const lineOptions = () => (isFeatureEnabled('dataScience') ? [getDropdownOption('drawn')] : []);
 
 function preventLoopingAwait(block, modeFieldName = 'MODE') {
   const loopField = block.getField('LOOP');
@@ -763,6 +766,7 @@ export function defineAnimateBlocks() {
               getDropdownOption('position'),
               getDropdownOption('rotation'),
               getDropdownOption('scaling'),
+              ...lineOptions(),
             ],
           },
           {
@@ -840,6 +844,7 @@ export function defineAnimateBlocks() {
               getDropdownOption('scaling.x'),
               getDropdownOption('scaling.y'),
               getDropdownOption('scaling.z'),
+              ...lineOptions(),
             ],
           },
           {

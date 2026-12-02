@@ -738,7 +738,10 @@ export const flockMaterial = {
         const setOne = (nextMesh) => {
           if (!nextMesh.material) return;
 
-          if (!nextMesh.metadata?.hasSayTexture && !isTextPlaneMesh(nextMesh)) {
+          if (flock.isLine(nextMesh)) {
+            flock.ownLineMaterial(nextMesh);
+            nextMesh.material.alpha = value;
+          } else if (!nextMesh.metadata?.hasSayTexture && !isTextPlaneMesh(nextMesh)) {
             const params = flock.getMaterialParamsFromMesh(nextMesh);
             const materialParams = { ...params, alpha: value };
 
@@ -750,7 +753,10 @@ export const flockMaterial = {
           if (nextMesh.material) {
             nextMesh.material.transparencyMode =
               value < 1 ? flock.BABYLON.Material.MATERIAL_ALPHABLEND : null;
-            flock.setDepthPrePass(nextMesh.material, value > 0 && value < 1);
+            flock.setDepthPrePass(
+              nextMesh.material,
+              !flock.isLine(nextMesh) && value > 0 && value < 1
+            );
           }
         };
         flock._applyLinked(mesh, 'alpha', (target) => meshesOf(target).forEach(setOne));
@@ -810,6 +816,10 @@ export const flockMaterial = {
     });
   },
   ensureUniqueMaterial(mesh) {
+    if (flock.isLine(mesh)) {
+      flock.ownLineMaterial(mesh);
+      return;
+    }
     // Helper function to clone material for a mesh
     const cloneMaterial = (originalMaterial) => {
       const clone = originalMaterial.clone(`${originalMaterial.name}`);
@@ -984,6 +994,11 @@ export const flockMaterial = {
       return;
     }
 
+    if (flock.isLine(mesh)) {
+      flock.changeLineColor(mesh, color);
+      return;
+    }
+
     if (flock._applyTextLetterColors(mesh, color)) {
       if (mesh.metadata?.glow) flock.glowMesh(mesh);
       return;
@@ -992,7 +1007,7 @@ export const flockMaterial = {
     // One material on every part rather than a colour each. Each mesh in the
     // hierarchy spans the gradient across its own bounds, not the model's.
     if (readGradientDirection(color) !== undefined) {
-      flock.applyMaterialToHierarchy(mesh, color, { applyColor: true });
+      flock.applyMaterialToHierarchy(mesh, color, { applyColor: true, lineColours: true });
       if (mesh.metadata?.glow) flock.glowMesh(mesh);
       return;
     }
@@ -1060,7 +1075,10 @@ export const flockMaterial = {
     function applyColorInOrder(part) {
       if (isTextPlaneMesh(part)) return;
 
-      if (part.material) {
+      if (flock.isLine(part)) {
+        flock.changeLineColor(part, colors[colorIndex % colors.length]);
+        colorIndex++;
+      } else if (part.material) {
         // Check if the material is already processed
         if (!materialToColorMap.has(part.material)) {
           const currentIndex = colorIndex % colors.length;
@@ -1108,7 +1126,11 @@ export const flockMaterial = {
     // Start applying colours to the main mesh and its hierarchy
 
     if (useColorSlots) {
-      flock.applyMaterialToHierarchy(mesh, colors, { applyColor: true, includeRoot: true });
+      flock.applyMaterialToHierarchy(mesh, colors, {
+        applyColor: true,
+        includeRoot: true,
+        lineColours: true,
+      });
     } else if (!isCharacterLike) {
       applyColorInOrder(mesh);
     } else {
@@ -1437,6 +1459,7 @@ export const flockMaterial = {
     );
   },
   changeMaterialMesh(mesh, materialName, texturePath, color, alpha = 1) {
+    if (flock.isLine(mesh)) return;
     if (flock.materialsDebug) console.log('Change material', materialName, color);
     flock.ensureUniqueMaterial(mesh);
 
@@ -1461,7 +1484,9 @@ export const flockMaterial = {
     const isTextPlaneMesh = (part) => part?.name === 'textPlane' || part?.metadata?.isTextPlane;
 
     // Assign the material to the mesh and its descendants
-    const allMeshes = [mesh].concat(mesh.getDescendants()).filter((part) => !isTextPlaneMesh(part));
+    const allMeshes = [mesh]
+      .concat(mesh.getDescendants())
+      .filter((part) => !isTextPlaneMesh(part) && !flock.isLine(part));
     const oldMaterials = new Set(allMeshes.map((part) => part.material).filter(Boolean));
     allMeshes.forEach((part) => {
       part.material = material;
@@ -2258,6 +2283,7 @@ export const flockMaterial = {
   applyMaterialToHierarchy(rootMesh, colorInput, opts = {}) {
     const applyColor = opts.applyColor ?? true;
     if (!applyColor || !rootMesh || !colorInput) return rootMesh;
+    if (flock.isLine(rootMesh)) return rootMesh;
     if (flock._applyTextLetterColors(rootMesh, colorInput, opts)) return rootMesh;
     flock._claimLinked?.(rootMesh, 'colour');
 
@@ -2309,6 +2335,10 @@ export const flockMaterial = {
 
     const applyOne = (m, v, index) => {
       if (!(m instanceof flock.BABYLON.Mesh)) return;
+      if (flock.isLine(m)) {
+        if (opts.lineColours) flock.changeLineColor(m, getRawColor(v));
+        return;
+      }
 
       m.metadata = m.metadata || {};
 

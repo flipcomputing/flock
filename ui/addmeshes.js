@@ -16,6 +16,7 @@ import {
   deleteMeshFromBlock,
   hasComputedValue,
   mapSourceFromBlock,
+  readLineFromBlock,
 } from './blockmesh.js';
 
 export function createMeshOnCanvas(block) {
@@ -47,6 +48,7 @@ export function createMeshOnCanvas(block) {
     'create_capsule',
     'create_wedge',
     'create_freeform',
+    'create_line',
     'create_donut',
     'create_ring',
     'create_plane',
@@ -705,6 +707,22 @@ function createShapeInternal(block) {
         alpha,
       });
       break;
+
+    case 'create_line': {
+      const settings = readLineFromBlock(block);
+      newMesh = flock.createLine(`line__${block.id}`, {
+        points: settings.points,
+        color: settings.colours,
+        colorSpread: settings.colourSpread,
+        width: settings.widths,
+        style: settings.style,
+        ends: settings.ends,
+        curved: settings.curved,
+        closed: settings.closed,
+        position: [position.x, position.y, position.z],
+      });
+      break;
+    }
 
     case 'create_donut':
       ({ colorOrMaterial: color, alpha } = resolveColorOrMaterial('#ff0000'));

@@ -1,0 +1,1805 @@
+{
+  "version": "2.0.0",
+  "blocks": {
+    "languageVersion": 0,
+    "blocks": [
+      {
+        "type": "start",
+        "x": 10,
+        "y": 10,
+        "inputs": {
+          "DO": {
+            "block": {
+              "type": "comment",
+              "fields": {},
+              "inputs": {
+                "COMMENT": {
+                  "shadow": {
+                    "type": "text_multiline",
+                    "fields": {
+                      "TEXT": "Draw a treasure trail from a table of steps."
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "set_sky_color",
+                  "inputs": {
+                    "COLOR": {
+                      "shadow": {
+                        "type": "colour",
+                        "fields": {
+                          "COLOR": "#87ceeb"
+                        }
+                      }
+                    }
+                  },
+                  "next": {
+                    "block": {
+                      "type": "create_map",
+                      "fields": {
+                        "MAP_NAME": "NONE"
+                      },
+                      "inputs": {
+                        "MATERIAL": {
+                          "block": {
+                            "type": "material",
+                            "fields": {
+                              "TEXTURE_SET": "none.png"
+                            },
+                            "inputs": {
+                              "BASE_COLOR": {
+                                "shadow": {
+                                  "type": "colour",
+                                  "fields": {
+                                    "COLOR": "#7cb342"
+                                  }
+                                }
+                              },
+                              "ALPHA": {
+                                "shadow": {
+                                  "type": "math_number",
+                                  "fields": {
+                                    "NUM": 1
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "next": {
+                        "block": {
+                          "type": "get_camera",
+                          "fields": {
+                            "VAR": {
+                              "id": "camera-trail-0001"
+                            }
+                          },
+                          "next": {
+                            "block": {
+                              "type": "move_to_xyz",
+                              "fields": {
+                                "MODEL": {
+                                  "id": "camera-trail-0001"
+                                },
+                                "USE_Y": true
+                              },
+                              "inputs": {
+                                "X": {
+                                  "shadow": {
+                                    "type": "math_number",
+                                    "fields": {
+                                      "NUM": 0
+                                    }
+                                  }
+                                },
+                                "Y": {
+                                  "shadow": {
+                                    "type": "math_number",
+                                    "fields": {
+                                      "NUM": 16
+                                    }
+                                  }
+                                },
+                                "Z": {
+                                  "shadow": {
+                                    "type": "math_number",
+                                    "fields": {
+                                      "NUM": -22
+                                    }
+                                  }
+                                }
+                              },
+                              "next": {
+                                "block": {
+                                  "type": "rotate_to",
+                                  "fields": {
+                                    "MODEL": {
+                                      "id": "camera-trail-0001"
+                                    }
+                                  },
+                                  "inputs": {
+                                    "X": {
+                                      "shadow": {
+                                        "type": "math_number",
+                                        "fields": {
+                                          "NUM": 35
+                                        }
+                                      }
+                                    },
+                                    "Y": {
+                                      "shadow": {
+                                        "type": "math_number",
+                                        "fields": {
+                                          "NUM": 0
+                                        }
+                                      }
+                                    },
+                                    "Z": {
+                                      "shadow": {
+                                        "type": "math_number",
+                                        "fields": {
+                                          "NUM": 0
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "next": {
+                                    "block": {
+                                      "type": "table_create",
+                                      "fields": {
+                                        "VAR": {
+                                          "id": "tbl-Trail-0001"
+                                        }
+                                      },
+                                      "extraState": {
+                                        "columns": [
+                                          "x",
+                                          "y",
+                                          "z"
+                                        ],
+                                        "rows": [
+                                          [
+                                            0,
+                                            0.1,
+                                            -8
+                                          ],
+                                          [
+                                            5,
+                                            0.1,
+                                            -4
+                                          ],
+                                          [
+                                            -3,
+                                            0.1,
+                                            0
+                                          ],
+                                          [
+                                            4,
+                                            0.1,
+                                            4
+                                          ],
+                                          [
+                                            0,
+                                            0.1,
+                                            8
+                                          ]
+                                        ],
+                                        "types": [
+                                          [
+                                            "x",
+                                            {
+                                              "type": "number"
+                                            }
+                                          ],
+                                          [
+                                            "y",
+                                            {
+                                              "type": "number"
+                                            }
+                                          ],
+                                          [
+                                            "z",
+                                            {
+                                              "type": "number"
+                                            }
+                                          ]
+                                        ]
+                                      },
+                                      "inputs": {
+                                        "COLUMNS": {
+                                          "block": {
+                                            "type": "lists_create_with",
+                                            "inline": true,
+                                            "extraState": {
+                                              "itemCount": 3
+                                            },
+                                            "inputs": {
+                                              "ADD0": {
+                                                "shadow": {
+                                                  "type": "text",
+                                                  "fields": {
+                                                    "TEXT": "x"
+                                                  }
+                                                }
+                                              },
+                                              "ADD1": {
+                                                "shadow": {
+                                                  "type": "text",
+                                                  "fields": {
+                                                    "TEXT": "y"
+                                                  }
+                                                }
+                                              },
+                                              "ADD2": {
+                                                "shadow": {
+                                                  "type": "text",
+                                                  "fields": {
+                                                    "TEXT": "z"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "next": {
+                                        "block": {
+                                          "type": "create_line",
+                                          "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"false\" has_then=\"false\" options=\"true\"></mutation>",
+                                          "fields": {
+                                            "ID_VAR": {
+                                              "id": "path-trail-0001"
+                                            },
+                                            "STYLE": "dashed",
+                                            "ENDS": "end",
+                                            "CURVED": true
+                                          },
+                                          "inputs": {
+                                            "COLOR": {
+                                              "shadow": {
+                                                "type": "colour",
+                                                "fields": {
+                                                  "COLOR": "#c68e17"
+                                                }
+                                              }
+                                            },
+                                            "WIDTH": {
+                                              "shadow": {
+                                                "type": "math_number",
+                                                "fields": {
+                                                  "NUM": 0.3
+                                                }
+                                              }
+                                            },
+                                            "POINTS": {
+                                              "block": {
+                                                "type": "table_get",
+                                                "fields": {
+                                                  "TABLE": {
+                                                    "id": "tbl-Trail-0001"
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "X": {
+                                              "shadow": {
+                                                "type": "math_number",
+                                                "fields": {
+                                                  "NUM": 0
+                                                }
+                                              }
+                                            },
+                                            "Y": {
+                                              "shadow": {
+                                                "type": "math_number",
+                                                "fields": {
+                                                  "NUM": 0
+                                                }
+                                              }
+                                            },
+                                            "Z": {
+                                              "shadow": {
+                                                "type": "math_number",
+                                                "fields": {
+                                                  "NUM": 0
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "next": {
+                                            "block": {
+                                              "type": "animate_keyframes",
+                                              "fields": {
+                                                "MESH": {
+                                                  "id": "path-trail-0001"
+                                                },
+                                                "PROPERTY": "drawn",
+                                                "EASING": "LINEAR",
+                                                "REVERSE": false,
+                                                "LOOP": false,
+                                                "MODE": "START"
+                                              },
+                                              "inputs": {
+                                                "KEYFRAMES": {
+                                                  "block": {
+                                                    "type": "lists_create_with",
+                                                    "inline": false,
+                                                    "extraState": {
+                                                      "itemCount": 2
+                                                    },
+                                                    "inputs": {
+                                                      "ADD0": {
+                                                        "block": {
+                                                          "type": "number_keyframe",
+                                                          "inputs": {
+                                                            "VALUE": {
+                                                              "shadow": {
+                                                                "type": "math_number",
+                                                                "fields": {
+                                                                  "NUM": 0
+                                                                }
+                                                              }
+                                                            },
+                                                            "DURATION": {
+                                                              "shadow": {
+                                                                "type": "math_number",
+                                                                "fields": {
+                                                                  "NUM": 0
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      },
+                                                      "ADD1": {
+                                                        "block": {
+                                                          "type": "number_keyframe",
+                                                          "inputs": {
+                                                            "VALUE": {
+                                                              "shadow": {
+                                                                "type": "math_number",
+                                                                "fields": {
+                                                                  "NUM": 100
+                                                                }
+                                                              }
+                                                            },
+                                                            "DURATION": {
+                                                              "shadow": {
+                                                                "type": "math_number",
+                                                                "fields": {
+                                                                  "NUM": 3
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "next": {
+                                                "block": {
+                                                  "type": "comment",
+                                                  "fields": {},
+                                                  "inputs": {
+                                                    "COMMENT": {
+                                                      "shadow": {
+                                                        "type": "text_multiline",
+                                                        "fields": {
+                                                          "TEXT": "A rainbow with bands of color."
+                                                        }
+                                                      }
+                                                    }
+                                                  },
+                                                  "next": {
+                                                    "block": {
+                                                      "type": "create_line",
+                                                      "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"false\" has_then=\"false\" options=\"true\"></mutation>",
+                                                      "fields": {
+                                                        "ID_VAR": {
+                                                          "id": "rainbow-trail-0001"
+                                                        },
+                                                        "COLOR_SPREAD": "bands",
+                                                        "CURVED": true
+                                                      },
+                                                      "inputs": {
+                                                        "COLOR": {
+                                                          "block": {
+                                                            "type": "lists_create_with",
+                                                            "inline": true,
+                                                            "extraState": {
+                                                              "itemCount": 6
+                                                            },
+                                                            "inputs": {
+                                                              "ADD0": {
+                                                                "shadow": {
+                                                                  "type": "colour",
+                                                                  "fields": {
+                                                                    "COLOR": "#e53935"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD1": {
+                                                                "shadow": {
+                                                                  "type": "colour",
+                                                                  "fields": {
+                                                                    "COLOR": "#fb8c00"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD2": {
+                                                                "shadow": {
+                                                                  "type": "colour",
+                                                                  "fields": {
+                                                                    "COLOR": "#fdd835"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD3": {
+                                                                "shadow": {
+                                                                  "type": "colour",
+                                                                  "fields": {
+                                                                    "COLOR": "#43a047"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD4": {
+                                                                "shadow": {
+                                                                  "type": "colour",
+                                                                  "fields": {
+                                                                    "COLOR": "#1e88e5"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD5": {
+                                                                "shadow": {
+                                                                  "type": "colour",
+                                                                  "fields": {
+                                                                    "COLOR": "#8e24aa"
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        },
+                                                        "WIDTH": {
+                                                          "block": {
+                                                            "type": "lists_create_with",
+                                                            "inline": true,
+                                                            "extraState": {
+                                                              "itemCount": 3
+                                                            },
+                                                            "inputs": {
+                                                              "ADD0": {
+                                                                "shadow": {
+                                                                  "type": "math_number",
+                                                                  "fields": {
+                                                                    "NUM": 0.3
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD1": {
+                                                                "shadow": {
+                                                                  "type": "math_number",
+                                                                  "fields": {
+                                                                    "NUM": 0.8
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD2": {
+                                                                "shadow": {
+                                                                  "type": "math_number",
+                                                                  "fields": {
+                                                                    "NUM": 0.3
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        },
+                                                        "POINTS": {
+                                                          "block": {
+                                                            "type": "lists_create_with",
+                                                            "inline": false,
+                                                            "extraState": {
+                                                              "itemCount": 7
+                                                            },
+                                                            "inputs": {
+                                                              "ADD0": {
+                                                                "block": {
+                                                                  "type": "vector",
+                                                                  "inputs": {
+                                                                    "X": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": -6.0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Y": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0.0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Z": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD1": {
+                                                                "block": {
+                                                                  "type": "vector",
+                                                                  "inputs": {
+                                                                    "X": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": -5.2
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Y": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 3.0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Z": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD2": {
+                                                                "block": {
+                                                                  "type": "vector",
+                                                                  "inputs": {
+                                                                    "X": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": -3.0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Y": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 5.2
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Z": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD3": {
+                                                                "block": {
+                                                                  "type": "vector",
+                                                                  "inputs": {
+                                                                    "X": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": -0.0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Y": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 6.0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Z": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD4": {
+                                                                "block": {
+                                                                  "type": "vector",
+                                                                  "inputs": {
+                                                                    "X": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 3.0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Y": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 5.2
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Z": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD5": {
+                                                                "block": {
+                                                                  "type": "vector",
+                                                                  "inputs": {
+                                                                    "X": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 5.2
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Y": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 3.0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Z": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              },
+                                                              "ADD6": {
+                                                                "block": {
+                                                                  "type": "vector",
+                                                                  "inputs": {
+                                                                    "X": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 6.0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Y": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0.0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Z": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        },
+                                                        "X": {
+                                                          "shadow": {
+                                                            "type": "math_number",
+                                                            "fields": {
+                                                              "NUM": 0
+                                                            }
+                                                          }
+                                                        },
+                                                        "Y": {
+                                                          "shadow": {
+                                                            "type": "math_number",
+                                                            "fields": {
+                                                              "NUM": 0
+                                                            }
+                                                          }
+                                                        },
+                                                        "Z": {
+                                                          "shadow": {
+                                                            "type": "math_number",
+                                                            "fields": {
+                                                              "NUM": 14
+                                                            }
+                                                          }
+                                                        }
+                                                      },
+                                                      "next": {
+                                                        "block": {
+                                                          "type": "load_object",
+                                                          "fields": {
+                                                            "ID_VAR": {
+                                                              "id": "gem-trail-0001"
+                                                            },
+                                                            "MODELS": "Gem1.glb"
+                                                          },
+                                                          "inputs": {
+                                                            "COLOR": {
+                                                              "shadow": {
+                                                                "type": "colour",
+                                                                "fields": {
+                                                                  "COLOR": "#ffd700"
+                                                                }
+                                                              }
+                                                            },
+                                                            "SCALE": {
+                                                              "shadow": {
+                                                                "type": "math_number",
+                                                                "fields": {
+                                                                  "NUM": 1
+                                                                }
+                                                              }
+                                                            },
+                                                            "X": {
+                                                              "shadow": {
+                                                                "type": "math_number",
+                                                                "fields": {
+                                                                  "NUM": 0
+                                                                }
+                                                              }
+                                                            },
+                                                            "Y": {
+                                                              "shadow": {
+                                                                "type": "math_number",
+                                                                "fields": {
+                                                                  "NUM": 0
+                                                                }
+                                                              }
+                                                            },
+                                                            "Z": {
+                                                              "shadow": {
+                                                                "type": "math_number",
+                                                                "fields": {
+                                                                  "NUM": 8
+                                                                }
+                                                              }
+                                                            }
+                                                          },
+                                                          "next": {
+                                                            "block": {
+                                                              "type": "comment",
+                                                              "fields": {},
+                                                              "inputs": {
+                                                                "COMMENT": {
+                                                                  "shadow": {
+                                                                    "type": "text_multiline",
+                                                                    "fields": {
+                                                                      "TEXT": "A dotted ring marks the treasure."
+                                                                    }
+                                                                  }
+                                                                }
+                                                              },
+                                                              "next": {
+                                                                "block": {
+                                                                  "type": "create_line",
+                                                                  "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"false\" has_then=\"false\" options=\"true\"></mutation>",
+                                                                  "fields": {
+                                                                    "ID_VAR": {
+                                                                      "id": "ring-trail-0001"
+                                                                    },
+                                                                    "STYLE": "dotted",
+                                                                    "CLOSED": true
+                                                                  },
+                                                                  "inputs": {
+                                                                    "COLOR": {
+                                                                      "shadow": {
+                                                                        "type": "colour",
+                                                                        "fields": {
+                                                                          "COLOR": "#ffd700"
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "WIDTH": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0.1
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "POINTS": {
+                                                                      "block": {
+                                                                        "type": "lists_create_with",
+                                                                        "inline": false,
+                                                                        "extraState": {
+                                                                          "itemCount": 6
+                                                                        },
+                                                                        "inputs": {
+                                                                          "ADD0": {
+                                                                            "block": {
+                                                                              "type": "vector",
+                                                                              "inputs": {
+                                                                                "X": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 1.5
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Y": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0.05
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Z": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0.0
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          },
+                                                                          "ADD1": {
+                                                                            "block": {
+                                                                              "type": "vector",
+                                                                              "inputs": {
+                                                                                "X": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0.75
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Y": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0.05
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Z": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 1.3
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          },
+                                                                          "ADD2": {
+                                                                            "block": {
+                                                                              "type": "vector",
+                                                                              "inputs": {
+                                                                                "X": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": -0.75
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Y": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0.05
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Z": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 1.3
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          },
+                                                                          "ADD3": {
+                                                                            "block": {
+                                                                              "type": "vector",
+                                                                              "inputs": {
+                                                                                "X": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": -1.5
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Y": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0.05
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Z": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0.0
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          },
+                                                                          "ADD4": {
+                                                                            "block": {
+                                                                              "type": "vector",
+                                                                              "inputs": {
+                                                                                "X": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": -0.75
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Y": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0.05
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Z": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": -1.3
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          },
+                                                                          "ADD5": {
+                                                                            "block": {
+                                                                              "type": "vector",
+                                                                              "inputs": {
+                                                                                "X": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0.75
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Y": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0.05
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Z": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": -1.3
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "X": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Y": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Z": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 8
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  },
+                                                                  "next": {
+                                                                    "block": {
+                                                                      "type": "load_character",
+                                                                      "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"false\" has_then=\"false\" options=\"false\"></mutation>",
+                                                                      "fields": {
+                                                                        "ID_VAR": {
+                                                                          "id": "explorer-trail-0001"
+                                                                        },
+                                                                        "MODELS": "Block6.glb"
+                                                                      },
+                                                                      "inputs": {
+                                                                        "SCALE": {
+                                                                          "shadow": {
+                                                                            "type": "math_number",
+                                                                            "fields": {
+                                                                              "NUM": 1
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "X": {
+                                                                          "shadow": {
+                                                                            "type": "math_number",
+                                                                            "fields": {
+                                                                              "NUM": 0
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "Y": {
+                                                                          "shadow": {
+                                                                            "type": "math_number",
+                                                                            "fields": {
+                                                                              "NUM": 0
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "Z": {
+                                                                          "shadow": {
+                                                                            "type": "math_number",
+                                                                            "fields": {
+                                                                              "NUM": -8
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "HAIR_COLOR": {
+                                                                          "shadow": {
+                                                                            "type": "colour",
+                                                                            "fields": {
+                                                                              "COLOR": "#5d4037"
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "SKIN_COLOR": {
+                                                                          "shadow": {
+                                                                            "type": "skin_colour",
+                                                                            "fields": {
+                                                                              "COLOR": "#f4b077"
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "EYES_COLOR": {
+                                                                          "shadow": {
+                                                                            "type": "colour",
+                                                                            "fields": {
+                                                                              "COLOR": "#1e88e5"
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "TSHIRT_COLOR": {
+                                                                          "shadow": {
+                                                                            "type": "colour",
+                                                                            "fields": {
+                                                                              "COLOR": "#2e7d32"
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "SHORTS_COLOR": {
+                                                                          "shadow": {
+                                                                            "type": "colour",
+                                                                            "fields": {
+                                                                              "COLOR": "#795548"
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "SLEEVES_COLOR": {
+                                                                          "shadow": {
+                                                                            "type": "colour",
+                                                                            "fields": {
+                                                                              "COLOR": "#43a047"
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      },
+                                                                      "next": {
+                                                                        "block": {
+                                                                          "type": "create_marker",
+                                                                          "fields": {
+                                                                            "ID_VAR": {
+                                                                              "id": "step-trail-0001"
+                                                                            },
+                                                                            "TYPE": "cross",
+                                                                            "EDIT": false
+                                                                          },
+                                                                          "inputs": {
+                                                                            "X": {
+                                                                              "shadow": {
+                                                                                "type": "math_number",
+                                                                                "fields": {
+                                                                                  "NUM": 0
+                                                                                }
+                                                                              }
+                                                                            },
+                                                                            "Y": {
+                                                                              "shadow": {
+                                                                                "type": "math_number",
+                                                                                "fields": {
+                                                                                  "NUM": 0
+                                                                                }
+                                                                              }
+                                                                            },
+                                                                            "Z": {
+                                                                              "shadow": {
+                                                                                "type": "math_number",
+                                                                                "fields": {
+                                                                                  "NUM": -8
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          },
+                                                                          "next": {
+                                                                            "block": {
+                                                                              "type": "create_line",
+                                                                              "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"false\" has_then=\"false\" options=\"true\"></mutation>",
+                                                                              "fields": {
+                                                                                "ID_VAR": {
+                                                                                  "id": "trail-trail-0001"
+                                                                                }
+                                                                              },
+                                                                              "inputs": {
+                                                                                "COLOR": {
+                                                                                  "block": {
+                                                                                    "type": "lists_create_with",
+                                                                                    "inline": true,
+                                                                                    "extraState": {
+                                                                                      "itemCount": 2
+                                                                                    },
+                                                                                    "inputs": {
+                                                                                      "ADD0": {
+                                                                                        "shadow": {
+                                                                                          "type": "colour",
+                                                                                          "fields": {
+                                                                                            "COLOR": "#ffffff"
+                                                                                          }
+                                                                                        }
+                                                                                      },
+                                                                                      "ADD1": {
+                                                                                        "shadow": {
+                                                                                          "type": "colour",
+                                                                                          "fields": {
+                                                                                            "COLOR": "#4fc3f7"
+                                                                                          }
+                                                                                        }
+                                                                                      }
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "WIDTH": {
+                                                                                  "block": {
+                                                                                    "type": "lists_create_with",
+                                                                                    "inline": true,
+                                                                                    "extraState": {
+                                                                                      "itemCount": 2
+                                                                                    },
+                                                                                    "inputs": {
+                                                                                      "ADD0": {
+                                                                                        "shadow": {
+                                                                                          "type": "math_number",
+                                                                                          "fields": {
+                                                                                            "NUM": 0.02
+                                                                                          }
+                                                                                        }
+                                                                                      },
+                                                                                      "ADD1": {
+                                                                                        "shadow": {
+                                                                                          "type": "math_number",
+                                                                                          "fields": {
+                                                                                            "NUM": 0.15
+                                                                                          }
+                                                                                        }
+                                                                                      }
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "POINTS": {
+                                                                                  "block": {
+                                                                                    "type": "lists_create_with",
+                                                                                    "inline": false,
+                                                                                    "extraState": {
+                                                                                      "itemCount": 2
+                                                                                    },
+                                                                                    "inputs": {
+                                                                                      "ADD0": {
+                                                                                        "block": {
+                                                                                          "type": "vector",
+                                                                                          "inputs": {
+                                                                                            "X": {
+                                                                                              "shadow": {
+                                                                                                "type": "math_number",
+                                                                                                "fields": {
+                                                                                                  "NUM": 0
+                                                                                                }
+                                                                                              }
+                                                                                            },
+                                                                                            "Y": {
+                                                                                              "shadow": {
+                                                                                                "type": "math_number",
+                                                                                                "fields": {
+                                                                                                  "NUM": 0.05
+                                                                                                }
+                                                                                              }
+                                                                                            },
+                                                                                            "Z": {
+                                                                                              "shadow": {
+                                                                                                "type": "math_number",
+                                                                                                "fields": {
+                                                                                                  "NUM": 0
+                                                                                                }
+                                                                                              }
+                                                                                            }
+                                                                                          }
+                                                                                        }
+                                                                                      },
+                                                                                      "ADD1": {
+                                                                                        "block": {
+                                                                                          "type": "vector",
+                                                                                          "inputs": {
+                                                                                            "X": {
+                                                                                              "shadow": {
+                                                                                                "type": "math_number",
+                                                                                                "fields": {
+                                                                                                  "NUM": 0
+                                                                                                }
+                                                                                              }
+                                                                                            },
+                                                                                            "Y": {
+                                                                                              "shadow": {
+                                                                                                "type": "math_number",
+                                                                                                "fields": {
+                                                                                                  "NUM": 0.05
+                                                                                                }
+                                                                                              }
+                                                                                            },
+                                                                                            "Z": {
+                                                                                              "shadow": {
+                                                                                                "type": "math_number",
+                                                                                                "fields": {
+                                                                                                  "NUM": 0
+                                                                                                }
+                                                                                              }
+                                                                                            }
+                                                                                          }
+                                                                                        }
+                                                                                      }
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "X": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Y": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 0
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "Z": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": -8
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "start",
+        "x": 10,
+        "y": 1700,
+        "inputs": {
+          "DO": {
+            "block": {
+              "type": "comment",
+              "fields": {},
+              "inputs": {
+                "COMMENT": {
+                  "shadow": {
+                    "type": "text_multiline",
+                    "fields": {
+                      "TEXT": "Walk to each step in the table."
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "wait_seconds",
+                  "inputs": {
+                    "DURATION": {
+                      "shadow": {
+                        "type": "math_number",
+                        "fields": {
+                          "NUM": 3
+                        }
+                      }
+                    }
+                  },
+                  "next": {
+                    "block": {
+                      "type": "switch_animation",
+                      "fields": {
+                        "MODEL": {
+                          "id": "explorer-trail-0001"
+                        }
+                      },
+                      "inputs": {
+                        "ANIMATION_NAME": {
+                          "shadow": {
+                            "type": "animation_name",
+                            "fields": {
+                              "ANIMATION_NAME": "Walk"
+                            }
+                          }
+                        }
+                      },
+                      "next": {
+                        "block": {
+                          "type": "table_for_each_row",
+                          "fields": {
+                            "VAR": {
+                              "id": "row-trail-0001"
+                            },
+                            "INDEX": {
+                              "id": "count-trail-0001"
+                            },
+                            "TABLE": {
+                              "id": "tbl-Trail-0001"
+                            }
+                          },
+                          "inputs": {
+                            "DO": {
+                              "block": {
+                                "type": "move_to_xyz",
+                                "fields": {
+                                  "MODEL": {
+                                    "id": "step-trail-0001"
+                                  },
+                                  "USE_Y": false
+                                },
+                                "inputs": {
+                                  "X": {
+                                    "block": {
+                                      "type": "table_row_value",
+                                      "inputs": {
+                                        "COLUMN": {
+                                          "shadow": {
+                                            "type": "text",
+                                            "fields": {
+                                              "TEXT": "x"
+                                            }
+                                          }
+                                        },
+                                        "ROW": {
+                                          "block": {
+                                            "type": "variables_get",
+                                            "fields": {
+                                              "VAR": {
+                                                "id": "row-trail-0001"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "Y": {
+                                    "shadow": {
+                                      "type": "math_number",
+                                      "fields": {
+                                        "NUM": 0
+                                      }
+                                    }
+                                  },
+                                  "Z": {
+                                    "block": {
+                                      "type": "table_row_value",
+                                      "inputs": {
+                                        "COLUMN": {
+                                          "shadow": {
+                                            "type": "text",
+                                            "fields": {
+                                              "TEXT": "z"
+                                            }
+                                          }
+                                        },
+                                        "ROW": {
+                                          "block": {
+                                            "type": "variables_get",
+                                            "fields": {
+                                              "VAR": {
+                                                "id": "row-trail-0001"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "next": {
+                                  "block": {
+                                    "type": "look_at",
+                                    "fields": {
+                                      "MODEL1": {
+                                        "id": "explorer-trail-0001"
+                                      },
+                                      "MODEL2": {
+                                        "id": "step-trail-0001"
+                                      },
+                                      "USE_Y": false
+                                    },
+                                    "next": {
+                                      "block": {
+                                        "type": "glide_to_seconds",
+                                        "fields": {
+                                          "MESH_VAR": {
+                                            "id": "explorer-trail-0001"
+                                          },
+                                          "MODE": "START",
+                                          "REVERSE": false,
+                                          "LOOP": false,
+                                          "EASING": "Linear"
+                                        },
+                                        "inputs": {
+                                          "X": {
+                                            "block": {
+                                              "type": "table_row_value",
+                                              "inputs": {
+                                                "COLUMN": {
+                                                  "shadow": {
+                                                    "type": "text",
+                                                    "fields": {
+                                                      "TEXT": "x"
+                                                    }
+                                                  }
+                                                },
+                                                "ROW": {
+                                                  "block": {
+                                                    "type": "variables_get",
+                                                    "fields": {
+                                                      "VAR": {
+                                                        "id": "row-trail-0001"
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "Y": {
+                                            "shadow": {
+                                              "type": "math_number",
+                                              "fields": {
+                                                "NUM": 0
+                                              }
+                                            }
+                                          },
+                                          "Z": {
+                                            "block": {
+                                              "type": "table_row_value",
+                                              "inputs": {
+                                                "COLUMN": {
+                                                  "shadow": {
+                                                    "type": "text",
+                                                    "fields": {
+                                                      "TEXT": "z"
+                                                    }
+                                                  }
+                                                },
+                                                "ROW": {
+                                                  "block": {
+                                                    "type": "variables_get",
+                                                    "fields": {
+                                                      "VAR": {
+                                                        "id": "row-trail-0001"
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "DURATION": {
+                                            "shadow": {
+                                              "type": "math_number",
+                                              "fields": {
+                                                "NUM": 1.5
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "next": {
+                                          "block": {
+                                            "type": "comment",
+                                            "fields": {},
+                                            "inputs": {
+                                              "COMMENT": {
+                                                "shadow": {
+                                                  "type": "text_multiline",
+                                                  "fields": {
+                                                    "TEXT": "Leave a trail while walking."
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "next": {
+                                              "block": {
+                                                "type": "controls_repeat_ext",
+                                                "inputs": {
+                                                  "TIMES": {
+                                                    "shadow": {
+                                                      "type": "math_number",
+                                                      "fields": {
+                                                        "NUM": 15
+                                                      }
+                                                    }
+                                                  },
+                                                  "DO": {
+                                                    "block": {
+                                                      "type": "add_line_point",
+                                                      "fields": {
+                                                        "LINE_VAR": {
+                                                          "id": "trail-trail-0001"
+                                                        }
+                                                      },
+                                                      "inputs": {
+                                                        "POINT": {
+                                                          "block": {
+                                                            "type": "vector",
+                                                            "inputs": {
+                                                              "X": {
+                                                                "block": {
+                                                                  "type": "get_property",
+                                                                  "fields": {
+                                                                    "PROPERTY": "POSITION_X",
+                                                                    "MESH": {
+                                                                      "id": "explorer-trail-0001"
+                                                                    }
+                                                                  }
+                                                                }
+                                                              },
+                                                              "Y": {
+                                                                "shadow": {
+                                                                  "type": "math_number",
+                                                                  "fields": {
+                                                                    "NUM": 0.05
+                                                                  }
+                                                                }
+                                                              },
+                                                              "Z": {
+                                                                "block": {
+                                                                  "type": "get_property",
+                                                                  "fields": {
+                                                                    "PROPERTY": "POSITION_Z",
+                                                                    "MESH": {
+                                                                      "id": "explorer-trail-0001"
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      },
+                                                      "next": {
+                                                        "block": {
+                                                          "type": "wait_seconds",
+                                                          "inputs": {
+                                                            "DURATION": {
+                                                              "shadow": {
+                                                                "type": "math_number",
+                                                                "fields": {
+                                                                  "NUM": 0.1
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "next": {
+                            "block": {
+                              "type": "switch_animation",
+                              "fields": {
+                                "MODEL": {
+                                  "id": "explorer-trail-0001"
+                                }
+                              },
+                              "inputs": {
+                                "ANIMATION_NAME": {
+                                  "shadow": {
+                                    "type": "animation_name",
+                                    "fields": {
+                                      "ANIMATION_NAME": "Wave"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "variables": [
+    {
+      "name": "Trail",
+      "id": "tbl-Trail-0001",
+      "type": "Table"
+    },
+    {
+      "name": "camera",
+      "id": "camera-trail-0001"
+    },
+    {
+      "name": "path",
+      "id": "path-trail-0001"
+    },
+    {
+      "name": "rainbow",
+      "id": "rainbow-trail-0001"
+    },
+    {
+      "name": "ring",
+      "id": "ring-trail-0001"
+    },
+    {
+      "name": "gem",
+      "id": "gem-trail-0001"
+    },
+    {
+      "name": "explorer",
+      "id": "explorer-trail-0001"
+    },
+    {
+      "name": "step",
+      "id": "step-trail-0001"
+    },
+    {
+      "name": "trail",
+      "id": "trail-trail-0001"
+    },
+    {
+      "name": "row",
+      "id": "row-trail-0001"
+    },
+    {
+      "name": "count",
+      "id": "count-trail-0001"
+    }
+  ]
+}

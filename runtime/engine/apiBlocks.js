@@ -15,6 +15,7 @@ import {
 import { meshBlockIdMap, meshMap, generateUniqueId } from '../../generators/mesh-state.js';
 import { normaliseColourInput } from '../../blocks/colourvalidation.js';
 import { CUBE_FACES } from '../../api/freeformgeometry.js';
+import { lineBlockOptions } from '../../blocks/lineOptions.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../../blocks/boardPlacementOptions.js';
 
 const { variable, input, constant, field, flag, name, object, list } = arg;
@@ -704,6 +705,21 @@ export function registerApiExecutors(map) {
     entries.push(opt.tuple('position'));
     return createMesh('createFreeform', entries)(block, c);
   });
+  define('create_line', (block, c) =>
+    createMesh('createLine', [
+      opt.input('color', 'COLOR', '#ef7a7a'),
+      opt.input('width', 'WIDTH', 0.1),
+      opt.input('points', 'POINTS', null),
+      ...lineBlockOptions(block).map(([key, value]) => opt.constant(key, value)),
+      opt.tuple('position'),
+    ])(block, c)
+  );
+  api(
+    'add_line_point',
+    'addLinePoint',
+    () => [variable('LINE_VAR'), input('POINT', null)],
+    awaited
+  );
   define('create_marker', (block, c) =>
     createMesh('createMarker', [
       opt.constant('type', block.getFieldValue('TYPE') || 'cross'),

@@ -1031,6 +1031,22 @@ export default {
   wrist_option: 'muñeca', // ai
   smooth_option: 'suave',
   bands_option: 'bandas', // ai
+  drawn_option: 'dibujado', // ai
+  create_line: 'añadir línea %1 %2 grosor: %3 editar: %8\n%7 x: %4 y: %5 z: %6', // ai
+  line_points: 'puntos', // ai
+  line_colours: 'colores:', // ai
+  line_colours_smooth: 'suave', // ai
+  line_colours_bands: 'bandas', // ai
+  line_colours_repeat: 'repetir', // ai
+  line_style: 'estilo:', // ai
+  line_curved: 'curva:', // ai
+  line_closed: 'cerrada:', // ai
+  line_ends: 'extremos:', // ai
+  add_line_point: 'añadir punto %1 a %2', // ai
+  create_line_tooltip:
+    'Añade una línea que pasa por una lista de puntos. El grosor puede ser un número o una lista para que cambie a lo largo de la línea. Da una lista de colores para colorearla a lo largo. Marca editar para arrastrar sus puntos. Pulsa + para guiones, flechas, curvas y bucles.', // ai
+  add_line_point_tooltip:
+    'Añade un punto al final de una línea. El punto es una posición en el mundo.', // ai
   by_height_option: 'por altura', // ai
   across_option: 'a lo ancho', // ai
   comfort_option: 'confort',
@@ -1281,6 +1297,7 @@ export default {
   reaction_time_ui: 'Prueba de tiempo de reacción', // ai
   hut_builder_ui: 'Constructor de cabañas', // ai
   tally_counting_ui: 'Contar con palotes', // ai
+  treasure_trail_ui: 'Ruta del tesoro', // ai
   candy_dash_ui: 'Carrera de Dulces', // human
   flockenspiel_ui: 'Flockenspiel', // human
   pendant_ui: 'Colgante imprimible en 3D', // human

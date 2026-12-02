@@ -12,6 +12,7 @@ const SHAPE_TYPES = new Set([
   'create_capsule',
   'create_wedge',
   'create_freeform',
+  'create_line',
   'create_donut',
   'create_ring',
   'create_plane',

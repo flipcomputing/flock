@@ -587,6 +587,7 @@ export const RANGED_INPUTS = Object.freeze({
   'create_board.HEIGHT': 'nonNegative',
   'create_board.ROWS': 'nonNegative',
   'create_freeform.RADIUS': 'nonNegative',
+  'create_line.WIDTH': 'nonNegative',
   'create_3d_text.SIZE': 'nonNegative',
   'create_3d_text.DEPTH': 'nonNegative',
   'scale.X': 'nonNegative',

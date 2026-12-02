@@ -9,6 +9,7 @@ import {
   isValueInputDescendantOf,
   DISCLOSURE_CLOSED,
   setDisclosureIcon,
+  fireLayoutMove,
 } from './blocks.js';
 import { nextVariableName } from './variableNames.js';
 import { addInitialTransformRows } from './initialTransformRows.js';
@@ -20,6 +21,8 @@ import {
   shapeError,
 } from '../api/freeformgeometry.js';
 import { setFreeformEditing } from '../ui/freeformedit.js';
+import { COLOUR_SPREADS, LINE_ENDS, LINE_STYLES } from '../api/linegeometry.js';
+import { setLineEditing } from '../ui/lineedit.js';
 import { FieldGroupArrange } from './fieldGroupArrange.js';
 import { updateParticleEffectFromBlock } from '../ui/blockmesh.js';
 import { isProjectLoading } from '../main/projectLoading.js';
@@ -1384,6 +1387,210 @@ export function defineShapeBlocks() {
       return items.map((item) =>
         item ? vectorNumberBlocks(item).map((n) => Number(n.getFieldValue('NUM'))) : [NaN, NaN, NaN]
       );
+    },
+  };
+
+  Blockly.Blocks['create_line'] = {
+    init: function () {
+      const variableNamePrefix = 'line';
+      const variableName = nextVariableName(this, variableNamePrefix);
+      this.jsonInit({
+        type: 'create_line',
+        message0: translate('create_line'),
+        args0: [
+          {
+            type: 'field_variable',
+            name: 'ID_VAR',
+            variable: variableName,
+          },
+          {
+            type: 'input_value',
+            name: 'COLOR',
+            check: ['Colour', 'Array'],
+          },
+          {
+            type: 'input_value',
+            name: 'WIDTH',
+            check: ['Number', 'Array'],
+          },
+          {
+            type: 'input_value',
+            name: 'X',
+            check: 'Number',
+          },
+          {
+            type: 'input_value',
+            name: 'Y',
+            check: 'Number',
+          },
+          {
+            type: 'input_value',
+            name: 'Z',
+            check: 'Number',
+          },
+          {
+            type: 'field_pick_position',
+            name: 'PICK_POSITION',
+          },
+          {
+            type: 'field_checkbox',
+            name: 'EDIT',
+            checked: false,
+          },
+        ],
+        previousStatement: null,
+        nextStatement: null,
+        inputsInline: true,
+        colour: categoryColours['Scene'],
+        tooltip: getTooltip('create_line'),
+      });
+      this.setHelpUrl(getHelpUrlFor(this.type));
+      this.setStyle('scene_blocks');
+
+      registerBlockHandler(this, (changeEvent) => {
+        if (changeEvent.blockId === this.id || changeEvent.type === Blockly.Events.FINISHED_LOADING) {
+          setLineEditing(this, this.getFieldValue('EDIT') === 'TRUE' && !this.isInFlyout);
+        }
+        handleBlockChange(this, changeEvent, variableNamePrefix);
+      });
+      addDoMutatorWithToggleBehavior(this);
+
+      this.appendEndRowInput('POINTS_TOGGLE')
+        .appendField(translate('line_points'))
+        .appendField(
+          new Blockly.FieldImage(DISCLOSURE_CLOSED, 24, 24, 'show points', () =>
+            this.togglePoints_()
+          ),
+          'POINTS_BUTTON'
+        );
+      this.appendValueInput('POINTS').setCheck(['Array', 'Table']);
+
+      const option = (prefix) => (value) => [translate(`${prefix}_${value}`), value];
+      this.appendEndRowInput('LINE_OPTIONS')
+        .appendField(translate('line_colours'))
+        .appendField(
+          new Blockly.FieldDropdown(COLOUR_SPREADS.map(option('line_colours'))),
+          'COLOR_SPREAD'
+        )
+        .appendField(translate('line_style'))
+        .appendField(new Blockly.FieldDropdown(LINE_STYLES.map(option('line_style'))), 'STYLE')
+        .appendField(translate('line_ends'))
+        .appendField(new Blockly.FieldDropdown(LINE_ENDS.map(option('line_ends'))), 'ENDS')
+        .appendField(translate('line_curved'))
+        .appendField(new Blockly.FieldCheckbox(false), 'CURVED')
+        .appendField(translate('line_closed'))
+        .appendField(new Blockly.FieldCheckbox(false), 'CLOSED');
+
+      const syncCompartmentIcons = this.syncDisclosureIcons_;
+      this.syncDisclosureIcons_ = function () {
+        syncCompartmentIcons.call(this);
+        setDisclosureIcon(
+          this.getField('POINTS_BUTTON'),
+          this.pointsShown_,
+          Boolean(this.getInputTargetBlock('POINTS')),
+          'points'
+        );
+      };
+      this.setPointsShown_(false);
+
+      const doMutationToDom = this.mutationToDom;
+      const doDomToMutation = this.domToMutation;
+      this.mutationToDom = function () {
+        const container = doMutationToDom.call(this);
+        if (this.pointsShown_) container.setAttribute('points', 'true');
+        return container;
+      };
+      this.domToMutation = function (xmlElement) {
+        doDomToMutation.call(this, xmlElement);
+        this.setPointsShown_(xmlElement.getAttribute('points') === 'true');
+      };
+      addInitialTransformRows(this);
+      const syncRows = this.syncInitialTransformRows_;
+      this.syncInitialTransformRows_ = this.syncOptionsRow_ = function () {
+        syncRows.call(this);
+        this.getInput('LINE_OPTIONS').setVisible(this.optionsOpen_);
+        this.getInput('TRANSFORM_ROW').setVisible(false);
+      };
+      this.syncInitialTransformRows_();
+    },
+
+    setPointsShown_: function (show) {
+      this.pointsShown_ = show;
+      this.getInput('POINTS').setVisible(show);
+      this.syncDisclosureIcons_?.();
+    },
+
+    togglePoints_: function () {
+      const oldState = Blockly.Xml.domToText(this.mutationToDom());
+      this.setPointsShown_(!this.pointsShown_);
+      if (this.rendered) {
+        this.render();
+        this.bumpNeighbours();
+      }
+      const newState = Blockly.Xml.domToText(this.mutationToDom());
+      Blockly.Events.fire(
+        new Blockly.Events.BlockChange(this, 'mutation', null, oldState, newState)
+      );
+      fireLayoutMove(this);
+    },
+
+    getPointNumberBlocks: function () {
+      const list = this.getInputTargetBlock('POINTS');
+      if (list?.type !== 'lists_create_with') return [];
+      return list.inputList
+        .filter((input) => input.connection)
+        .map((input) => vectorNumberBlocks(input.connection.targetBlock()));
+    },
+
+    getPoints: function () {
+      const list = this.getInputTargetBlock('POINTS');
+      if (list && list.type !== 'lists_create_with') return null;
+      const numbers = this.getPointNumberBlocks();
+      if (!numbers.every(Boolean)) return null;
+      return numbers.map((axes) => axes.map((n) => Number(n.getFieldValue('NUM'))));
+    },
+
+    writePoints: function (points) {
+      const list = this.getInputTargetBlock('POINTS');
+      if (list?.type !== 'lists_create_with') return;
+      const ownGroup = !Blockly.Events.getGroup();
+      if (ownGroup) Blockly.Events.setGroup(true);
+      try {
+        points.forEach((point, i) => {
+          const numbers = vectorNumberBlocks(list.getInputTargetBlock('ADD' + i));
+          numbers?.forEach((n, axis) => n.setFieldValue(String(point[axis]), 'NUM'));
+        });
+      } finally {
+        if (ownGroup) Blockly.Events.setGroup(false);
+      }
+    },
+  };
+
+  Blockly.Blocks['add_line_point'] = {
+    init: function () {
+      this.jsonInit({
+        type: 'add_line_point',
+        message0: translate('add_line_point'),
+        args0: [
+          {
+            type: 'input_value',
+            name: 'POINT',
+            check: 'Vector',
+          },
+          {
+            type: 'field_variable',
+            name: 'LINE_VAR',
+            variable: 'line1',
+          },
+        ],
+        previousStatement: null,
+        nextStatement: null,
+        inputsInline: true,
+        colour: categoryColours['Scene'],
+        tooltip: getTooltip('add_line_point'),
+      });
+      this.setHelpUrl(getHelpUrlFor(this.type));
+      this.setStyle('scene_blocks');
     },
   };
 

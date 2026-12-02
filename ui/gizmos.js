@@ -3055,6 +3055,21 @@ function scaleMemberSizeInputs(block, factor, { mesh = null, suppress = null } =
       flock.setFreeformShape(mesh, shape.points, shape.faces);
       break;
     }
+    case 'create_line': {
+      if (!mesh) {
+        const list = block.getInputTargetBlock('POINTS');
+        for (const input of list?.inputList ?? []) {
+          const vector = input.name?.startsWith('ADD') && list.getInputTargetBlock(input.name);
+          if (vector?.type === 'vector') ['X', 'Y', 'Z'].forEach((axis) => mul(vector, axis));
+        }
+        break;
+      }
+      const points = scaledLinePoints(mesh, { x: factor, y: factor, z: factor });
+      block.writePoints(points);
+      mesh.scaling.setAll(1);
+      flock.setLineShape(mesh, { ...mesh.metadata.line, points });
+      break;
+    }
     case 'create_sphere':
       mul(block, 'DIAMETER_X');
       mul(block, 'DIAMETER_Y');
@@ -3397,6 +3412,32 @@ function commitFreeformScale(mesh, block, originalBottomY, ensureFreshBounds) {
   }
 }
 
+function scaledLinePoints(mesh, scale, decimals = MEMBER_DECIMALS) {
+  const step = 10 ** decimals;
+  const round = (v) => (Math.sign(v) * Math.round(Math.abs(v) * step)) / step + 0;
+  return mesh.metadata.line.points.map(([x, y, z]) => [
+    round(x * scale.x),
+    round(y * scale.y),
+    round(z * scale.z),
+  ]);
+}
+
+function commitLineScale(mesh, block, originalBottomY, ensureFreshBounds) {
+  const bottomY = originalBottomY ?? ensureFreshBounds(mesh).minimumWorld.y;
+  const points = scaledLinePoints(mesh, mesh.scaling);
+  mesh.scaling.setAll(1);
+  flock.setLineShape(mesh, { ...mesh.metadata.line, points });
+  mesh.position.y += bottomY - ensureFreshBounds(mesh).minimumWorld.y;
+
+  Blockly.Events.setGroup(true);
+  try {
+    block.writePoints(points);
+    writePositionToBlock(block, blockPositionOf(mesh));
+  } finally {
+    Blockly.Events.setGroup(false);
+  }
+}
+
 export function updateScaleBlock(mesh, originalBottomY = null) {
   const block = meshMap[mesh?.metadata?.blockKey];
   if (!block || isPrefab(mesh)) return;
@@ -3426,6 +3467,10 @@ export function updateScaleBlock(mesh, originalBottomY = null) {
 
     if (block.type === 'create_freeform') {
       commitFreeformScale(mesh, block, originalBottomY, ensureFreshBounds);
+      return;
+    }
+    if (block.type === 'create_line') {
+      commitLineScale(mesh, block, originalBottomY, ensureFreshBounds);
       return;
     }
 

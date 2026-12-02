@@ -97,6 +97,11 @@ export function freeformEditorFor(mesh) {
   return meshEditors.get(mesh) ?? null;
 }
 
+export function registerPointEditor(mesh, api) {
+  meshEditors.set(mesh, api);
+  return () => meshEditors.delete(mesh);
+}
+
 // The handle under a canvas position, as { editor, selection }.
 export function freeformHandleAt(x, y) {
   if (!meshEditors.size) return null;

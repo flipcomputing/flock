@@ -16,6 +16,7 @@ import {
   loadStartData,
   renameStartDataColumns,
   saveStartData,
+  startColumns,
   startColumnSpecs,
   startData,
   startRows,
@@ -113,6 +114,15 @@ export function tableStartRows(block, field = 'TABLE') {
     ?.getBlocksByType('table_create', false)
     .find((each) => each.isEnabled() && sameName(each.getField('VAR')?.getText(), name));
   return creator ? startRows(creator) : [];
+}
+
+export function tableStartData(block, field = 'TABLE') {
+  const name = block.getField(field)?.getText();
+  const creator = block.workspace
+    ?.getBlocksByType('table_create', false)
+    .find((each) => each.isEnabled() && sameName(each.getField('VAR')?.getText(), name));
+  const columns = creator ? startColumns(creator) : null;
+  return columns ? { columns, rows: startRows(creator, columns) } : null;
 }
 
 export function tableColumnInfo(workspace, tableName, renamed = null) {

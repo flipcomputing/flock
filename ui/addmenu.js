@@ -30,6 +30,7 @@ import { showStatus, clearStatus } from './status.js';
 import { translate } from '../main/translation.js';
 import { KeyboardDispatcher } from '../main/keyboardDispatcher.js';
 import { CUBE_POINTS } from '../api/freeformgeometry.js';
+import { isFeatureEnabled } from '../main/features.js';
 
 const colorFields = {
   HAIR_COLOR: '#000000', // Hair: black
@@ -138,6 +139,22 @@ function makeCubePointsSpec() {
   };
 }
 
+function makeLinePointsSpec() {
+  const points = [
+    [-1, 0, 0],
+    [0, 1, 0],
+    [1, 0, 0],
+  ];
+  return {
+    type: 'lists_create_with',
+    extraState: { itemCount: points.length },
+    inline: false,
+    inputs: Object.fromEntries(
+      points.map((point, i) => [`ADD${i}`, { block: makeVectorSpec(point) }])
+    ),
+  };
+}
+
 function makeListSpec(shadow) {
   return {
     type: 'lists_create_with',
@@ -208,6 +225,11 @@ const __CREATE_SPEC = {
     defaults: ({ c }) => ({ COLOR: c, RADIUS: 0.1 }),
     inputs: ['COLOR', 'RADIUS'],
     blocks: { VERTICES: makeCubePointsSpec },
+  },
+  create_line: {
+    defaults: ({ c }) => ({ COLOR: c, WIDTH: 0.1 }),
+    inputs: ['COLOR', 'WIDTH'],
+    blocks: { POINTS: makeLinePointsSpec },
   },
   create_3d_text: {
     defaults: () => ({
@@ -1032,6 +1054,7 @@ function handleShapeMenuKeydown(event) {
                 plane: 'create_plane',
                 '3d text': 'create_3d_text',
                 freeform: 'create_freeform',
+                line: 'create_line',
               };
               const shapeType = shapeTypeMap[altText.toLowerCase()];
               if (shapeType) selectShape(shapeType);
@@ -1081,6 +1104,10 @@ function startPlacementKeyboardMode() {
     keyboardNavigationActive,
     isValidHit
   );
+}
+
+if (!isFeatureEnabled('dataScience')) {
+  document.querySelector('[data-shape="create_line"]')?.closest('li')?.remove();
 }
 
 document.getElementById('shape-row')?.addEventListener('click', (event) => {

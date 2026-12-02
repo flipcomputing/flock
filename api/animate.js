@@ -36,12 +36,16 @@ const ANIMATABLE_PROPERTIES = new Set([
   'scaling.x',
   'scaling.y',
   'scaling.z',
+  'drawn',
 ]);
 const isAnimatableProperty = (property, api) => {
   if (ANIMATABLE_PROPERTIES.has(property)) return true;
   console.warn(`${api}: invalid property`);
   return false;
 };
+const LINE_DRAWN_PATH = 'greasedLineMaterial.visibility';
+const LINE_COLOUR_PATH = 'material.emissiveColor';
+const canAnimate = (mesh, property) => property !== 'drawn' || flock.isLine(mesh);
 const animationTarget = (mesh, property) => {
   if (!MATERIAL_PROPERTIES.has(property)) return mesh;
   flock._claimLinked(mesh, property === 'alpha' ? 'alpha' : 'colour');
@@ -774,7 +778,7 @@ export const flockAnimate = {
   ) {
     if (!isAnimatableProperty(property, 'animateKeyFrames')) return;
     let mesh = await flock.whenModelReady(meshName);
-    if (!mesh) return;
+    if (!mesh || !canAnimate(mesh, property)) return;
 
     // Track active animations by property name to allow simultaneous
     // animations (e.g., moving and changing color at the same time)
@@ -798,12 +802,17 @@ export const flockAnimate = {
 
     let propertyToAnimate;
     if (property === 'color') {
-      propertyToAnimate =
-        mesh.material?.diffuseColor !== undefined
+      if (flock.isLine(mesh)) flock.ownLineMaterial(mesh);
+      propertyToAnimate = flock.isLine(mesh)
+        ? LINE_COLOUR_PATH
+        : mesh.material?.diffuseColor !== undefined
           ? 'material.diffuseColor'
           : 'material.albedoColor';
     } else if (property === 'alpha') {
       propertyToAnimate = 'material.alpha';
+    } else if (property === 'drawn') {
+      flock.ownLineMaterial(mesh);
+      propertyToAnimate = LINE_DRAWN_PATH;
     } else {
       propertyToAnimate = property;
     }
@@ -861,6 +870,8 @@ export const flockAnimate = {
                 )
               : new flock.BABYLON.Vector3(v[0] || 0, v[1] || 0, v[2] || 0);
         }
+      } else if (property === 'drawn') {
+        value = flock._parseKeyframeValue(property, keyframe.value, mesh);
       } else {
         value = parseFloat(keyframe.value);
       }
@@ -953,6 +964,7 @@ export const flockAnimate = {
       return animationGroupName;
     }
     const mesh = animationTarget(named, property);
+    if (!canAnimate(mesh, property)) return animationGroupName;
 
     if (property === 'alpha') {
       flock.ensureUniqueMaterial(mesh);
@@ -987,8 +999,11 @@ export const flockAnimate = {
         let currentValue;
         if (property === 'alpha') {
           currentValue = targetMesh.material?.alpha ?? 1;
+        } else if (property === 'drawn') {
+          currentValue = targetMesh.greasedLineMaterial?.visibility ?? 1;
         } else if (['color', 'colour', 'diffuseColor'].includes(property)) {
           currentValue =
+            (flock.isLine(targetMesh) && targetMesh.material.emissiveColor.clone()) ||
             targetMesh.material?.diffuseColor?.clone() ||
             flock.BABYLON.Color3.FromHexString('#ffffff');
         } else {
@@ -1062,6 +1077,7 @@ export const flockAnimate = {
     const named = await flock.whenModelReady(meshName);
     if (!named) return;
     const mesh = animationTarget(named, property);
+    if (!canAnimate(mesh, property)) return;
 
     // Track active animations by property to allow cancellation of
     // overlapping animations on the same property (e.g., two scale changes)
@@ -1230,6 +1246,7 @@ export const flockAnimate = {
     switch (property) {
       case 'color':
         flock.ensureUniqueMaterial(mesh);
+        if (flock.isLine(mesh)) return LINE_COLOUR_PATH;
         return mesh.material?.diffuseColor !== undefined
           ? 'material.diffuseColor'
           : 'material.albedoColor';
@@ -1244,6 +1261,10 @@ export const flockAnimate = {
 
       case 'alpha':
         return 'material.alpha';
+
+      case 'drawn':
+        flock.ownLineMaterial(mesh);
+        return LINE_DRAWN_PATH;
 
       default:
         // Handle rotation.x, rotation.y, rotation.z with quaternions
@@ -1329,6 +1350,11 @@ export const flockAnimate = {
           flock.BABYLON.Tools.ToRadians(vectorValues[2] || 0)
         );
       }
+    }
+
+    if (property === 'drawn') {
+      const percent = parseFloat(value);
+      return Number.isFinite(percent) ? Math.max(0, Math.min(1, percent / 100)) : 1;
     }
 
     // Colors remain unchanged

@@ -247,6 +247,20 @@ export function runSandboxTests(flock) {
       expect(printed).to.deep.equal(['undefined']);
     });
 
+    it('should take lists for a line and resolve addLinePoint to nothing', async function () {
+      await run(`
+        const line = createLine('sandboxLine', {
+          points: [createVector3(0, 0, 0), createVector3(1, 1, 0)],
+          color: ['#ff0000', '#0000ff'],
+          width: [0.2, 0.1],
+        });
+        printText({ text: typeof line });
+        printText({ text: typeof (await addLinePoint(line, createVector3(2, 0, 0))) });
+      `);
+      expect(printed).to.deep.equal(['string', 'undefined']);
+      flock.dispose('sandboxLine');
+    });
+
     describe('when Flock setup fails', function () {
       const originalFetch = window.fetch;
       let originalTimeout;

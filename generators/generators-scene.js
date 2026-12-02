@@ -1,5 +1,6 @@
 import * as Blockly from 'blockly';
 import { CUBE_FACES } from '../api/freeformgeometry.js';
+import { lineBlockOptions } from '../blocks/lineOptions.js';
 import { meshMap, meshBlockIdMap, generateUniqueId } from './mesh-state.js';
 import {
   getFieldValue,
@@ -389,6 +390,33 @@ export function registerSceneGenerators(javascriptGenerator) {
     params.push(`position: ${positionSource}`);
 
     return createMesh(block, 'Freeform', params, 'freeform');
+  };
+
+  // Add line -----------------------------------------------------------
+  javascriptGenerator.forBlock['create_line'] = function (block) {
+    const color = getFieldValue(block, 'COLOR', '"#ef7a7a"');
+    const width = getFieldValue(block, 'WIDTH', '0.1');
+    const points =
+      javascriptGenerator.valueToCode(block, 'POINTS', javascriptGenerator.ORDER_NONE) || 'null';
+
+    const params = [`color: ${color}`, `width: ${width}`, `points: ${points}`];
+    for (const [key, value] of lineBlockOptions(block)) {
+      params.push(`${key}: ${JSON.stringify(value)}`);
+    }
+    params.push(`position: ${getPositionTuple(block)}`);
+
+    return createMesh(block, 'Line', params, 'line');
+  };
+
+  javascriptGenerator.forBlock['add_line_point'] = function (block) {
+    const lineName = javascriptGenerator.nameDB_.getName(
+      block.getFieldValue('LINE_VAR'),
+      Blockly.Names.NameType.VARIABLE
+    );
+    const point =
+      javascriptGenerator.valueToCode(block, 'POINT', javascriptGenerator.ORDER_NONE) ||
+      'createVector3(0, 0, 0)';
+    return `await addLinePoint(${lineName}, ${point});\n`;
   };
 
   // Add donut ----------------------------------------------------------

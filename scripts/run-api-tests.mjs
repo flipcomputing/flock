@@ -187,6 +187,21 @@ const AVAILABLE_SUITES = [
     pattern: '@freeformgeometry',
   },
   {
+    id: 'linegeometry',
+    name: 'Line Geometry Tests',
+    pattern: '@linegeometry',
+  },
+  {
+    id: 'lines',
+    name: 'Lines API Tests',
+    pattern: '@lines',
+  },
+  {
+    id: 'lineblock',
+    name: 'Line Block Tests',
+    pattern: '@lineblock',
+  },
+  {
     id: 'freeformblock',
     name: 'Freeform Block Tests',
     pattern: '@freeformblock',

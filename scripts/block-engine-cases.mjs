@@ -499,6 +499,76 @@ export const cases = {
       { name: 'Scores', id: 'v_Scores', type: 'Table' },
     ],
   },
+  lines: (() => {
+    const vector = (x, y, z) => ({
+      block: { type: 'vector', inputs: { X: num(x), Y: num(y), Z: num(z) } },
+    });
+    const line = (v, fields, inputs) => ({
+      type: 'create_line',
+      fields: { ID_VAR: varRef(v), ...fields },
+      inputs: { X: num(0), Y: num(0), Z: num(0), ...inputs },
+    });
+    return {
+      ...project(
+        ['plain', 'fancy', 'fromTable'],
+        [
+          start(
+            {
+              type: 'table_create',
+              fields: { VAR: { id: 'v_Path' } },
+              inputs: { COLUMNS: list(txt('x'), txt('y')) },
+            },
+            line(
+              'plain',
+              {},
+              {
+                COLOR: colour('#ff0000'),
+                WIDTH: num(0.2),
+                POINTS: list(vector(0, 0, 0), vector(1, 1, 0), vector(2, 0, 0)),
+              }
+            ),
+            line(
+              'fancy',
+              {
+                COLOR_SPREAD: 'repeat',
+                STYLE: 'dashed',
+                ENDS: 'both',
+                CURVED: 'TRUE',
+                CLOSED: 'FALSE',
+              },
+              {
+                COLOR: list(colour('#ff0000'), colour('#0000ff')),
+                WIDTH: list(num(0.3), num(0.05)),
+                POINTS: list(vector(0, 0, 0), vector(1, 2, 0), vector(3, 0, 1)),
+              }
+            ),
+            line(
+              'fromTable',
+              {},
+              {
+                COLOR: colour('#00ff00'),
+                WIDTH: num(0.1),
+                POINTS: {
+                  block: { type: 'table_get', fields: { TABLE: { id: 'v_Path' } } },
+                },
+              }
+            ),
+            {
+              type: 'add_line_point',
+              fields: { LINE_VAR: varRef('plain') },
+              inputs: { POINT: vector(3, 1, 0) },
+            }
+          ),
+        ]
+      ),
+      variables: [
+        { name: 'plain', id: 'v_plain' },
+        { name: 'fancy', id: 'v_fancy' },
+        { name: 'fromTable', id: 'v_fromTable' },
+        { name: 'Path', id: 'v_Path', type: 'Table' },
+      ],
+    };
+  })(),
   uses_score_variable: project(['score'], [start(set('score', num(3)), print(get('score')))]),
   score_procedure: project(
     [],
