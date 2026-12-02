@@ -218,6 +218,68 @@ export function runLinesTests(flock) {
       });
     });
 
+    describe('clean up', function () {
+      const kinds = [
+        'grl_previousAndSide',
+        'grl_nextAndCounters',
+        'grl_widths',
+        'grl_colorPointers',
+      ];
+      const buffers = (mesh) => kinds.map((kind) => mesh.getVertexBuffer(kind).getWrapperBuffer());
+      const released = (buffer) => buffer.getBuffer() === null;
+
+      it('releases the old buffers when a point is added', async function () {
+        const mesh = line('testLineBuffers');
+        const before = buffers(mesh);
+        await flock.addLinePoint(mesh.name, [3, 0, 0]);
+        expect(before.every(released)).to.equal(true);
+        expect(buffers(mesh).some(released)).to.equal(false);
+      });
+
+      it('gives a copy its own buffers, kept when the original goes', async function () {
+        const mesh = line('testLineCopySource');
+        const cloneName = flock.cloneMesh({
+          sourceMeshName: mesh.name,
+          cloneId: 'testLineCopy__1',
+          cloneName: 'testLineCopy',
+        });
+        const clone = await flock.whenModelReady(cloneName);
+        createdIds.push(clone.name);
+        expect(clone.geometry).to.not.equal(mesh.geometry);
+        flock.dispose(mesh.name);
+        expect(buffers(clone).some(released)).to.equal(false);
+      });
+
+      it('keeps shared buffers while a linked copy remains', async function () {
+        const mesh = line('testLineLinkedSource');
+        const cloneName = flock.cloneMesh({
+          sourceMeshName: mesh.name,
+          cloneId: 'testLineLinked__1',
+          cloneName: 'testLineLinked',
+          mode: 'linked',
+        });
+        const clone = await flock.whenModelReady(cloneName);
+        createdIds.push(clone.name);
+        const shared = buffers(mesh);
+        flock.dispose(mesh.name);
+        expect(shared.some(released)).to.equal(false);
+        flock.dispose(clone.name);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(shared.every(released)).to.equal(true);
+      });
+
+      it('releases its buffers and material when disposed', function () {
+        const mesh = line('testLineDisposed', { color: ['#ff0000', '#0000ff'] });
+        const current = buffers(mesh);
+        const material = mesh.material;
+        const colours = mesh.greasedLineMaterial.colorsTexture;
+        flock.dispose(mesh.name);
+        expect(current.every(released)).to.equal(true);
+        expect(flock.scene.materials).to.not.include(material);
+        expect(flock.scene.textures).to.not.include(colours);
+      });
+    });
+
     describe('drawn', function () {
       it('animates how much of the line is drawn', async function () {
         const mesh = line('testLineDrawn');

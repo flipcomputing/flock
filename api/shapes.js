@@ -93,6 +93,33 @@ function isPlainObject(value) {
   return proto === null || Object.getPrototypeOf(proto) === null;
 }
 
+const LINE_BUFFER_KINDS = [
+  'grl_previousAndSide',
+  'grl_nextAndCounters',
+  'grl_widths',
+  'grl_colorPointers',
+  'grl_offsets',
+];
+
+function lineBuffers(line) {
+  return LINE_BUFFER_KINDS.map((kind) => line.getVertexBuffer(kind)?.getWrapperBuffer()).filter(
+    Boolean
+  );
+}
+
+function releaseLineBuffersOnDispose() {
+  const proto = flock.BABYLON.GreasedLineMesh.prototype;
+  if (proto.__flockReleasesBuffers) return;
+  const dispose = proto.dispose;
+  proto.dispose = function (...args) {
+    const buffers = this.isDisposed() ? [] : lineBuffers(this);
+    const result = dispose.apply(this, args);
+    buffers.forEach((buffer) => buffer.dispose());
+    return result;
+  };
+  proto.__flockReleasesBuffers = true;
+}
+
 function toAlpha(v) {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 1;
@@ -1310,6 +1337,7 @@ export const flockShapes = {
 
     if (flock.maxMeshesReached()) return null;
     flock._recycleOldestByKey(blockKey);
+    releaseLineBuffersOnDispose();
 
     const settings = flock.lineSettings({
       points,
@@ -1400,7 +1428,12 @@ export const flockShapes = {
     const flat = shape.points.flat();
     const lineWidths = shape.widths.flatMap((w) => [w, w]);
     line._widths = lineWidths;
+    const oldBuffers = lineBuffers(line);
     line.setPoints([flat]);
+    const newBuffers = lineBuffers(line);
+    oldBuffers
+      .filter((buffer) => !newBuffers.includes(buffer))
+      .forEach((buffer) => buffer.dispose());
     line.refreshBoundingInfo();
     line.intersectionThreshold = Math.max(...shape.widths, 0.05) / 2;
 
