@@ -1,6 +1,8 @@
 import { expect } from 'chai';
 import {
   bandColour,
+  insertIndexAt,
+  rayToSegment,
   colourAt,
   lineError,
   linePath,
@@ -155,6 +157,32 @@ export function runLineGeometryTests() {
         const colours = ['#ff0000', '#0000ff'];
         const bands = [0, 1, 2, 3].map((s) => bandColour(colours, s, 4, 'repeat'));
         expect(bands).to.deep.equal([red, blue, red, blue]);
+      });
+    });
+
+    describe('clicking on a line', function () {
+      it('finds where a ray passes a segment', function () {
+        const hit = rayToSegment([1, 5, -10], [0, 0, 1], [0, 5, 0], [4, 5, 0]);
+        expect(hit.t).to.be.closeTo(0.25, 1e-9);
+        expect(hit.distance).to.be.closeTo(0, 1e-9);
+        hit.point.forEach((v, i) => expect(v).to.be.closeTo([1, 5, 0][i], 1e-9));
+      });
+
+      it('measures how far a ray misses a segment', function () {
+        const hit = rayToSegment([2, 1, -10], [0, 0, 1], [0, 0, 0], [4, 0, 0]);
+        expect(hit.distance).to.be.closeTo(1, 1e-9);
+      });
+
+      it('stops at the ends of a segment', function () {
+        const hit = rayToSegment([9, 0, -10], [0, 0, 1], [0, 0, 0], [4, 0, 0]);
+        expect(hit.t).to.equal(1);
+        expect(hit.distance).to.be.closeTo(5, 1e-9);
+      });
+
+      it('puts a new point after the start of the segment that was clicked', function () {
+        expect(insertIndexAt(0.4, 2)).to.equal(1);
+        expect(insertIndexAt(1.7, 2)).to.equal(2);
+        expect(insertIndexAt(2, 2)).to.equal(2);
       });
     });
 

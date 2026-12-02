@@ -99,6 +99,30 @@ export function linePath(points, { curved = false, closed = false } = {}) {
   return { points: kept.map((i) => out[i]), source: kept.map((i) => source[i]), segments };
 }
 
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+export function rayToSegment(origin, direction, a, b) {
+  const u = sub(b, a);
+  const w = sub(a, origin);
+  const uu = dot(u, u);
+  const uv = dot(u, direction);
+  const vv = dot(direction, direction);
+  const uw = dot(u, w);
+  const vw = dot(direction, w);
+  const denominator = uu * vv - uv * uv;
+  let t = uu === 0 ? 0 : denominator > 1e-12 ? clamp01((uv * vw - vv * uw) / denominator) : 0;
+  const s = Math.max(0, (uv * t + vw) / vv);
+  if (uu !== 0) t = clamp01((s * uv - uw) / uu);
+  const onSegment = add(a, scale(u, t));
+  const onRay = add(origin, scale(direction, s));
+  return { t, point: onSegment, distance: length(sub(onSegment, onRay)) };
+}
+
+export function insertIndexAt(source, segments) {
+  return Math.min(Math.floor(source), segments - 1) + 1;
+}
+
 export function pathLengths(points) {
   const lengths = [0];
   for (let i = 1; i < points.length; i++) {

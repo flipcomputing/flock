@@ -127,6 +127,13 @@ export function runLineBlockTests() {
       expect(block.getPoints()).to.deep.equal(moved);
     });
 
+    it('grows the list when a point is added', function () {
+      const block = Blockly.serialization.blocks.append(lineState(), workspace);
+      const added = [zigzag[0], [-0.5, 0.5, 0], ...zigzag.slice(1)];
+      block.writePoints(added);
+      expect(block.getPoints()).to.deep.equal(added);
+    });
+
     it('hides the points and options until opened, and remembers them', function () {
       const block = Blockly.serialization.blocks.append(lineState(), workspace);
       expect(block.getInput('POINTS').isVisible()).to.equal(false);

@@ -1556,9 +1556,26 @@ export function defineShapeBlocks() {
       const ownGroup = !Blockly.Events.getGroup();
       if (ownGroup) Blockly.Events.setGroup(true);
       try {
+        const oldListState = extraStateText(list);
+        while (list.itemCount_ < points.length) list.plus();
+        const newListState = extraStateText(list);
+        if (oldListState !== newListState) {
+          Blockly.Events.fire(
+            new Blockly.Events.BlockChange(list, 'mutation', null, oldListState, newListState)
+          );
+        }
         points.forEach((point, i) => {
-          const numbers = vectorNumberBlocks(list.getInputTargetBlock('ADD' + i));
-          numbers?.forEach((n, axis) => n.setFieldValue(String(point[axis]), 'NUM'));
+          const input = list.getInput('ADD' + i);
+          const numbers = vectorNumberBlocks(input.connection.targetBlock());
+          if (numbers) {
+            numbers.forEach((n, axis) => n.setFieldValue(String(point[axis]), 'NUM'));
+            return;
+          }
+          input.connection.targetBlock()?.unplug(false);
+          const vector = Blockly.serialization.blocks.append(vectorState(point), this.workspace, {
+            recordUndo: true,
+          });
+          input.connection.connect(vector.outputConnection);
         });
       } finally {
         if (ownGroup) Blockly.Events.setGroup(false);

@@ -4,6 +4,7 @@ import { getMeshFromBlock } from './blockmesh.js';
 import { readBlockPosition, writeMovedPosition } from './initialTransform.js';
 import { roundToOneDecimal } from './meshhelpers.js';
 import { registerPointEditor } from './freeformedit.js';
+import { insertIndexAt, linePath, rayToSegment } from '../api/linegeometry.js';
 
 const POINT_SIZE_PER_DISTANCE = 0.025;
 const SELECTED_GROWTH = 1.4;
@@ -214,10 +215,62 @@ function attachEditor(mesh, block) {
     });
   });
 
+  const pointOnLine = () => {
+    const camera = scene.activeCamera;
+    if (!camera) return null;
+    const ray = scene.createPickingRay(scene.pointerX, scene.pointerY, null, camera);
+    const settings = mesh.metadata.line;
+    const path = linePath(settings.points, {
+      curved: settings.curved,
+      closed: settings.closed && settings.points.length > 2,
+    });
+    const world = mesh.computeWorldMatrix(true);
+    const along = path.points.map((p) =>
+      BABYLON.Vector3.TransformCoordinates(BABYLON.Vector3.FromArray(p), world).asArray()
+    );
+    const halfWidth = Math.max(...settings.widths) / 2;
+    let best = null;
+    for (let i = 0; i < along.length - 1; i++) {
+      const hit = rayToSegment(
+        ray.origin.asArray(),
+        ray.direction.asArray(),
+        along[i],
+        along[i + 1]
+      );
+      const fromCamera = BABYLON.Vector3.Distance(
+        camera.globalPosition,
+        BABYLON.Vector3.FromArray(hit.point)
+      );
+      const reach = Math.max(halfWidth, fromCamera * POINT_SIZE_PER_DISTANCE);
+      if (hit.distance <= reach && (!best || hit.distance < best.distance)) {
+        const source = path.source[i] + hit.t * (path.source[i + 1] - path.source[i]);
+        best = { ...hit, index: insertIndexAt(source, path.segments) };
+      }
+    }
+    return best;
+  };
+
+  const onHandle = () =>
+    handleScene.pick(scene.pointerX, scene.pointerY, (m) => markers.includes(m) && m.isEnabled())
+      ?.hit;
+
+  const tapObserver = scene.onPointerObservable.add((pointerInfo) => {
+    if (pointerInfo.type !== BABYLON.PointerEventTypes.POINTERTAP) return;
+    if (pointerInfo.event?.button !== 0 || drag || mesh.isDisposed() || onHandle()) return;
+    const hit = pointOnLine();
+    if (!hit) return;
+    const added = points().map((p) => [...p]);
+    added.splice(hit.index, 0, roundPoint(toLocal(BABYLON.Vector3.FromArray(hit.point))));
+    flock.setLineShape(mesh, { ...mesh.metadata.line, points: added });
+    commitPoints(mesh, block);
+    api.select({ kind: 'point', index: hit.index });
+  });
+
   const unregister = registerPointEditor(mesh, api);
 
   return () => {
     scene.onBeforeRenderObservable.remove(syncObserver);
+    scene.onPointerObservable.remove(tapObserver);
     finishDrag();
     api.select(null);
     unregister();
