@@ -12,6 +12,20 @@ const POINT_COLOR = '#ffcc33';
 const SELECTED_COLOR = '#ffffff';
 const ENGINE_RETRY_MS = 250;
 
+const TOOL_BUTTONS = [
+  'positionButton',
+  'rotationButton',
+  'scaleButton',
+  'selectButton',
+  'colorPickerButton',
+  'deleteButton',
+  'duplicateButton',
+  'positionPinButton',
+];
+
+const toolActive = () =>
+  TOOL_BUTTONS.some((id) => document.getElementById(id)?.classList.contains('active'));
+
 const editors = new Map();
 const pendingStarts = new Set();
 
@@ -264,12 +278,16 @@ function attachEditor(mesh, block) {
     handleScene.pick(scene.pointerX, scene.pointerY, (m) => markers.includes(m) && m.isEnabled())
       ?.hit;
 
+  const { POINTERTAP, POINTERDOUBLETAP } = BABYLON.PointerEventTypes;
   const tapObserver = scene.onPointerObservable.add((pointerInfo) => {
-    if (pointerInfo.type !== BABYLON.PointerEventTypes.POINTERTAP) return;
+    if (pointerInfo.type !== POINTERTAP && pointerInfo.type !== POINTERDOUBLETAP) return;
     if (pointerInfo.event?.button !== 0 || drag || mesh.isDisposed() || onHandle()) return;
-    const hit = pointOnLine();
+    const adds = toolActive()
+      ? pointerInfo.type === POINTERDOUBLETAP
+      : pointerInfo.type === POINTERTAP;
+    const hit = adds ? pointOnLine() : null;
     if (!hit) {
-      api.select(null);
+      if (pointerInfo.type === POINTERTAP) api.select(null);
       return;
     }
     const added = points().map((p) => [...p]);
