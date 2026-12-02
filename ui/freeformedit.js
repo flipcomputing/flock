@@ -97,6 +97,15 @@ export function freeformEditorFor(mesh) {
   return meshEditors.get(mesh) ?? null;
 }
 
+export function deleteSelectedPoint() {
+  const editor = [...meshEditors.values()].find(
+    (each) => each.deleteSelected && each.selection?.kind === 'point'
+  );
+  if (!editor) return false;
+  editor.deleteSelected();
+  return true;
+}
+
 export function registerPointEditor(mesh, api) {
   meshEditors.set(mesh, api);
   return () => meshEditors.delete(mesh);

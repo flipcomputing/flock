@@ -1558,6 +1558,10 @@ export function defineShapeBlocks() {
       try {
         const oldListState = extraStateText(list);
         while (list.itemCount_ < points.length) list.plus();
+        while (list.itemCount_ > points.length) {
+          list.getInputTargetBlock('ADD' + (list.itemCount_ - 1))?.dispose(false);
+          list.minus();
+        }
         const newListState = extraStateText(list);
         if (oldListState !== newListState) {
           Blockly.Events.fire(

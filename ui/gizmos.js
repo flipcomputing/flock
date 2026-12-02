@@ -71,7 +71,12 @@ import {
 } from './groundLevel.js';
 import { isPositionPickActive, startPositionPick } from './pickposition.js';
 import { shapeError } from '../api/freeformgeometry.js';
-import { freeformEditorFor, freeformHandleAt, FREEFORM_STEP } from './freeformedit.js';
+import {
+  deleteSelectedPoint,
+  freeformEditorFor,
+  freeformHandleAt,
+  FREEFORM_STEP,
+} from './freeformedit.js';
 import {
   uiControlAt,
   selectUIControl,
@@ -422,6 +427,11 @@ function registerBindings() {
   const deleteCanvasTarget = (e) => {
     if (isCanvasClipboardTypingTarget(e)) return;
     if (e.repeat) return;
+    if (deleteSelectedPoint()) {
+      e.preventDefault?.();
+      e.stopPropagation?.();
+      return;
+    }
     const target = resolveCanvasTargetBlock();
     if (!target || target.isInFlyout) return;
     e.preventDefault?.();
@@ -4099,6 +4109,7 @@ function clearSelection() {
 
 // Toggle which Gizmo is being used
 export function toggleGizmo(gizmoType) {
+  if (gizmoType === 'delete' && deleteSelectedPoint()) return;
   // The camera button's job while orbiting is just to exit orbit. Must run
   // before the "already active" / cleanup logic below: cameraButton is never
   // marked active during orbit (cameraMode stays 'play' throughout), so

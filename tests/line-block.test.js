@@ -134,6 +134,14 @@ export function runLineBlockTests() {
       expect(block.getPoints()).to.deep.equal(added);
     });
 
+    it('shrinks the list when a point is deleted', function () {
+      const block = Blockly.serialization.blocks.append(lineState(), workspace);
+      const remaining = [zigzag[0], zigzag[2]];
+      block.writePoints(remaining);
+      expect(block.getPoints()).to.deep.equal(remaining);
+      expect(block.getInputTargetBlock('POINTS').itemCount_).to.equal(2);
+    });
+
     it('hides the points and options until opened, and remembers them', function () {
       const block = Blockly.serialization.blocks.append(lineState(), workspace);
       expect(block.getInput('POINTS').isVisible()).to.equal(false);

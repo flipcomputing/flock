@@ -152,6 +152,15 @@ function attachEditor(mesh, block) {
     },
 
     extrudeSelected() {},
+
+    deleteSelected() {
+      if (this.selection?.kind !== 'point' || drag || points().length <= 2) return;
+      const { index } = this.selection;
+      const remaining = points().filter((_, i) => i !== index);
+      flock.setLineShape(mesh, { ...mesh.metadata.line, points: remaining });
+      commitPoints(mesh, block);
+      this.select(null);
+    },
   };
 
   const makeMarker = (index) => {
@@ -171,6 +180,7 @@ function attachEditor(mesh, block) {
     let startWorld = null;
     let startPlanePoint = null;
     behaviour.onDragStartObservable.add((event) => {
+      api.select({ kind: 'point', index });
       startPointEdit(index);
       startWorld = marker.position.clone();
       startPlanePoint = event.dragPlanePoint.clone();
@@ -258,7 +268,10 @@ function attachEditor(mesh, block) {
     if (pointerInfo.type !== BABYLON.PointerEventTypes.POINTERTAP) return;
     if (pointerInfo.event?.button !== 0 || drag || mesh.isDisposed() || onHandle()) return;
     const hit = pointOnLine();
-    if (!hit) return;
+    if (!hit) {
+      api.select(null);
+      return;
+    }
     const added = points().map((p) => [...p]);
     added.splice(hit.index, 0, roundPoint(toLocal(BABYLON.Vector3.FromArray(hit.point))));
     flock.setLineShape(mesh, { ...mesh.metadata.line, points: added });
