@@ -2,7 +2,7 @@ import * as Blockly from 'blockly';
 import { budgetYield } from './generators-control.js';
 import { createMesh, getPositionTuple, getVariableInfo } from './generators-utilities.js';
 import { localVariableIds } from '../blocks/variableScope.js';
-import { startData, startRows } from '../blocks/tableData.js';
+import { startColumns, startData, startRows } from '../blocks/tableData.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../blocks/boardPlacementOptions.js';
 import {
   PIE_COUNT_ROWS,
@@ -20,13 +20,23 @@ export function registerTablesGenerators(javascriptGenerator) {
 
   javascriptGenerator.forBlock['table_create'] = function (block) {
     const { generatedName, userVariableName } = getVariableInfo(block, 'VAR');
-    const columns = value(block, 'COLUMNS', '[]');
+    const columns = `[${startColumns(block)
+      .map((name) => javascriptGenerator.quote_(name))
+      .join(', ')}]`;
     const rows = startRows(block);
     const { types } = startData(block);
     const entries = Object.entries(types);
     const typed = entries.length ? `, ${JSON.stringify(entries)}` : '';
     const data = rows.length || typed ? `, ${JSON.stringify(rows)}${typed}` : '';
     return `${generatedName} = createTable(${JSON.stringify(userVariableName)}, ${columns}${data});\n`;
+  };
+
+  javascriptGenerator.forBlock['table_from'] = function (block, generator) {
+    const { generatedName, userVariableName } = getVariableInfo(block, 'VAR');
+    const source = getVariableInfo(block, 'SOURCE').userVariableName;
+    const steps = generator.statementToCode(block, 'DO');
+    const copy = `copyTable(${JSON.stringify(userVariableName)}, ${JSON.stringify(source)})`;
+    return `${generatedName} = ${copy};\n${steps.replace(new RegExp(`^${generator.INDENT}`, 'gm'), '')}`;
   };
 
   javascriptGenerator.forBlock['create_board'] = function (block) {

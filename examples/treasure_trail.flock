@@ -208,43 +208,6 @@
                                           ]
                                         ]
                                       },
-                                      "inputs": {
-                                        "COLUMNS": {
-                                          "block": {
-                                            "type": "lists_create_with",
-                                            "inline": true,
-                                            "extraState": {
-                                              "itemCount": 3
-                                            },
-                                            "inputs": {
-                                              "ADD0": {
-                                                "shadow": {
-                                                  "type": "text",
-                                                  "fields": {
-                                                    "TEXT": "x"
-                                                  }
-                                                }
-                                              },
-                                              "ADD1": {
-                                                "shadow": {
-                                                  "type": "text",
-                                                  "fields": {
-                                                    "TEXT": "y"
-                                                  }
-                                                }
-                                              },
-                                              "ADD2": {
-                                                "shadow": {
-                                                  "type": "text",
-                                                  "fields": {
-                                                    "TEXT": "z"
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      },
                                       "next": {
                                         "block": {
                                           "type": "create_line",

@@ -463,7 +463,8 @@ export default {
   print_text: 'print %1 for %2 seconds %3',
   subtitle: 'subtitle %1 for %2 seconds',
   say: 'say %1 for %2 s %3 \ntext: %4 on: %5 alpha: %6 size: %7 %8 %9',
-  table_create: 'create table %1 %2 %3',
+  table_create: 'table %1 %2',
+  table_from: 'table %1 from %2 %3',
   create_board: 'add board %1 showing %2 %3 width: %4 height: %5 rows: %6 \n%10 x: %7 y: %8 z: %9',
   create_pie_chart:
     'add pie chart %1 showing %2 labels: %3 sizes: %4 colors: %5 \nradius: %6 thickness: %7 %11 x: %8 y: %9 z: %10',
@@ -1605,7 +1606,9 @@ export default {
   block_search_result: 'block found',
   block_search_results: 'blocks found',
   block_search_tooltip: 'Type to find a block, then press Enter to add it.',
-  table_create_tooltip: 'Make a table with these column names. Making it again empties it.',
+  table_from_tooltip:
+    'A copy of another table, made again each time the project starts. The steps inside change the copy, never the original. Nothing in it is saved.',
+  table_create_tooltip: 'A table with these column names. Its rows are kept and saved with the project.',
   create_board_tooltip:
     'Add a board that shows a table, in the world or fixed on the screen. It changes when the table changes.',
   board_more_rows_one: 'and 1 more row',
@@ -1764,7 +1767,7 @@ export default {
   target_not_clickable: "{object} can't be clicked. Choose an object or a button.",
   move_failed: "{object} couldn't be moved.",
   tag_not_found: "{tag} isn't a tag.",
-  table_not_made: "That table hasn't been made yet. Use a create table block first.",
+  table_not_made: "That table hasn't been made yet. Use a table block first.",
   table_not_found: "There's no table called {table}.",
   map_table_too_big:
     'A map table can have up to {max} rows and {max} columns. The rest are left out.',
@@ -1809,6 +1812,8 @@ export default {
   rename_table_title: "Rename all '%1' tables to:",
   delete_table_confirmation: "Delete %1 uses of the '%2' table?",
   table_edit_data: 'Edit table data',
+  table_view_data: 'See table data',
+  table_editor_not_made: 'Press Play to make this table.',
   table_editor_row_count_one: '1 row',
   table_editor_row_count: '%1 rows',
   table_editor_close: 'Close',
@@ -1827,8 +1832,6 @@ export default {
   table_editor_keys:
     "Use the arrow keys to move between cells. Press Enter to change a cell, then Enter to save or Escape to cancel. On a column name, press Enter to change its name and type. In a color cell, Enter opens the color picker.",
   table_editor_no_columns: 'This table has no columns yet. Add a column to start.',
-  table_editor_computed_columns:
-    'To edit this table here, put text blocks with the column names in the columns list.',
   table_editor_row_added: 'Row %1 added',
   table_editor_row_deleted: 'Row %1 deleted',
   table_editor_row_moved: 'Row moved to row %1',

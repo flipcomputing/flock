@@ -12,12 +12,12 @@ export const TABLE_DATA_FIELD_NAME = 'EDIT_DATA';
 
 const tableIcon = (color) => makeIconDataUrl(TABLE_ICON_VIEW_BOX, TABLE_ICON_PATH, color);
 
-export function makeTableDataField(onClick) {
+export function makeTableDataField(onClick, label = translate('table_edit_data')) {
   return new Blockly.FieldImage(
     tableIcon(getCurrentIconColor()),
     FIELD_SIZE,
     FIELD_SIZE,
-    translate('table_edit_data'),
+    label,
     onClick
   );
 }
@@ -26,6 +26,8 @@ export function updateTableDataFieldIcons(workspace, iconColor) {
   if (!workspace) return;
   const dataUrl = tableIcon(iconColor);
   for (const block of getWorkspaceAndFlyoutBlocks(workspace)) {
-    if (block.type === 'table_create') block.getField(TABLE_DATA_FIELD_NAME)?.setValue(dataUrl);
+    if (block.type === 'table_create' || block.type === 'table_from') {
+      block.getField(TABLE_DATA_FIELD_NAME)?.setValue(dataUrl);
+    }
   }
 }

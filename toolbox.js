@@ -4479,15 +4479,6 @@ const toolboxVariables = {
 
 const textShadow = (TEXT) => ({ shadow: { type: 'text', fields: { TEXT } } });
 const numberShadow = (NUM) => ({ shadow: { type: 'math_number', fields: { NUM } } });
-const textList = (items) => ({
-  block: {
-    type: 'lists_create_with',
-    inline: true,
-    extraState: { itemCount: items.length },
-    inputs: Object.fromEntries(items.map((item, i) => [`ADD${i}`, textShadow(item)])),
-  },
-});
-
 const defaultColumnSpecs = () => [
   { name: translate('table_default_column_name'), type: null },
   { name: translate('table_default_value_column_name'), type: null },
@@ -4547,7 +4538,21 @@ export function tableFlyoutBlocks(
       type: 'table_create',
       keyword: 'table',
       fields: { VAR: { name: freshTable } },
-      inputs: { COLUMNS: textList(defaultColumnSpecs().map((spec) => spec.name)) },
+      extraState: { columns: defaultColumnSpecs().map((spec) => spec.name) },
+    },
+    {
+      kind: 'block',
+      type: 'table_from',
+      keyword: 'copy',
+      fields: {
+        VAR: {
+          name:
+            freshTable === table
+              ? freshTable.replace(/\d*$/, (n) => String((Number(n) || 1) + 1))
+              : freshTable,
+        },
+        SOURCE: TABLE,
+      },
     },
     {
       kind: 'block',

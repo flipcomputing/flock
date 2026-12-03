@@ -24,6 +24,7 @@ import { autosaveHeld } from './autosaveHold.js';
 import { isProjectLoading } from './projectLoading.js';
 import { isFeatureEnabled } from './features.js';
 import { importTableFile } from '../ui/tableDrop.js';
+import { convertTableColumnInputs, onTableDataStored } from '../blocks/tableData.js';
 
 // Limits applied to every project source — file, drag-and-drop and fetched URL.
 const MAX_PROJECT_FILE_BYTES = 5 * 1024 * 1024;
@@ -84,6 +85,9 @@ let fileSaveUnknown = false;
 // `workspace` is still null at module load time, so this listener can't be
 // attached until createBlocklyWorkspace() has run.
 export function initProjectModifiedTracking(ws) {
+  onTableDataStored((block) => {
+    if (block.workspace === ws) projectModified = true;
+  });
   ws.addChangeListener((event) => {
     if (event.type === Blockly.Events.FINISHED_LOADING) {
       projectModified = false;
@@ -187,6 +191,7 @@ export function loadWorkspaceAndExecute(
   if (!keepCanvasAspect) setCanvasAspectName(validatedJson.settings?.canvasAspect);
 
   try {
+    convertTableColumnInputs(validatedJson);
     const unrecognised = replaceUnrecognisedBlocks(validatedJson);
     Blockly.serialization.workspaces.load(validatedJson, workspace);
     syncCollapsedBlockIcons(workspace);
@@ -720,7 +725,7 @@ function appendSnippetAtViewport(workspace, snippetData) {
     snippetData?.blocks?.blocks ?? (Array.isArray(snippetData) ? snippetData : [snippetData]);
 
   const validated = validateBlocklyJson({ blocks: { blocks } });
-  const blocksJson = validated.blocks.blocks;
+  const blocksJson = convertTableColumnInputs(validated.blocks.blocks);
 
   // Capture the set of existing top blocks so we can detect new ones.
   const before = new Set(workspace.getTopBlocks(false).map((b) => b.id));

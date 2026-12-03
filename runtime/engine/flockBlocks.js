@@ -1,6 +1,6 @@
 import { BREAK, RETURN, Scope, evaluate, node, sequence, statement } from './compiler.js';
 import { loopBudget } from './coreBlocks.js';
-import { startData, startRows } from '../../blocks/tableData.js';
+import { startColumns, startData, startRows } from '../../blocks/tableData.js';
 import { meshBlockIdMap, meshMap } from '../../generators/mesh-state.js';
 
 function modelVar(block, c, field) {
@@ -722,16 +722,24 @@ export function registerFlockExecutors(map) {
     const id = block.getFieldValue('VAR');
     const target = c.variable(id);
     const name = c.variableName(id);
+    const columns = startColumns(block);
     const rows = startRows(block);
     const entries = Object.entries(startData(block).types);
     const extra = rows.length || entries.length ? [rows, ...(entries.length ? [entries] : [])] : [];
-    const hasColumns = c.hasValue(block, 'COLUMNS');
-    return statement([c.value(block, 'COLUMNS', undefined)], ([columns], f) =>
-      target.set(
-        f,
-        c.apiCall('createTable', [name, hasColumns ? columns : [], ...structuredClone(extra)])
-      )
+    return statement([], (_, f) =>
+      target.set(f, c.apiCall('createTable', [name, ...structuredClone([columns, ...extra])]))
     );
+  });
+
+  define('table_from', (block, c) => {
+    const id = block.getFieldValue('VAR');
+    const target = c.variable(id);
+    const name = c.variableName(id);
+    const source = c.variableName(block.getFieldValue('SOURCE'));
+    return sequence([
+      statement([], (_, f) => target.set(f, c.apiCall('copyTable', [name, source]))),
+      c.statements(block, 'DO'),
+    ]);
   });
 
   define('table_column_menu', (block) => node.constant(String(block.getFieldValue('COLUMN'))));

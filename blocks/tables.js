@@ -21,7 +21,6 @@ import {
   columnTypeFor,
   currencyOptions,
   loadStartData,
-  renameStartDataColumns,
   saveStartData,
   startColumns,
   startColumnSpecs,
@@ -29,7 +28,7 @@ import {
   startRows,
   typeProblem,
 } from './tableData.js';
-import { openTableEditor } from '../ui/tableEditor.js';
+import { openTableEditor, openTableView } from '../ui/tableEditor.js';
 import { makeTableDataField, TABLE_DATA_FIELD_NAME } from './fieldTableData.js';
 
 export const TABLE_LOOP_TYPE = 'table_for_each_row';
@@ -129,11 +128,18 @@ export function tableStartData(block, field = 'TABLE') {
   const creator = block.workspace
     ?.getBlocksByType('table_create', false)
     .find((each) => each.isEnabled() && sameName(each.getField('VAR')?.getText(), name));
-  const columns = creator ? startColumns(creator) : null;
-  return columns ? { columns, rows: startRows(creator, columns) } : null;
+  if (!creator) return null;
+  const columns = startColumns(creator);
+  return { columns, rows: startRows(creator, columns) };
 }
 
-export function tableColumnInfo(workspace, tableName, renamed = null) {
+export function tableColumnInfo(
+  workspace,
+  tableName,
+  renamed = null,
+  replaced = null,
+  seen = new Set()
+) {
   const columns = [];
   const named = new Map();
   const specs = new Map();
@@ -145,33 +151,37 @@ export function tableColumnInfo(workspace, tableName, renamed = null) {
       continue;
     }
     found = true;
-    const list = creator.getInputTargetBlock('COLUMNS');
-    if (list?.type !== 'lists_create_with') {
-      complete = false;
-      continue;
-    }
-    const items = list.inputList
-      .filter((input) => input.connection)
-      .map((input) => input.connection.targetBlock());
-    const given = items.map((item) => columnText(item, renamed));
-    const unique = uniqueColumnNames(given);
     const layout = [];
-    given.forEach((name, i) => {
-      if (!name) {
-        complete = false;
-        return;
-      }
-      named.set(items[i].id, unique[i]);
-      const spec = columnTypeFor(creator, unique[i]);
+    const names = creator === replaced?.creator ? replaced.columns : startColumns(creator);
+    for (const [i, name] of names.entries()) {
+      named.set(`${creator.id}#${i}`, name);
+      const spec = columnTypeFor(creator, name);
       layout.push(spec);
-      if (!columns.includes(unique[i])) {
-        columns.push(unique[i]);
-        specs.set(unique[i], spec);
-      } else if (JSON.stringify(specs.get(unique[i])) !== JSON.stringify(spec)) {
-        specs.set(unique[i], { name: unique[i], type: null });
+      if (!columns.includes(name)) {
+        columns.push(name);
+        specs.set(name, spec);
+      } else if (JSON.stringify(specs.get(name)) !== JSON.stringify(spec)) {
+        specs.set(name, { name, type: null });
       }
-    });
+    }
     layouts.add(JSON.stringify(layout));
+  }
+  if (tableName !== undefined && !seen.has(tableName.toLowerCase())) {
+    seen.add(tableName.toLowerCase());
+    for (const copy of workspace?.getBlocksByType('table_from', false) ?? []) {
+      if (!sameName(copy.getField('VAR')?.getText(), tableName)) continue;
+      found = true;
+      const source = copy.getField('SOURCE')?.getText();
+      const from = tableColumnInfo(workspace, source, renamed, replaced, seen);
+      if (!from.complete) complete = false;
+      layouts.add(from.layout ?? `unknown ${copy.id}`);
+      for (const name of from.columns) {
+        if (columns.includes(name)) continue;
+        columns.push(name);
+        specs.set(name, from.specs.get(name));
+      }
+      for (const [id, name] of from.named) named.set(id, name);
+    }
   }
   for (const adder of workspace?.getBlocksByType(TABLE_ADD_COLUMN, false) ?? []) {
     if (tableName !== undefined && !sameName(adder.getField('TABLE')?.getText(), tableName)) {
@@ -188,7 +198,8 @@ export function tableColumnInfo(workspace, tableName, renamed = null) {
     specs.set(unique, { name: unique, type: null });
   }
   const positional = found && complete && layouts.size === 1;
-  return { columns, complete: found && complete, positional, named, specs };
+  const layout = positional ? [...layouts][0] : null;
+  return { columns, complete: found && complete, positional, layout, named, specs };
 }
 
 function addedColumnName(adder, renamed = null) {
@@ -501,34 +512,11 @@ function addedColumnFor(textBlock) {
   return adder.getInputTargetBlock('NAME') === textBlock ? adder : null;
 }
 
-function columnListCreator(textBlock) {
-  const list = textBlock?.getParent();
-  const creator = list?.getParent();
-  if (list?.type !== 'lists_create_with' || creator?.type !== 'table_create') return null;
-  return creator.getInputTargetBlock('COLUMNS') === list ? creator : null;
-}
-
 function columnListTable(textBlock) {
-  const adder = addedColumnFor(textBlock);
-  if (adder) return adder.getField('TABLE')?.getText();
-  return columnListCreator(textBlock)?.getField('VAR')?.getText();
+  return addedColumnFor(textBlock)?.getField('TABLE')?.getText();
 }
 
-function renameCreatorStartData(creator, before, after) {
-  const renames = new Map();
-  for (const input of creator.getInputTargetBlock('COLUMNS').inputList) {
-    const id = input.connection?.targetBlock()?.id;
-    const was = before.get(id);
-    const now = after.get(id);
-    if (was !== undefined && now !== undefined && was !== now) renames.set(was, now);
-  }
-  renameStartDataColumns(creator, renames);
-}
-
-function renameColumnMenus(workspace, tableName, textBlock, oldName, updateStartData) {
-  const before = tableColumnInfo(workspace, tableName, { textBlock, name: oldName }).named;
-  const after = tableColumnInfo(workspace, tableName).named;
-  if (!after.has(textBlock.id)) return 'waiting';
+function menuRenames(before, after) {
   const kept = new Set();
   const renames = new Map();
   for (const [id, now] of after) {
@@ -537,9 +525,14 @@ function renameColumnMenus(workspace, tableName, textBlock, oldName, updateStart
     else if (was !== undefined) renames.set(was, now);
   }
   for (const was of kept) renames.delete(was);
-  const creator = updateStartData && columnListCreator(textBlock);
-  if (creator) renameCreatorStartData(creator, before, after);
-  setColumnMenus(workspace, tableName, renames);
+  return renames;
+}
+
+function renameColumnMenus(workspace, tableName, textBlock, oldName) {
+  const before = tableColumnInfo(workspace, tableName, { textBlock, name: oldName }).named;
+  const after = tableColumnInfo(workspace, tableName).named;
+  if (!after.has(textBlock.id)) return 'waiting';
+  setColumnMenus(workspace, tableName, menuRenames(before, after));
   return 'renamed';
 }
 
@@ -560,32 +553,73 @@ function setColumnMenus(workspace, tableName, renames) {
   }
 }
 
+function inEventGroup(event, action) {
+  if (!event.group) event.group = Blockly.utils.idGenerator.genUid();
+  const previousGroup = Blockly.Events.getGroup();
+  Blockly.Events.setGroup(event.group);
+  try {
+    return action();
+  } finally {
+    Blockly.Events.setGroup(previousGroup);
+  }
+}
+
+function followDataRenames(workspace, event) {
+  const columns = event.diff?.columns;
+  if (!columns?.renames?.length || !event.recordUndo) return;
+  const creator = workspace.getBlockById(event.blockId);
+  if (creator?.type !== 'table_create') return;
+  const replaced = { creator, columns: columns.before };
+  const tables = tableAndCopies(workspace, creator.getField('VAR')?.getText());
+  const renames = tables.map((name) => {
+    const before = tableColumnInfo(workspace, name, null, replaced).named;
+    const after = tableColumnInfo(workspace, name).named;
+    return [name, menuRenames(before, after)];
+  });
+  inEventGroup(event, () => {
+    for (const [name, map] of renames) setColumnMenus(workspace, name, map);
+  });
+}
+
+function tableAndCopies(workspace, tableName) {
+  const names = [tableName];
+  const seen = new Set([tableName?.toLowerCase()]);
+  const copies = workspace.getBlocksByType('table_from', false);
+  for (let i = 0; i < names.length; i++) {
+    for (const copy of copies) {
+      if (!sameName(copy.getField('SOURCE')?.getText(), names[i])) continue;
+      const name = copy.getField('VAR')?.getText();
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      names.push(name);
+    }
+  }
+  return names;
+}
+
 export function installTableColumnRenames(workspace) {
   const following = new Map();
 
   workspace.addChangeListener(function (event) {
     if (event.isUiEvent || event.type !== Blockly.Events.BLOCK_CHANGE) return;
+    if (event.element === 'mutation') {
+      followDataRenames(workspace, event);
+      return;
+    }
     if (event.element !== 'field') return;
     const textBlock = workspace.getBlockById(event.blockId);
     if (event.name !== 'TEXT') return;
     const tableName = columnListTable(textBlock);
     if (tableName === undefined) return;
-    const handled = textBlock.startDataRenamed_ === event.newValue;
-    delete textBlock.startDataRenamed_;
     if (!event.recordUndo) {
       following.delete(textBlock.id);
       return;
     }
     const oldName = following.get(textBlock.id) ?? event.oldValue;
-    if (!event.group) event.group = Blockly.utils.idGenerator.genUid();
-    const previousGroup = Blockly.Events.getGroup();
-    Blockly.Events.setGroup(event.group);
-    try {
-      const result = renameColumnMenus(workspace, tableName, textBlock, oldName, !handled);
+    inEventGroup(event, () => {
+      const result = renameColumnMenus(workspace, tableName, textBlock, oldName);
       following.set(textBlock.id, result === 'waiting' ? oldName : event.newValue);
-    } finally {
-      Blockly.Events.setGroup(previousGroup);
-    }
+    });
   });
 }
 
@@ -602,24 +636,13 @@ function setupStartData() {
   };
   this.getInput('DATA')
     .appendField(makeTableDataField(openEditor), TABLE_DATA_FIELD_NAME)
+    .appendField(new Blockly.FieldLabel(''), 'COLUMN_NAMES')
+    .appendField(new Blockly.FieldLabel('·'), 'SEPARATOR')
     .appendField(new Blockly.FieldLabel(''), 'ROW_COUNT');
-  if (!this.isInFlyout) {
-    registerBlockHandler(this, () => {
-      if (this.disposed) return;
-      const list = this.getInputTargetBlock('COLUMNS');
-      if (list?.type !== 'lists_create_with' || list.getInputsInline()) return;
-      Blockly.Events.disable();
-      try {
-        list.setInputsInline(true);
-      } finally {
-        Blockly.Events.enable();
-      }
-    });
-  }
   this.saveExtraState = () => saveStartData(this);
   this.loadExtraState = (state) => {
     loadStartData(this, state);
-    this.updateRowCount_();
+    this.updateSummary_();
   };
   this.mutationToDom = () => {
     const state = saveStartData(this);
@@ -637,18 +660,37 @@ function setupStartData() {
     }
     this.loadExtraState(state);
   };
-  this.updateRowCount_ = () => {
-    const field = this.getField('ROW_COUNT');
-    const count = startData(this).rows.length;
-    field?.setValue(count ? rowCountText(count) : '');
-    field?.setVisible(count > 0);
+  this.updateSummary_ = () => {
+    const { columns, rows } = startData(this);
+    const names = this.getField('COLUMN_NAMES');
+    names?.setValue(columns.join(', '));
+    names?.setVisible(columns.length > 0);
+    this.getField('SEPARATOR')?.setVisible(columns.length > 0 && rows.length > 0);
+    const count = this.getField('ROW_COUNT');
+    count?.setValue(rows.length ? rowCountText(rows.length) : '');
+    count?.setVisible(rows.length > 0);
     if (this.rendered) this.queueRender();
   };
   this.customContextMenu = (options) => {
     if (this.isInFlyout) return;
     options.push({ text: translate('table_edit_data'), enabled: true, callback: openEditor });
   };
-  this.updateRowCount_();
+  this.updateSummary_();
+}
+
+function setupTableView() {
+  const block = this;
+  const openView = () => {
+    if (!block.isInFlyout) openTableView(block);
+  };
+  this.getInput('VIEW').appendField(
+    makeTableDataField(openView, translate('table_view_data')),
+    TABLE_DATA_FIELD_NAME
+  );
+  this.customContextMenu = (options) => {
+    if (this.isInFlyout) return;
+    options.push({ text: translate('table_view_data'), enabled: true, callback: openView });
+  };
 }
 
 const tableField = (name = 'TABLE') => ({ type: TABLE_FIELD, name, variable: 'table1' });
@@ -678,13 +720,29 @@ export function defineTableBlocks() {
     (block) => ({
       args0: [
         { type: TABLE_FIELD, name: 'VAR', variable: nextVariableName(block, 'table') },
-        { type: 'input_end_row', name: 'DATA' },
-        { type: 'input_value', name: 'COLUMNS', check: 'Array' },
+        { type: 'input_dummy', name: 'DATA' },
       ],
       previousStatement: null,
       nextStatement: null,
     }),
     setupStartData
+  );
+
+  defineTableBlock(
+    'table_from',
+    (block) => ({
+      message1: '%1',
+      args0: [
+        { type: TABLE_FIELD, name: 'VAR', variable: nextVariableName(block, 'table') },
+        tableField('SOURCE'),
+        { type: 'input_dummy', name: 'VIEW' },
+      ],
+      args1: [{ type: 'input_statement', name: 'DO' }],
+      inputsInline: false,
+      previousStatement: null,
+      nextStatement: null,
+    }),
+    setupTableView
   );
 
   defineTableBlock(

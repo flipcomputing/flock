@@ -403,7 +403,8 @@ export default {
   print_text: 'imprimir %1 por %2 segundos %3', // human
   subtitle: 'subtítulo %1 por %2 segundos', // ai
   say: 'decir %1 por %2 s %3 \ntexto %4 en: %5 alfa %6 tamaño %7 %8 %9', // human
-  table_create: 'crear tabla %1 %2 %3', // ai
+  table_create: 'tabla %1 %2', // ai
+  table_from: 'tabla %1 a partir de %2 %3', // ai
   create_board: 'añadir tablero %1 que muestra %2 %3 ancho: %4 alto: %5 filas: %6 \n%10 x: %7 y: %8 z: %9', // ai
   create_pie_chart:
     'añadir gráfico circular %1 que muestra %2 etiquetas: %3 tamaños: %4 colores: %5 \nradio: %6 grosor: %7 %11 x: %8 y: %9 z: %10', // ai
@@ -1513,8 +1514,10 @@ export default {
   pie_default_colours: 'predeterminados', // ai
   pie_count_heading: 'Cantidad', // ai
   pie_percent_heading: 'Porcentaje', // ai
+  table_from_tooltip:
+    'Una copia de otra tabla, hecha de nuevo cada vez que empieza el proyecto. Los pasos de dentro cambian la copia, nunca el original. No se guarda nada de ella.', // ai
   table_create_tooltip:
-    'Crea una tabla con estos nombres de columna. Si la vuelves a crear, se vacía.', // ai
+    'Una tabla con estos nombres de columna. Sus filas se guardan con el proyecto.', // ai
   table_add_row_tooltip:
     'Añade una fila al final de la tabla, o en un número de fila. Las filas desde ese número bajan una posición. Da un valor para cada columna, en el orden de las columnas. La primera fila es la fila 1.', // ai
   table_get_value_tooltip: 'El valor de una celda de la tabla. La primera fila es la fila 1.', // ai
@@ -1662,7 +1665,7 @@ export default {
   target_not_clickable: 'No se puede hacer clic en {object}. Elige un objeto o un botón.', // ai
   move_failed: 'No se pudo mover {object}.', // ai
   tag_not_found: '{tag} no es una etiqueta.', // ai
-  table_not_made: 'Esa tabla aún no se ha creado. Usa primero un bloque crear tabla.', // ai
+  table_not_made: 'Esa tabla aún no se ha creado. Usa primero un bloque tabla.', // ai
   table_not_found: 'No hay ninguna tabla llamada {table}.', // ai
   table_column_not_found: 'No hay ninguna columna llamada {column} en {table}.', // ai
   table_no_rows: '{table} aún no tiene filas, así que no hay fila {row}.', // ai
@@ -1704,6 +1707,8 @@ export default {
   rename_table_title: "Renombrar todas las tablas '%1' a:", // ai
   delete_table_confirmation: "¿Borrar %1 usos de la tabla '%2'?", // ai
   table_edit_data: 'Editar datos de la tabla', // ai
+  table_view_data: 'Ver los datos de la tabla', // ai
+  table_editor_not_made: 'Pulsa Reproducir para crear esta tabla.', // ai
   table_editor_row_count_one: '1 fila', // ai
   table_editor_row_count: '%1 filas', // ai
   table_editor_close: 'Cerrar', // ai
@@ -1722,8 +1727,6 @@ export default {
   table_editor_keys:
     'Usa las flechas para moverte entre celdas. Pulsa Intro para cambiar una celda, y luego Intro para guardar o Escape para cancelar. En el nombre de una columna, pulsa Intro para cambiar su nombre y su tipo. En una celda de color, Intro abre el selector de color.', // ai
   table_editor_no_columns: 'Esta tabla aún no tiene columnas. Añade una columna para empezar.', // ai
-  table_editor_computed_columns:
-    'Para editar esta tabla aquí, pon bloques de texto con los nombres de las columnas en la lista de columnas.', // ai
   table_editor_row_added: 'Fila %1 añadida', // ai
   table_editor_row_deleted: 'Fila %1 borrada', // ai
   table_editor_row_moved: 'Fila movida a la fila %1', // ai

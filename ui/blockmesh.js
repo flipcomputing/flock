@@ -714,7 +714,6 @@ export function readLineFromBlock(block, current = null) {
 export function readPieFromBlock(block) {
   return {
     table: block.getField('TABLE')?.getText() ?? '',
-    data: tableStartData(block) ?? { columns: [], rows: [] },
     labels: block.getFieldValue('LABELS'),
     sizes: block.getFieldValue('SIZES'),
     colours: block.getFieldValue('COLOURS'),

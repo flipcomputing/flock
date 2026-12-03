@@ -1,4 +1,5 @@
-import { liveTable, observeTables } from './tables.js';
+import { liveTable, observeTableRenames, observeTables } from './tables.js';
+import { followTable } from './tableViews.js';
 import { cellText } from '../ui/tableCellText.js';
 import { boardFont, boardHeightForFont, boardLayout, drawBoard } from '../ui/boardRender.js';
 import {
@@ -155,6 +156,7 @@ function updateTwin(board, data) {
 }
 
 function draw(board) {
+  followTable(board);
   const data = boardData(board);
   drawBoard(board.context(), {
     width: board.pixels.width,
@@ -199,11 +201,19 @@ function whenFontReady(board) {
     .catch(() => {});
 }
 
-function trackBoard(board, isShown) {
+observeTableRenames((from, to) => {
+  for (const board of boards) {
+    if (board.table !== from) continue;
+    board.table = to;
+    board.renamed(to);
+  }
+});
+
+function trackBoard(board) {
   boards.add(board);
   stopObserving ??= observeTables(tableChanged);
   draw(board);
-  setUIControlHidden(board.twinId, !isShown);
+  setUIControlHidden(board.twinId, !board.isShown());
   whenFontReady(board);
 }
 
@@ -380,15 +390,20 @@ export const flockBoards = {
     board.context = () => board.texture.getContext();
     board.commit = () => board.texture.update();
     board.rect = () => meshRect(board.face);
+    board.isShown = () => flock._isShown(box);
+    board.setShown = (shown) => flock._setShown(box, shown);
     box.metadata ??= {};
     box.metadata.board = { table: board.table };
+    board.renamed = (to) => {
+      box.metadata.board.table = to;
+    };
 
     const enabledObserver = box.onEnabledStateChangedObservable.add((enabled) =>
       setUIControlHidden(board.twinId, !enabled)
     );
     board.cleanup = () => box.onEnabledStateChangedObservable.remove(enabledObserver);
     box.onDisposeObservable.add(() => removeBoard(board));
-    trackBoard(board, box.isEnabled());
+    trackBoard(board);
     return name;
   },
 
@@ -423,6 +438,13 @@ export const flockBoards = {
       context: () => canvas.getContext('2d'),
       commit: () => control.markAsDirty(),
       rect: () => controlRect(control),
+      isShown: () => control.isVisible,
+      setShown: (shown) => {
+        control.isVisible = shown;
+      },
+      renamed: (to) => {
+        if (control.metadata?.layout) control.metadata.layout.table = to;
+      },
     };
     control.board = board;
     layoutScreenBoard(control, { table, width, height, rows, color, x, y, hAlign, vAlign });
@@ -439,7 +461,7 @@ export const flockBoards = {
       control.onIsVisibleChangedObservable.remove(visibleObserver);
     };
     control.onDisposeObservable.add(() => removeBoard(board));
-    trackBoard(board, control.isVisible);
+    trackBoard(board);
     return name;
   },
 };

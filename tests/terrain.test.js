@@ -7,14 +7,6 @@ import { defineSceneBlocks } from '../blocks/scene.js';
 import { mapSourceFromBlock } from '../ui/blockmesh.js';
 import { validateBlocklyJson } from '../main/projectJson.js';
 
-const text = (TEXT) => ({ shadow: { type: 'text', fields: { TEXT } } });
-const list = (...items) => ({
-  block: {
-    type: 'lists_create_with',
-    extraState: { itemCount: items.length },
-    inputs: Object.fromEntries(items.map((item, i) => [`ADD${i}`, item])),
-  },
-});
 const green = {
   shadow: {
     type: 'material',
@@ -25,7 +17,6 @@ const green = {
 const createHills = (rows) => ({
   type: 'table_create',
   fields: { VAR: { name: 'Hills' } },
-  inputs: { COLUMNS: list(text('a'), text('b'), text('c')) },
   extraState: { columns: ['a', 'b', 'c'], rows },
 });
 const mapMenu = (name = 'NONE') => ({ shadow: { type: 'map_name', fields: { MAP_NAME: name } } });

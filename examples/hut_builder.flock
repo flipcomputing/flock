@@ -448,512 +448,598 @@
                       ]
                     ]
                   },
-                  "inputs": {
-                    "COLUMNS": {
-                      "block": {
-                        "type": "lists_create_with",
-                        "inline": true,
-                        "extraState": {
-                          "itemCount": 3
-                        },
-                        "inputs": {
-                          "ADD0": {
-                            "shadow": {
-                              "type": "text",
-                              "fields": {
-                                "TEXT": "Icon"
-                              }
-                            }
-                          },
-                          "ADD1": {
-                            "shadow": {
-                              "type": "text",
-                              "fields": {
-                                "TEXT": "Item"
-                              }
-                            }
-                          },
-                          "ADD2": {
-                            "shadow": {
-                              "type": "text",
-                              "fields": {
-                                "TEXT": "Count"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
                   "next": {
                     "block": {
-                      "type": "variables_set",
-                      "fields": {
-                        "VAR": {
-                          "id": "tired-hut-0001"
-                        }
-                      },
+                      "type": "comment",
                       "inputs": {
-                        "VALUE": {
-                          "block": {
-                            "type": "logic_boolean",
+                        "COMMENT": {
+                          "shadow": {
+                            "type": "text_multiline",
                             "fields": {
-                              "BOOL": "FALSE"
+                              "TEXT": "Each game starts with no logs, no apples and full energy."
                             }
                           }
                         }
                       },
                       "next": {
                         "block": {
-                          "type": "variables_set",
+                          "type": "table_set_value",
                           "fields": {
-                            "VAR": {
-                              "id": "built-hut-0001"
+                            "TABLE": {
+                              "id": "tbl-Inventory-0001"
                             }
                           },
                           "inputs": {
-                            "VALUE": {
-                              "block": {
-                                "type": "logic_boolean",
+                            "ROW": {
+                              "shadow": {
+                                "type": "math_number",
                                 "fields": {
-                                  "BOOL": "FALSE"
+                                  "NUM": 1
+                                }
+                              }
+                            },
+                            "COLUMN": {
+                              "shadow": {
+                                "type": "table_column_menu",
+                                "fields": {
+                                  "COLUMN": "Count"
+                                }
+                              }
+                            },
+                            "VALUE": {
+                              "shadow": {
+                                "type": "math_number",
+                                "fields": {
+                                  "NUM": 0
                                 }
                               }
                             }
                           },
                           "next": {
                             "block": {
-                              "type": "load_character",
-                              "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"false\" has_then=\"false\"></mutation>",
+                              "type": "table_set_value",
                               "fields": {
-                                "ID_VAR": {
-                                  "id": "player-hut-0001"
-                                },
-                                "MODELS": "Block2.glb"
+                                "TABLE": {
+                                  "id": "tbl-Inventory-0001"
+                                }
                               },
                               "inputs": {
-                                "SCALE": {
+                                "ROW": {
                                   "shadow": {
                                     "type": "math_number",
                                     "fields": {
-                                      "NUM": 1.3
+                                      "NUM": 2
                                     }
                                   }
                                 },
-                                "X": {
+                                "COLUMN": {
                                   "shadow": {
-                                    "type": "math_number",
+                                    "type": "table_column_menu",
                                     "fields": {
-                                      "NUM": 0
+                                      "COLUMN": "Count"
                                     }
                                   }
                                 },
-                                "Y": {
-                                  "shadow": {
-                                    "type": "math_number",
-                                    "fields": {
-                                      "NUM": 0
-                                    }
-                                  }
-                                },
-                                "Z": {
+                                "VALUE": {
                                   "shadow": {
                                     "type": "math_number",
                                     "fields": {
                                       "NUM": 0
-                                    }
-                                  }
-                                },
-                                "HAIR_COLOR": {
-                                  "shadow": {
-                                    "type": "colour",
-                                    "fields": {
-                                      "COLOR": "#663333"
-                                    }
-                                  }
-                                },
-                                "SKIN_COLOR": {
-                                  "shadow": {
-                                    "type": "skin_colour",
-                                    "fields": {
-                                      "COLOR": "#a15c33"
-                                    }
-                                  }
-                                },
-                                "EYES_COLOR": {
-                                  "shadow": {
-                                    "type": "colour",
-                                    "fields": {
-                                      "COLOR": "#000000"
-                                    }
-                                  }
-                                },
-                                "TSHIRT_COLOR": {
-                                  "shadow": {
-                                    "type": "colour",
-                                    "fields": {
-                                      "COLOR": "#2e7d32"
-                                    }
-                                  }
-                                },
-                                "SHORTS_COLOR": {
-                                  "shadow": {
-                                    "type": "colour",
-                                    "fields": {
-                                      "COLOR": "#5d4037"
-                                    }
-                                  }
-                                },
-                                "SLEEVES_COLOR": {
-                                  "shadow": {
-                                    "type": "colour",
-                                    "fields": {
-                                      "COLOR": "#2e7d32"
                                     }
                                   }
                                 }
                               },
                               "next": {
                                 "block": {
-                                  "type": "add_physics",
+                                  "type": "table_set_value",
                                   "fields": {
-                                    "MODEL_VAR": {
-                                      "id": "player-hut-0001"
+                                    "TABLE": {
+                                      "id": "tbl-Inventory-0001"
+                                    }
+                                  },
+                                  "inputs": {
+                                    "ROW": {
+                                      "shadow": {
+                                        "type": "math_number",
+                                        "fields": {
+                                          "NUM": 3
+                                        }
+                                      }
                                     },
-                                    "PHYSICS_TYPE": "DYNAMIC"
+                                    "COLUMN": {
+                                      "shadow": {
+                                        "type": "table_column_menu",
+                                        "fields": {
+                                          "COLUMN": "Count"
+                                        }
+                                      }
+                                    },
+                                    "VALUE": {
+                                      "shadow": {
+                                        "type": "math_number",
+                                        "fields": {
+                                          "NUM": 100
+                                        }
+                                      }
+                                    }
                                   },
                                   "next": {
                                     "block": {
-                                      "type": "camera_follow",
+                                      "type": "variables_set",
                                       "fields": {
-                                        "CAM_VAR": {
-                                          "id": "player-camera-hut-0001"
-                                        },
-                                        "MESH_VAR": {
-                                          "id": "player-hut-0001"
-                                        },
-                                        "FRONT": false
+                                        "VAR": {
+                                          "id": "tired-hut-0001"
+                                        }
                                       },
                                       "inputs": {
-                                        "RADIUS": {
-                                          "shadow": {
-                                            "type": "math_number",
+                                        "VALUE": {
+                                          "block": {
+                                            "type": "logic_boolean",
                                             "fields": {
-                                              "NUM": 9
-                                            }
-                                          }
-                                        },
-                                        "ANGLE": {
-                                          "shadow": {
-                                            "type": "math_number",
-                                            "fields": {
-                                              "NUM": 90
+                                              "BOOL": "FALSE"
                                             }
                                           }
                                         }
                                       },
                                       "next": {
                                         "block": {
-                                          "type": "get_camera",
+                                          "type": "variables_set",
                                           "fields": {
                                             "VAR": {
-                                              "id": "camera-hut-0001"
+                                              "id": "built-hut-0001"
+                                            }
+                                          },
+                                          "inputs": {
+                                            "VALUE": {
+                                              "block": {
+                                                "type": "logic_boolean",
+                                                "fields": {
+                                                  "BOOL": "FALSE"
+                                                }
+                                              }
                                             }
                                           },
                                           "next": {
                                             "block": {
-                                              "type": "comment",
+                                              "type": "load_character",
+                                              "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"false\" has_then=\"false\"></mutation>",
+                                              "fields": {
+                                                "ID_VAR": {
+                                                  "id": "player-hut-0001"
+                                                },
+                                                "MODELS": "Block2.glb"
+                                              },
                                               "inputs": {
-                                                "COMMENT": {
+                                                "SCALE": {
                                                   "shadow": {
-                                                    "type": "text_multiline",
+                                                    "type": "math_number",
                                                     "fields": {
-                                                      "TEXT": "The board by the hut site shows the inventory table."
+                                                      "NUM": 1.3
+                                                    }
+                                                  }
+                                                },
+                                                "X": {
+                                                  "shadow": {
+                                                    "type": "math_number",
+                                                    "fields": {
+                                                      "NUM": 0
+                                                    }
+                                                  }
+                                                },
+                                                "Y": {
+                                                  "shadow": {
+                                                    "type": "math_number",
+                                                    "fields": {
+                                                      "NUM": 0
+                                                    }
+                                                  }
+                                                },
+                                                "Z": {
+                                                  "shadow": {
+                                                    "type": "math_number",
+                                                    "fields": {
+                                                      "NUM": 0
+                                                    }
+                                                  }
+                                                },
+                                                "HAIR_COLOR": {
+                                                  "shadow": {
+                                                    "type": "colour",
+                                                    "fields": {
+                                                      "COLOR": "#663333"
+                                                    }
+                                                  }
+                                                },
+                                                "SKIN_COLOR": {
+                                                  "shadow": {
+                                                    "type": "skin_colour",
+                                                    "fields": {
+                                                      "COLOR": "#a15c33"
+                                                    }
+                                                  }
+                                                },
+                                                "EYES_COLOR": {
+                                                  "shadow": {
+                                                    "type": "colour",
+                                                    "fields": {
+                                                      "COLOR": "#000000"
+                                                    }
+                                                  }
+                                                },
+                                                "TSHIRT_COLOR": {
+                                                  "shadow": {
+                                                    "type": "colour",
+                                                    "fields": {
+                                                      "COLOR": "#2e7d32"
+                                                    }
+                                                  }
+                                                },
+                                                "SHORTS_COLOR": {
+                                                  "shadow": {
+                                                    "type": "colour",
+                                                    "fields": {
+                                                      "COLOR": "#5d4037"
+                                                    }
+                                                  }
+                                                },
+                                                "SLEEVES_COLOR": {
+                                                  "shadow": {
+                                                    "type": "colour",
+                                                    "fields": {
+                                                      "COLOR": "#2e7d32"
                                                     }
                                                   }
                                                 }
                                               },
                                               "next": {
                                                 "block": {
-                                                  "type": "create_box",
+                                                  "type": "add_physics",
                                                   "fields": {
-                                                    "ID_VAR": {
-                                                      "id": "post-hut-0001"
-                                                    }
-                                                  },
-                                                  "inputs": {
-                                                    "COLOR": {
-                                                      "shadow": {
-                                                        "type": "colour",
-                                                        "fields": {
-                                                          "COLOR": "#6d4c41"
-                                                        }
-                                                      }
+                                                    "MODEL_VAR": {
+                                                      "id": "player-hut-0001"
                                                     },
-                                                    "WIDTH": {
-                                                      "shadow": {
-                                                        "type": "math_number",
-                                                        "fields": {
-                                                          "NUM": 0.2
-                                                        }
-                                                      }
-                                                    },
-                                                    "HEIGHT": {
-                                                      "shadow": {
-                                                        "type": "math_number",
-                                                        "fields": {
-                                                          "NUM": 1.2
-                                                        }
-                                                      }
-                                                    },
-                                                    "DEPTH": {
-                                                      "shadow": {
-                                                        "type": "math_number",
-                                                        "fields": {
-                                                          "NUM": 0.2
-                                                        }
-                                                      }
-                                                    },
-                                                    "X": {
-                                                      "shadow": {
-                                                        "type": "math_number",
-                                                        "fields": {
-                                                          "NUM": 8.5
-                                                        }
-                                                      }
-                                                    },
-                                                    "Y": {
-                                                      "shadow": {
-                                                        "type": "math_number",
-                                                        "fields": {
-                                                          "NUM": 0
-                                                        }
-                                                      }
-                                                    },
-                                                    "Z": {
-                                                      "shadow": {
-                                                        "type": "math_number",
-                                                        "fields": {
-                                                          "NUM": -5.15
-                                                        }
-                                                      }
-                                                    }
+                                                    "PHYSICS_TYPE": "DYNAMIC"
                                                   },
                                                   "next": {
                                                     "block": {
-                                                      "type": "create_board",
+                                                      "type": "camera_follow",
                                                       "fields": {
-                                                        "ID_VAR": {
-                                                          "id": "board-hut-0001"
+                                                        "CAM_VAR": {
+                                                          "id": "player-camera-hut-0001"
                                                         },
-                                                        "TABLE": {
-                                                          "id": "tbl-Inventory-0001"
-                                                        }
+                                                        "MESH_VAR": {
+                                                          "id": "player-hut-0001"
+                                                        },
+                                                        "FRONT": false
                                                       },
                                                       "inputs": {
-                                                        "COLOR": {
-                                                          "shadow": {
-                                                            "type": "colour",
-                                                            "fields": {
-                                                              "COLOR": "#263238"
-                                                            }
-                                                          }
-                                                        },
-                                                        "WIDTH": {
+                                                        "RADIUS": {
                                                           "shadow": {
                                                             "type": "math_number",
                                                             "fields": {
-                                                              "NUM": 3
+                                                              "NUM": 9
                                                             }
                                                           }
                                                         },
-                                                        "HEIGHT": {
+                                                        "ANGLE": {
                                                           "shadow": {
                                                             "type": "math_number",
                                                             "fields": {
-                                                              "NUM": 2
-                                                            }
-                                                          }
-                                                        },
-                                                        "ROWS": {
-                                                          "shadow": {
-                                                            "type": "math_number",
-                                                            "fields": {
-                                                              "NUM": 3
-                                                            }
-                                                          }
-                                                        },
-                                                        "X": {
-                                                          "shadow": {
-                                                            "type": "math_number",
-                                                            "fields": {
-                                                              "NUM": 8.5
-                                                            }
-                                                          }
-                                                        },
-                                                        "Y": {
-                                                          "shadow": {
-                                                            "type": "math_number",
-                                                            "fields": {
-                                                              "NUM": 1
-                                                            }
-                                                          }
-                                                        },
-                                                        "Z": {
-                                                          "shadow": {
-                                                            "type": "math_number",
-                                                            "fields": {
-                                                              "NUM": -5
+                                                              "NUM": 90
                                                             }
                                                           }
                                                         }
                                                       },
                                                       "next": {
                                                         "block": {
-                                                          "type": "rotate_to",
+                                                          "type": "get_camera",
                                                           "fields": {
-                                                            "MODEL": {
-                                                              "id": "board-hut-0001"
-                                                            }
-                                                          },
-                                                          "inputs": {
-                                                            "X": {
-                                                              "shadow": {
-                                                                "type": "math_number",
-                                                                "fields": {
-                                                                  "NUM": 0
-                                                                }
-                                                              }
-                                                            },
-                                                            "Y": {
-                                                              "shadow": {
-                                                                "type": "math_number",
-                                                                "fields": {
-                                                                  "NUM": 180
-                                                                }
-                                                              }
-                                                            },
-                                                            "Z": {
-                                                              "shadow": {
-                                                                "type": "math_number",
-                                                                "fields": {
-                                                                  "NUM": 0
-                                                                }
-                                                              }
+                                                            "VAR": {
+                                                              "id": "camera-hut-0001"
                                                             }
                                                           },
                                                           "next": {
                                                             "block": {
-                                                              "type": "print_text",
+                                                              "type": "comment",
                                                               "inputs": {
-                                                                "TEXT": {
+                                                                "COMMENT": {
                                                                   "shadow": {
-                                                                    "type": "text",
+                                                                    "type": "text_multiline",
                                                                     "fields": {
-                                                                      "TEXT": "Collect 20 logs, then click the sand to build a hut."
-                                                                    }
-                                                                  }
-                                                                },
-                                                                "DURATION": {
-                                                                  "shadow": {
-                                                                    "type": "math_number",
-                                                                    "fields": {
-                                                                      "NUM": 30
-                                                                    }
-                                                                  }
-                                                                },
-                                                                "COLOR": {
-                                                                  "shadow": {
-                                                                    "type": "colour",
-                                                                    "fields": {
-                                                                      "COLOR": "#000080"
+                                                                      "TEXT": "The board by the hut site shows the inventory table."
                                                                     }
                                                                   }
                                                                 }
                                                               },
                                                               "next": {
                                                                 "block": {
-                                                                  "type": "print_text",
+                                                                  "type": "create_box",
+                                                                  "fields": {
+                                                                    "ID_VAR": {
+                                                                      "id": "post-hut-0001"
+                                                                    }
+                                                                  },
                                                                   "inputs": {
-                                                                    "TEXT": {
-                                                                      "shadow": {
-                                                                        "type": "text",
-                                                                        "fields": {
-                                                                          "TEXT": "You can also walk up to the sand and press E or ② when the pointer shows."
-                                                                        }
-                                                                      }
-                                                                    },
-                                                                    "DURATION": {
-                                                                      "shadow": {
-                                                                        "type": "math_number",
-                                                                        "fields": {
-                                                                          "NUM": 30
-                                                                        }
-                                                                      }
-                                                                    },
                                                                     "COLOR": {
                                                                       "shadow": {
                                                                         "type": "colour",
                                                                         "fields": {
-                                                                          "COLOR": "#000080"
+                                                                          "COLOR": "#6d4c41"
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "WIDTH": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0.2
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "HEIGHT": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 1.2
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "DEPTH": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0.2
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "X": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 8.5
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Y": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": 0
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "Z": {
+                                                                      "shadow": {
+                                                                        "type": "math_number",
+                                                                        "fields": {
+                                                                          "NUM": -5.15
                                                                         }
                                                                       }
                                                                     }
                                                                   },
                                                                   "next": {
                                                                     "block": {
-                                                                      "type": "print_text",
+                                                                      "type": "create_board",
+                                                                      "fields": {
+                                                                        "ID_VAR": {
+                                                                          "id": "board-hut-0001"
+                                                                        },
+                                                                        "TABLE": {
+                                                                          "id": "tbl-Inventory-0001"
+                                                                        }
+                                                                      },
                                                                       "inputs": {
-                                                                        "TEXT": {
-                                                                          "shadow": {
-                                                                            "type": "text",
-                                                                            "fields": {
-                                                                              "TEXT": "Walking uses energy. Press R or ① to eat an apple."
-                                                                            }
-                                                                          }
-                                                                        },
-                                                                        "DURATION": {
-                                                                          "shadow": {
-                                                                            "type": "math_number",
-                                                                            "fields": {
-                                                                              "NUM": 30
-                                                                            }
-                                                                          }
-                                                                        },
                                                                         "COLOR": {
                                                                           "shadow": {
                                                                             "type": "colour",
                                                                             "fields": {
-                                                                              "COLOR": "#000080"
+                                                                              "COLOR": "#263238"
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "WIDTH": {
+                                                                          "shadow": {
+                                                                            "type": "math_number",
+                                                                            "fields": {
+                                                                              "NUM": 3
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "HEIGHT": {
+                                                                          "shadow": {
+                                                                            "type": "math_number",
+                                                                            "fields": {
+                                                                              "NUM": 2
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "ROWS": {
+                                                                          "shadow": {
+                                                                            "type": "math_number",
+                                                                            "fields": {
+                                                                              "NUM": 3
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "X": {
+                                                                          "shadow": {
+                                                                            "type": "math_number",
+                                                                            "fields": {
+                                                                              "NUM": 8.5
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "Y": {
+                                                                          "shadow": {
+                                                                            "type": "math_number",
+                                                                            "fields": {
+                                                                              "NUM": 1
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "Z": {
+                                                                          "shadow": {
+                                                                            "type": "math_number",
+                                                                            "fields": {
+                                                                              "NUM": -5
                                                                             }
                                                                           }
                                                                         }
                                                                       },
                                                                       "next": {
                                                                         "block": {
-                                                                          "type": "print_text",
+                                                                          "type": "rotate_to",
+                                                                          "fields": {
+                                                                            "MODEL": {
+                                                                              "id": "board-hut-0001"
+                                                                            }
+                                                                          },
                                                                           "inputs": {
-                                                                            "TEXT": {
-                                                                              "shadow": {
-                                                                                "type": "text",
-                                                                                "fields": {
-                                                                                  "TEXT": "W/S or △▽ to move, A/D or ◁▷ to turn."
-                                                                                }
-                                                                              }
-                                                                            },
-                                                                            "DURATION": {
+                                                                            "X": {
                                                                               "shadow": {
                                                                                 "type": "math_number",
                                                                                 "fields": {
-                                                                                  "NUM": 30
+                                                                                  "NUM": 0
                                                                                 }
                                                                               }
                                                                             },
-                                                                            "COLOR": {
+                                                                            "Y": {
                                                                               "shadow": {
-                                                                                "type": "colour",
+                                                                                "type": "math_number",
                                                                                 "fields": {
-                                                                                  "COLOR": "#000080"
+                                                                                  "NUM": 180
+                                                                                }
+                                                                              }
+                                                                            },
+                                                                            "Z": {
+                                                                              "shadow": {
+                                                                                "type": "math_number",
+                                                                                "fields": {
+                                                                                  "NUM": 0
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          },
+                                                                          "next": {
+                                                                            "block": {
+                                                                              "type": "print_text",
+                                                                              "inputs": {
+                                                                                "TEXT": {
+                                                                                  "shadow": {
+                                                                                    "type": "text",
+                                                                                    "fields": {
+                                                                                      "TEXT": "Collect 20 logs, then click the sand to build a hut."
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "DURATION": {
+                                                                                  "shadow": {
+                                                                                    "type": "math_number",
+                                                                                    "fields": {
+                                                                                      "NUM": 30
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "COLOR": {
+                                                                                  "shadow": {
+                                                                                    "type": "colour",
+                                                                                    "fields": {
+                                                                                      "COLOR": "#000080"
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              },
+                                                                              "next": {
+                                                                                "block": {
+                                                                                  "type": "print_text",
+                                                                                  "inputs": {
+                                                                                    "TEXT": {
+                                                                                      "shadow": {
+                                                                                        "type": "text",
+                                                                                        "fields": {
+                                                                                          "TEXT": "You can also walk up to the sand and press E or ② when the pointer shows."
+                                                                                        }
+                                                                                      }
+                                                                                    },
+                                                                                    "DURATION": {
+                                                                                      "shadow": {
+                                                                                        "type": "math_number",
+                                                                                        "fields": {
+                                                                                          "NUM": 30
+                                                                                        }
+                                                                                      }
+                                                                                    },
+                                                                                    "COLOR": {
+                                                                                      "shadow": {
+                                                                                        "type": "colour",
+                                                                                        "fields": {
+                                                                                          "COLOR": "#000080"
+                                                                                        }
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "next": {
+                                                                                    "block": {
+                                                                                      "type": "print_text",
+                                                                                      "inputs": {
+                                                                                        "TEXT": {
+                                                                                          "shadow": {
+                                                                                            "type": "text",
+                                                                                            "fields": {
+                                                                                              "TEXT": "Walking uses energy. Press R or ① to eat an apple."
+                                                                                            }
+                                                                                          }
+                                                                                        },
+                                                                                        "DURATION": {
+                                                                                          "shadow": {
+                                                                                            "type": "math_number",
+                                                                                            "fields": {
+                                                                                              "NUM": 30
+                                                                                            }
+                                                                                          }
+                                                                                        },
+                                                                                        "COLOR": {
+                                                                                          "shadow": {
+                                                                                            "type": "colour",
+                                                                                            "fields": {
+                                                                                              "COLOR": "#000080"
+                                                                                            }
+                                                                                          }
+                                                                                        }
+                                                                                      },
+                                                                                      "next": {
+                                                                                        "block": {
+                                                                                          "type": "print_text",
+                                                                                          "inputs": {
+                                                                                            "TEXT": {
+                                                                                              "shadow": {
+                                                                                                "type": "text",
+                                                                                                "fields": {
+                                                                                                  "TEXT": "W/S or △▽ to move, A/D or ◁▷ to turn."
+                                                                                                }
+                                                                                              }
+                                                                                            },
+                                                                                            "DURATION": {
+                                                                                              "shadow": {
+                                                                                                "type": "math_number",
+                                                                                                "fields": {
+                                                                                                  "NUM": 30
+                                                                                                }
+                                                                                              }
+                                                                                            },
+                                                                                            "COLOR": {
+                                                                                              "shadow": {
+                                                                                                "type": "colour",
+                                                                                                "fields": {
+                                                                                                  "COLOR": "#000080"
+                                                                                                }
+                                                                                              }
+                                                                                            }
+                                                                                          }
+                                                                                        }
+                                                                                      }
+                                                                                    }
+                                                                                  }
                                                                                 }
                                                                               }
                                                                             }

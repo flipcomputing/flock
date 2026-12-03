@@ -1,4 +1,5 @@
-import { liveTable, observeTables } from './tables.js';
+import { liveTable, observeTableRenames, observeTables } from './tables.js';
+import { followTable } from './tableViews.js';
 import { meshRect } from './boards.js';
 import {
   labelAnchor,
@@ -45,7 +46,7 @@ const size = (value, fallback) => {
 const labelFont = () => `600 ${LABEL_PIXELS}px "${LABEL_FONT_FAMILY}", sans-serif`;
 
 function pieData(pie) {
-  return liveTable(pie.table) ?? pie.data;
+  return liveTable(pie.table) ?? { columns: [], rows: [] };
 }
 
 function paintColours(pie, slices) {
@@ -237,6 +238,7 @@ function build(pie) {
     colours: pie.colours,
   });
   const key = JSON.stringify([
+    pie.table,
     slices.map((slice) => [slice.label, slice.value, slice.colour]),
     pie.radius,
     pie.thickness,
@@ -271,7 +273,11 @@ function repaint(pie) {
 
 function redrawDirty() {
   redrawTimer = null;
-  for (const pie of dirty) if (pies.has(pie.mesh)) build(pie);
+  for (const pie of dirty) {
+    if (!pies.has(pie.mesh)) continue;
+    followTable(pie);
+    build(pie);
+  }
   dirty.clear();
 }
 
@@ -279,6 +285,10 @@ function markDirty(pie) {
   dirty.add(pie);
   redrawTimer ??= setTimeout(redrawDirty, REDRAW_INTERVAL);
 }
+
+observeTableRenames((from, to) => {
+  for (const pie of pies.values()) if (pie.table === from) pie.table = to;
+});
 
 function tableChanged(name) {
   for (const pie of pies.values()) {
@@ -353,12 +363,12 @@ export const flockCharts = {
     const pie = pies.get(mesh);
     if (!pie) return;
     if ('table' in options) pie.table = String(options.table ?? '');
-    if ('data' in options) pie.data = options.data ?? null;
     if ('labels' in options) pie.labelColumn = String(options.labels ?? '');
     if ('sizes' in options) pie.sizes = String(options.sizes ?? PIE_COUNT_ROWS);
     if ('colours' in options) pie.colours = String(options.colours ?? PIE_DEFAULT_COLOURS);
     if ('radius' in options) pie.radius = size(options.radius, PIE_RADIUS);
     if ('thickness' in options) pie.thickness = size(options.thickness, PIE_THICKNESS);
+    followTable(pie);
     build(pie);
   },
 
@@ -371,7 +381,6 @@ export const flockCharts = {
       colours = PIE_DEFAULT_COLOURS,
       radius = PIE_RADIUS,
       thickness = PIE_THICKNESS,
-      data = null,
       position = [0, 0, 0],
       rotation = null,
       callback = null,
@@ -397,7 +406,6 @@ export const flockCharts = {
     const pie = {
       mesh,
       table: String(table ?? ''),
-      data,
       labelColumn: String(labels ?? ''),
       sizes: String(sizes ?? PIE_COUNT_ROWS),
       colours: String(colours ?? PIE_DEFAULT_COLOURS),
@@ -407,6 +415,8 @@ export const flockCharts = {
       slices: [],
       sliceIndex: [],
       twinId: `pie:${mesh.uniqueId}`,
+      isShown: () => flock._isShown(mesh),
+      setShown: (shown) => flock._setShown(mesh, shown),
     };
     pies.set(mesh, pie);
     build(pie);
@@ -439,6 +449,7 @@ export const flockCharts = {
     whenFontReady(pie);
 
     flock._awaitDo(mesh, hasDo);
+    followTable(pie);
     flock.announceMeshReady(mesh.name, groupName);
     flock._registerInstance(blockKey, mesh.name, mesh);
 

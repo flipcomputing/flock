@@ -3,7 +3,7 @@ import * as Blockly from 'blockly';
 import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { toolbox, tableFlyoutBlocks } from '../toolbox.js';
 import { EXAMPLES } from '../main/examples.js';
-import { observeTables, resetTables, tableRowText } from '../api/tables.js';
+import { observeTables, renameTable, resetTables, tableRowText } from '../api/tables.js';
 import {
   defineTableBlocks,
   installTableColumnRenames,
@@ -61,6 +61,18 @@ const block = (type, { fields = {}, inputs = {}, next } = {}) => ({
   inputs,
   ...(next && { next: { block: next } }),
 });
+const tableCreate = (VAR, columns, state = {}) => {
+  const rows = (state.rows ?? []).map((row) =>
+    columns.map((name) => {
+      const i = (state.columns ?? columns).indexOf(name);
+      return i === -1 ? '' : (row[i] ?? '');
+    })
+  );
+  return {
+    ...block('table_create', { fields: { VAR } }),
+    extraState: { ...state, columns, rows },
+  };
+};
 const chain = (...blocks) => blocks.reduceRight((next, b) => ({ ...b, next: { block: next } }));
 const value = (b) => ({ block: b });
 const table = (name) => ({ name });
@@ -93,10 +105,7 @@ const project = (...stacks) => ({
 });
 
 const createBuildings = () => [
-  block('table_create', {
-    fields: { VAR: table('Buildings') },
-    inputs: { COLUMNS: list(text('Name'), text('Height')) },
-  }),
+  tableCreate(table('Buildings'), ['Name', 'Height']),
   block('table_add_row', {
     fields: { TABLE: table('Buildings') },
     inputs: { VALUES: list(text('Burj Khalifa'), num(828)) },
@@ -159,6 +168,16 @@ export function runTablesTests(flock) {
         flock.createTable('Shop', ['Name']);
         await Promise.resolve();
         expect(seen).to.deep.equal([null]);
+      });
+
+      it('does not rename a table onto one that already exists', function () {
+        flock.createTable('Shop', ['Name']);
+        flock.createTable('Stock', ['Count']);
+        expect(renameTable('Shop', 'Stock')).to.equal(false);
+        expect(flock.tables.get('Stock').columns).to.deep.equal(['Count']);
+        expect(flock.tables.get('Shop').columns).to.deep.equal(['Name']);
+        expect(renameTable('Shop', 'Store')).to.equal(true);
+        expect(flock.tables.get('Store').columns).to.deep.equal(['Name']);
       });
 
       it('creates a table and returns its name', function () {
@@ -909,10 +928,7 @@ export function runTablesTests(flock) {
       });
 
       it('copies rows into another table with their values', async function () {
-        const copy = block('table_create', {
-          fields: { VAR: table('Copy') },
-          inputs: { COLUMNS: list(text('Name'), text('Height')) },
-        });
+        const copy = tableCreate(table('Copy'), ['Name', 'Height']);
         const loop = block('table_for_each_row', {
           fields: { VAR: { name: 'row' }, INDEX: { name: 'count' }, TABLE: table('Buildings') },
           inputs: {
@@ -1049,10 +1065,10 @@ export function runTablesTests(flock) {
     });
 
     describe('letter frequency example', function () {
-      it('makes the Letters table with all 26 start rows', async function () {
+      it('prepares Letters from the 26 saved rows of English letters', async function () {
         const res = await fetch('/examples/letter_frequency.flock');
         const code = compileFlockProject(await res.json());
-        const line = code.split('\n').find((each) => each.includes('createTable("Letters"'));
+        const line = code.split('\n').find((each) => each.includes('createTable("English letters"'));
         const rows = JSON.parse(line.slice(line.indexOf('], [') + 3, line.lastIndexOf(')')));
         expect(rows).to.have.length(26);
         expect(rows[0]).to.deep.equal(['A', 8.2, 'vowel']);
@@ -1061,6 +1077,7 @@ export function runTablesTests(flock) {
           rows.every(([letter, , type]) => type === ('AEIOU'.includes(letter) ? 'vowel' : 'consonant')),
         ).to.equal(true);
         expect(line.slice(0, line.indexOf('], ['))).to.include('Type');
+        expect(code).to.include('Letters = copyTable("Letters", "English letters");');
         expect(code).to.match(/addTableColumn\(Letters, ['"]Colour['"]\)/);
         expect(() => flock.prepareUserCode(code)).not.to.throw();
       });
@@ -1082,10 +1099,10 @@ export function runTablesTests(flock) {
     });
 
     describe('periodic discovery example', function () {
-      it('makes the Elements table with all 118 elements and leaves the gaps to code', async function () {
+      it('prepares Elements from the 118 saved PubChem elements, leaving gaps to code', async function () {
         const res = await fetch('/examples/periodic_discovery.flock');
         const code = compileFlockProject(await res.json());
-        const line = code.split('\n').find((each) => each.includes('createTable("Elements"'));
+        const line = code.split('\n').find((each) => each.includes('createTable("PubChem elements"'));
         const data = JSON.parse(`[${line.slice(line.indexOf('], [') + 3, line.lastIndexOf(')'))}]`);
         const [rows] = data;
         expect(rows.map(([number]) => number)).to.deep.equal(
@@ -1099,6 +1116,7 @@ export function runTablesTests(flock) {
         expect(code).to.match(/findTableRow\(Elements, ['"]Symbol['"], ['"]Pd['"]/);
         expect(rows.every((row) => row[3] === '' || typeof row[3] === 'number')).to.equal(true);
         expect(code).to.match(/setTableValue\(Elements, [^,]+, ['"]Year['"]/);
+        expect(code).to.include('Elements = copyTable("Elements", "PubChem elements");');
         expect(code).to.match(/addTableColumn\(Elements, ['"]Description['"]\)/);
         expect(code).to.match(/setTableValue\(Elements, [^,]+, ['"]Description['"]/);
         expect(() => flock.prepareUserCode(code)).not.to.throw();
@@ -1181,10 +1199,7 @@ export function runTablesTests(flock) {
       it('retypes an untyped variable from an older project and keeps it on the block', function () {
         const json = {
           ...project(
-            block('table_create', {
-              fields: { VAR: { id: 'old-id' } },
-              inputs: { COLUMNS: list(text('Name')) },
-            })
+            tableCreate({ id: 'old-id' }, ['Name'])
           ),
           variables: [{ name: 'Buildings', id: 'old-id' }],
         };
@@ -1199,10 +1214,7 @@ export function runTablesTests(flock) {
         const json = {
           ...project(
             chain(
-              block('table_create', {
-                fields: { VAR: { name: 'Buildings' } },
-                inputs: { COLUMNS: list(text('Name')) },
-              }),
+              tableCreate({ name: 'Buildings' }, ['Name']),
               print(value(block('variables_get', { fields: { VAR: { name: 'Buildings' } } })))
             )
           ),
@@ -1217,10 +1229,7 @@ export function runTablesTests(flock) {
       it('reuses an untyped variable by name when the field id is stale', function () {
         const json = {
           ...project(
-            block('table_create', {
-              fields: { VAR: { id: 'old-id', name: 'Buildings' } },
-              inputs: { COLUMNS: list(text('Name')) },
-            })
+            tableCreate({ id: 'old-id', name: 'Buildings' }, ['Name'])
           ),
           variables: [{ name: 'Buildings', id: 'current-id' }],
         };
@@ -1240,11 +1249,7 @@ export function runTablesTests(flock) {
           fields: { TABLE: table(name) },
           inputs: { COLUMN: menu(column) },
         });
-      const creator = (name, ...items) =>
-        block('table_create', {
-          fields: { VAR: table(name) },
-          inputs: { COLUMNS: list(...items) },
-        });
+      const creator = (name, ...columns) => tableCreate(table(name), columns);
       const options = (owner) =>
         owner
           .getInputTargetBlock('COLUMN')
@@ -1264,14 +1269,43 @@ export function runTablesTests(flock) {
         workspace.dispose();
       });
 
+      it('lists the source columns and added columns of a table made from another', function () {
+        const json = project(
+          chain(
+            creator('Buildings', 'Name', 'Height'),
+            {
+              ...block('table_from', {
+                fields: { VAR: table('Tall'), SOURCE: table('Buildings') },
+                inputs: {
+                  DO: {
+                    block: block('table_add_column', {
+                      fields: { TABLE: table('Tall') },
+                      inputs: { NAME: text('Floors') },
+                    }),
+                  },
+                },
+              }),
+            },
+            print(value(getColumn('Tall', 'Name')))
+          )
+        );
+        Blockly.serialization.workspaces.load(json, workspace);
+        const [owner] = workspace.getBlocksByType('table_get_column', false);
+        expect(options(owner)).to.deep.equal(['Name', 'Height', 'Floors']);
+        const code = compileFlockProject(json);
+        expect(code).to.include(
+          `Tall = copyTable("Tall", "Buildings");\n  addTableColumn(Tall, 'Floors');`
+        );
+        expect(() => flock.prepareUserCode(code)).not.to.throw();
+      });
+
       it("lists the plain text columns of the table's create blocks once each, in order", function () {
-        const joined = value(block('variables_get', { fields: { VAR: { name: 'heading' } } }));
         Blockly.serialization.workspaces.load(
           project(
             chain(
-              creator('Buildings', text('Name'), text('Height')),
-              creator('Buildings', text('Height'), joined, text('City')),
-              creator('Other', text('Score')),
+              creator('Buildings', 'Name', 'Height'),
+              creator('Buildings', 'Height', 'City'),
+              creator('Other', 'Score'),
               print(value(getColumn('Buildings', 'Name')))
             )
           ),
@@ -1285,8 +1319,8 @@ export function runTablesTests(flock) {
         Blockly.serialization.workspaces.load(
           project(
             chain(
-              creator('A', text('Name')),
-              creator('B', text('Score')),
+              creator('A', 'Name'),
+              creator('B', 'Score'),
               block('table_for_each_row', {
                 fields: { VAR: { name: 'row' }, INDEX: { name: 'count' }, TABLE: table('B') },
                 inputs: {
@@ -1324,7 +1358,7 @@ export function runTablesTests(flock) {
         Blockly.serialization.workspaces.load(
           project(
             chain(
-              creator('Buildings', text('Name'), text('Height')),
+              creator('Buildings', 'Name', 'Height'),
               print(value(getColumn('Buildings', 'Floors'))),
               print(value(getColumn('Buildings', 'Height'))),
               print(
@@ -1368,7 +1402,7 @@ export function runTablesTests(flock) {
         Blockly.serialization.workspaces.load(
           project(
             chain(
-              creator('Buildings', text('Name')),
+              creator('Buildings', 'Name'),
               block('table_sort', {
                 fields: { TABLE: table('Buildings'), ORDER: 'RANDOM' },
                 inputs: { COLUMN: menu('Floors') },
@@ -1394,7 +1428,7 @@ export function runTablesTests(flock) {
         Blockly.serialization.workspaces.load(
           project(
             chain(
-              creator('Buildings', text('Name')),
+              creator('Buildings', 'Name'),
               adder('Buildings', text('Floors')),
               adder('Other', text('Colour')),
               print(value(getColumn('Buildings', 'Floors'))),
@@ -1416,7 +1450,7 @@ export function runTablesTests(flock) {
         Blockly.serialization.workspaces.load(
           project(
             chain(
-              creator('Buildings', text('Name')),
+              creator('Buildings', 'Name'),
               block('table_add_column', {
                 fields: { TABLE: table('Buildings') },
                 inputs: { NAME: text('Name') },
@@ -1435,7 +1469,7 @@ export function runTablesTests(flock) {
         Blockly.serialization.workspaces.load(
           project(
             chain(
-              creator('Shop', text('Name'), text('Name'), text('Name')),
+              creator('Shop', 'Name', 'Name', 'Name'),
               print(value(getColumn('Shop', 'Name 3'))),
               print(value(getColumn('Shop', 'Name 4')))
             )
@@ -1455,8 +1489,12 @@ export function runTablesTests(flock) {
         Blockly.serialization.workspaces.load(
           project(
             chain(
-              creator('Buildings', text('Name'), heading),
-              creator('Other', text('Score')),
+              creator('Buildings', 'Name'),
+              block('table_add_column', {
+                fields: { TABLE: table('Buildings') },
+                inputs: { NAME: heading },
+              }),
+              creator('Other', 'Score'),
               print(value(getColumn('Buildings', 'Floors'))),
               print(value(getColumn('Missing', 'Floors'))),
               print(
@@ -1494,12 +1532,10 @@ export function runTablesTests(flock) {
 
       describe('renaming a column', function () {
         const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
-        const columnText = (name) =>
+        const tableBlock = (name) =>
           workspace
-            .getBlocksByType('text', false)
-            .find(
-              (b) => b.getFieldValue('TEXT') === name && b.getParent()?.type === 'lists_create_with'
-            );
+            .getBlocksByType('table_create', false)
+            .find((b) => b.getField('VAR').getText() === name);
         const menuValues = () =>
           workspace
             .getBlocksByType('table_column_menu', false)
@@ -1510,8 +1546,8 @@ export function runTablesTests(flock) {
           Blockly.serialization.workspaces.load(
             project(
               chain(
-                creator('A', text('Name'), text('Height')),
-                creator('B', text('Height')),
+                creator('A', 'Name', 'Height'),
+                creator('B', 'Height'),
                 print(value(getColumn('A', 'Height'))),
                 print(value(getColumn('B', 'Height'))),
                 print(
@@ -1536,37 +1572,24 @@ export function runTablesTests(flock) {
         });
 
         it('puts the menus back when a rename onto another column name is undone', async function () {
-          const tableA = workspace
-            .getBlocksByType('table_create', false)
-            .find((b) => b.getField('VAR').getText() === 'A');
           const nameMenu = readColumn('A', 'Name');
           await settle();
           workspace.clearUndo();
-          tableA
-            .getInputTargetBlock('COLUMNS')
-            .getInputTargetBlock('ADD0')
-            .setFieldValue('Height', 'TEXT');
+          renameStartColumn(tableBlock('A'), 0, 'Height');
           await settle();
-          expect(nameMenu.getFieldValue('COLUMN')).to.equal('Height');
-          expect(menuValues()[0]).to.equal('table_get_column:Height 2');
+          expect(startColumns(tableBlock('A'))).to.deep.equal(['Height 2', 'Height']);
+          expect(nameMenu.getFieldValue('COLUMN')).to.equal('Height 2');
+          expect(menuValues()[0]).to.equal('table_get_column:Height');
           workspace.undo(false);
           await settle();
           expect(nameMenu.getFieldValue('COLUMN')).to.equal('Name');
-          expect(menuValues()[0]).to.equal('table_get_column:Height');
           workspace.undo(true);
           await settle();
-          expect(nameMenu.getFieldValue('COLUMN')).to.equal('Height');
-          expect(menuValues()[0]).to.equal('table_get_column:Height 2');
+          expect(nameMenu.getFieldValue('COLUMN')).to.equal('Height 2');
         });
 
         it("renames only that table's menus", async function () {
-          const tableA = workspace
-            .getBlocksByType('table_create', false)
-            .find((b) => b.getField('VAR').getText() === 'A');
-          tableA
-            .getInputTargetBlock('COLUMNS')
-            .getInputTargetBlock('ADD1')
-            .setFieldValue('Tall', 'TEXT');
+          renameStartColumn(tableBlock('A'), 1, 'Tall');
           await settle();
           expect(menuValues()).to.deep.equal([
             'table_get_column:Tall',
@@ -1624,16 +1647,39 @@ export function runTablesTests(flock) {
           const created = readColumn('A', 'Name');
           const added = readColumn('A', 'Name 2');
           await settle();
-          columnText('Name').setFieldValue('Title', 'TEXT');
+          renameStartColumn(tableBlock('A'), 0, 'Title');
           await settle();
           expect(created.getFieldValue('COLUMN')).to.equal('Title');
           expect(added.getFieldValue('COLUMN')).to.equal('Name');
         });
 
-        it('keeps the menus when another create block still has the old name', async function () {
-          Blockly.serialization.blocks.append(creator('A', text('Height')), workspace);
+        it('renames the menus of copies, and copies of copies, by their own columns', async function () {
+          for (const [name, source] of [
+            ['Copy', 'A'],
+            ['Copy2', 'Copy'],
+          ]) {
+            Blockly.serialization.blocks.append(
+              block('table_from', { fields: { VAR: table(name), SOURCE: table(source) } }),
+              workspace
+            );
+          }
+          addColumnTo('Copy', 'Name');
           await settle();
-          columnText('Height').setFieldValue('Tall', 'TEXT');
+          const copied = readColumn('Copy', 'Name');
+          const added = readColumn('Copy', 'Name 2');
+          const indirect = readColumn('Copy2', 'Name');
+          await settle();
+          renameStartColumn(tableBlock('A'), 0, 'Title');
+          await settle();
+          expect(copied.getFieldValue('COLUMN')).to.equal('Title');
+          expect(added.getFieldValue('COLUMN')).to.equal('Name');
+          expect(indirect.getFieldValue('COLUMN')).to.equal('Title');
+        });
+
+        it('keeps the menus when another create block still has the old name', async function () {
+          Blockly.serialization.blocks.append(creator('A', 'Height'), workspace);
+          await settle();
+          renameStartColumn(tableBlock('A'), 1, 'Tall');
           await settle();
           expect(menuValues()[0]).to.equal('table_get_column:Height');
         });
@@ -1652,34 +1698,16 @@ export function runTablesTests(flock) {
           expect(secondMenu.getFieldValue('COLUMN')).to.equal('City');
         });
 
-        it('follows typing through an empty name and a name already in use', async function () {
-          const tableA = workspace
-            .getBlocksByType('table_create', false)
-            .find((b) => b.getField('VAR').getText() === 'A');
-          const height = tableA.getInputTargetBlock('COLUMNS').getInputTargetBlock('ADD1');
-          for (const step of ['', 'Na', 'Name', 'Names']) {
-            height.setFieldValue(step, 'TEXT');
-            await settle();
-          }
-          expect(menuValues()[0]).to.equal('table_get_column:Names');
-        });
-
         it('undoes the rename and the menus in one step', async function () {
-          columnText('Name').setFieldValue('Title', 'TEXT');
-          const tableA = workspace
-            .getBlocksByType('table_create', false)
-            .find((b) => b.getField('VAR').getText() === 'A');
-          tableA
-            .getInputTargetBlock('COLUMNS')
-            .getInputTargetBlock('ADD1')
-            .setFieldValue('Tall', 'TEXT');
+          renameStartColumn(tableBlock('A'), 0, 'Title');
+          await settle();
+          renameStartColumn(tableBlock('A'), 1, 'Tall');
           await settle();
           expect(menuValues()[0]).to.equal('table_get_column:Tall');
           workspace.undo(false);
           await settle();
           expect(menuValues()[0]).to.equal('table_get_column:Height');
-          expect(columnText('Height')).to.exist;
-          expect(columnText('Title')).to.exist;
+          expect(startColumns(tableBlock('A'))).to.deep.equal(['Title', 'Height']);
           workspace.undo(true);
           await settle();
           expect(menuValues()[0]).to.equal('table_get_column:Tall');
@@ -1694,8 +1722,8 @@ export function runTablesTests(flock) {
         Blockly.serialization.workspaces.load(
           project(
             chain(
-              creator('A', text('Name')),
-              creator('B', text('Score')),
+              creator('A', 'Name'),
+              creator('B', 'Score'),
               print(
                 value({
                   type: 'table_row_value',
@@ -1713,7 +1741,7 @@ export function runTablesTests(flock) {
       it('keeps a column that is not in the menu through save and load', function () {
         const json = project(
           print(value(getColumn('Buildings', 'Floors'))),
-          creator('Buildings', text('Name'))
+          creator('Buildings', 'Name')
         );
         Blockly.serialization.workspaces.load(json, workspace);
         const [owner] = workspace.getBlocksByType('table_get_column', false);
@@ -1733,7 +1761,7 @@ export function runTablesTests(flock) {
           compileFlockProject(
             project(
               chain(
-                creator('Buildings', text('Name')),
+                creator('Buildings', 'Name'),
                 print(
                   value(
                     block('table_get_column', {
@@ -1791,13 +1819,8 @@ export function runTablesTests(flock) {
     describe('start data', function () {
       let workspace;
       const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
-      const creatorWith = (extraState, ...columns) => ({
-        ...block('table_create', {
-          fields: { VAR: table('Buildings') },
-          inputs: { COLUMNS: list(...columns.map(text)) },
-        }),
-        ...(extraState && { extraState }),
-      });
+      const creatorWith = (extraState, ...columns) =>
+        tableCreate(table('Buildings'), columns, extraState ?? {});
       const load = (extraState, ...columns) => {
         Blockly.serialization.workspaces.load(
           project(creatorWith(extraState, ...columns)),
@@ -1806,11 +1829,7 @@ export function runTablesTests(flock) {
         workspace.clearUndo();
         return workspace.getBlocksByType('table_create', false)[0];
       };
-      const columnTexts = (creator) =>
-        creator
-          .getInputTargetBlock('COLUMNS')
-          .inputList.filter((input) => input.name?.startsWith('ADD'))
-          .map((input) => input.connection.targetBlock().getFieldValue('TEXT'));
+      const columnTexts = (creator) => startColumns(creator);
       const undo = async () => {
         await settle();
         workspace.undo(false);
@@ -1862,7 +1881,10 @@ export function runTablesTests(flock) {
         });
         expect(creator.getFieldValue('ROW_COUNT')).to.equal('1 row');
         const empty = load(null, 'Name');
-        expect(Blockly.serialization.blocks.save(empty).extraState).to.equal(undefined);
+        expect(Blockly.serialization.blocks.save(empty).extraState).to.deep.equal({
+          columns: ['Name'],
+          rows: [],
+        });
       });
 
       it('stores typed numbers as numbers and keeps other text as typed', function () {
@@ -1963,13 +1985,13 @@ export function runTablesTests(flock) {
         expect(startRows(creator)).to.deep.equal([[828, 'Burj', '']]);
       });
 
-      it('keeps cells with their column when it is renamed in the editor or on the block', async function () {
+      it('keeps cells with their column when it is renamed', async function () {
         const creator = load({ columns: ['Name', 'Height'], rows: [['Burj', 828]] }, 'Name', 'Height');
         renameStartColumn(creator, 1, 'Metres');
         expect(columnTexts(creator)).to.deep.equal(['Name', 'Metres']);
         expect(startRows(creator)).to.deep.equal([['Burj', 828]]);
         await settle();
-        creator.getInputTargetBlock('COLUMNS').getInputTargetBlock('ADD0').setFieldValue('Tower', 'TEXT');
+        renameStartColumn(creator, 0, 'Tower');
         await settle();
         expect(startRows(creator)).to.deep.equal([['Burj', 828]]);
         expect(startData(creator).columns).to.deep.equal(['Tower', 'Metres']);
@@ -1986,7 +2008,7 @@ export function runTablesTests(flock) {
           workspace
         );
         const [first, second] = workspace.getBlocksByType('table_create', false);
-        first.getInputTargetBlock('COLUMNS').getInputTargetBlock('ADD0').setFieldValue('Tall', 'TEXT');
+        renameStartColumn(first, 0, 'Tall');
         await settle();
         expect(startRows(first)).to.deep.equal([[1]]);
         expect(startData(first).columns).to.deep.equal(['Tall']);
@@ -1997,13 +2019,13 @@ export function runTablesTests(flock) {
         const creator = load({ columns: ['A', 'B'], rows: [[10, 20]] }, 'A', 'B');
         renameStartColumn(creator, 0, 'B');
         await settle();
-        expect(startColumns(creator)).to.deep.equal(['B', 'B 2']);
+        expect(startColumns(creator)).to.deep.equal(['B 2', 'B']);
         expect(startRows(creator)).to.deep.equal([[10, 20]]);
       });
 
-      it('keeps cells with their column when a rename on the block is undone', async function () {
+      it('keeps cells with their column when a rename is undone', async function () {
         const creator = load({ columns: ['A', 'B'], rows: [[10, 20]] }, 'A', 'B');
-        creator.getInputTargetBlock('COLUMNS').getInputTargetBlock('ADD0').setFieldValue('B', 'TEXT');
+        renameStartColumn(creator, 0, 'B');
         await settle();
         expect(startRows(creator)).to.deep.equal([[10, 20]]);
         await undo();
@@ -2063,39 +2085,6 @@ export function runTablesTests(flock) {
         await undo();
         expect(columnTexts(creator)).to.deep.equal(['Name', 'Height']);
         expect(startRows(creator)).to.deep.equal([['Burj', 828]]);
-      });
-
-      it('undoes and redoes an import into a shadow column list', async function () {
-        Blockly.serialization.workspaces.load(
-          project({
-            ...block('table_create', {
-              fields: { VAR: table('Buildings') },
-              inputs: {
-                COLUMNS: {
-                  shadow: {
-                    type: 'lists_create_with',
-                    extraState: { itemCount: 1 },
-                    inputs: { ADD0: text('Name') },
-                  },
-                },
-              },
-            }),
-            extraState: { columns: ['Name'], rows: [['Burj']] },
-          }),
-          workspace
-        );
-        workspace.clearUndo();
-        const creator = workspace.getBlocksByType('table_create', false)[0];
-        replaceStartData(creator, ['Height'], [['828']]);
-        expect(columnTexts(creator)).to.deep.equal(['Height']);
-        await undo();
-        expect(columnTexts(creator)).to.deep.equal(['Name']);
-        expect(startRows(creator)).to.deep.equal([['Burj']]);
-        await settle();
-        workspace.undo(true);
-        await settle();
-        expect(columnTexts(creator)).to.deep.equal(['Height']);
-        expect(startRows(creator)).to.deep.equal([[828]]);
       });
 
       it('leaves no stray column list behind when a column change is undone', async function () {
@@ -2517,13 +2506,8 @@ export function runTablesTests(flock) {
     describe('typed columns', function () {
       let workspace;
       const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
-      const creatorOf = (columns, extraState) => ({
-        ...block('table_create', {
-          fields: { VAR: table('Shop') },
-          inputs: { COLUMNS: list(...columns.map(text)) },
-        }),
-        ...(extraState && { extraState }),
-      });
+      const creatorOf = (columns, extraState) =>
+        tableCreate(table('Shop'), columns, extraState ?? {});
       const load = (columns, extraState, ...others) => {
         Blockly.serialization.workspaces.load(
           project(creatorOf(columns, extraState), ...others),
@@ -2532,11 +2516,7 @@ export function runTablesTests(flock) {
         workspace.clearUndo();
         return workspace.getBlocksByType('table_create', false)[0];
       };
-      const columnTexts = (creator) =>
-        creator
-          .getInputTargetBlock('COLUMNS')
-          .inputList.filter((input) => input.name?.startsWith('ADD'))
-          .map((input) => input.connection.targetBlock().getFieldValue('TEXT'));
+      const columnTexts = (creator) => startColumns(creator);
 
       before(function () {
         if (!Blockly.Blocks.table_create) defineTableBlocks();
@@ -2667,7 +2647,7 @@ export function runTablesTests(flock) {
         const types = (owner) =>
           startColumnSpecs(owner).map((spec) => `${spec.name}:${spec.type}`);
         moveStartColumn(creator, 0, 1);
-        expect(types(creator)).to.deep.equal(['A:date', 'A 2:number']);
+        expect(types(creator)).to.deep.equal(['A 2:date', 'A:number']);
         deleteStartColumn(creator, 0);
         expect(types(creator)).to.deep.equal(['A:number']);
 
@@ -2677,7 +2657,7 @@ export function runTablesTests(flock) {
           types: { A: { type: 'number' }, B: { type: 'date' } },
         });
         renameStartColumn(other, 0, 'B');
-        expect(types(other)).to.deep.equal(['B:number', 'B 2:date']);
+        expect(types(other)).to.deep.equal(['B 2:number', 'B:date']);
       });
 
       it('keeps a type for a column called __proto__', function () {
@@ -2695,32 +2675,6 @@ export function runTablesTests(flock) {
         expect(flock.getTableValue('Odd', 1, '__proto__')).to.equal(7);
       });
 
-      it('skips row position checks when a column name is computed', function () {
-        load(
-          [],
-          { columns: [], rows: [], types: { Height: { type: 'number' } } },
-          block('table_add_row', {
-            fields: { TABLE: table('Shop') },
-            inputs: { VALUES: list(text('Alice'), num(5)) },
-          })
-        );
-        const creator = workspace.getBlocksByType('table_create', false)[0];
-        const columns = Blockly.serialization.blocks.append(
-          {
-            type: 'lists_create_with',
-            extraState: { itemCount: 2 },
-            inputs: {
-              ADD0: { block: { type: 'variables_get', fields: { VAR: { name: 'first' } } } },
-              ADD1: { shadow: { type: 'text', fields: { TEXT: 'Height' } } },
-            },
-          },
-          workspace
-        );
-        creator.getInput('COLUMNS').connection.connect(columns.outputConnection);
-        const adder = workspace.getBlocksByType('table_add_row', false)[0];
-        expect(tableValueWarningFor(adder)).to.equal(null);
-      });
-
       it('drops column edits and colour picks meant for another table or row', function () {
         Blockly.serialization.workspaces.load(
           project(
@@ -2731,15 +2685,10 @@ export function runTablesTests(flock) {
                 types: { Colour: { type: 'color' } },
               }),
               {
-                ...block('table_create', {
-                  fields: { VAR: table('Other') },
-                  inputs: { COLUMNS: list(text('Colour')) },
-                }),
-                extraState: {
-                  columns: ['Colour'],
+                ...tableCreate(table('Other'), ['Colour'], {
                   rows: [['#ffffff']],
                   types: { Colour: { type: 'color' } },
-                },
+                }),
               }
             )
           ),
@@ -2831,13 +2780,7 @@ export function runTablesTests(flock) {
       });
 
       it('does not guess row positions when creators of a table disagree', function () {
-        const second = {
-          ...block('table_create', {
-            fields: { VAR: table('Shop') },
-            inputs: { COLUMNS: list(text('B')) },
-          }),
-          extraState: { columns: ['B'], rows: [], types: { B: { type: 'date' } } },
-        };
+        const second = tableCreate(table('Shop'), ['B'], { types: { B: { type: 'date' } } });
         load(
           ['A'],
           { columns: ['A'], rows: [], types: { A: { type: 'number' } } },
@@ -2860,13 +2803,7 @@ export function runTablesTests(flock) {
       });
 
       it('ignores a column type when creators give the same name different types', function () {
-        const second = {
-          ...block('table_create', {
-            fields: { VAR: table('Shop') },
-            inputs: { COLUMNS: list(text('A')) },
-          }),
-          extraState: { columns: ['A'], rows: [], types: { A: { type: 'date' } } },
-        };
+        const second = tableCreate(table('Shop'), ['A'], { types: { A: { type: 'date' } } });
         load(
           ['A'],
           { columns: ['A'], rows: [], types: { A: { type: 'number' } } },
@@ -2982,10 +2919,7 @@ export function runTablesTests(flock) {
         expect(tableStartDataWarningFor(creator)).to.match(/row 2.*tall/);
         renameStartColumn(creator, 1, 'Tall');
         expect(startColumnSpecs(creator)[1]).to.deep.equal({ name: 'Tall', type: 'number' });
-        creator
-          .getInputTargetBlock('COLUMNS')
-          .getInputTargetBlock('ADD1')
-          .setFieldValue('Big', 'TEXT');
+        renameStartColumn(creator, 1, 'Big');
         await settle();
         expect(startColumnSpecs(creator)[1]).to.deep.equal({ name: 'Big', type: 'number' });
         await settle();

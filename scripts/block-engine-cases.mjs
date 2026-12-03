@@ -436,7 +436,7 @@ export const cases = {
           {
             type: 'table_create',
             fields: { VAR: { id: 'v_Scores' } },
-            inputs: { COLUMNS: list(txt('Name'), txt('Points')) },
+            extraState: { columns: ['Name', 'Points'] },
           },
           {
             type: 'table_add_row',
@@ -464,6 +464,42 @@ export const cases = {
       { name: 'Scores', id: 'v_Scores', type: 'Table' },
     ],
   },
+  table_from: {
+    ...project(
+      [],
+      [
+        start(
+          {
+            type: 'table_create',
+            fields: { VAR: { id: 'v_Scores' } },
+            extraState: { columns: ['Name', 'Points'], rows: [['Ada', 12]] },
+          },
+          {
+            type: 'table_from',
+            fields: { VAR: { id: 'v_Top' }, SOURCE: { id: 'v_Scores' } },
+            inputs: {
+              DO: {
+                block: {
+                  type: 'table_add_column',
+                  fields: { TABLE: { id: 'v_Top' } },
+                  inputs: { NAME: txt('Rank') },
+                },
+              },
+            },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Top' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Bo'), num(9), num(2)) },
+          }
+        ),
+      ]
+    ),
+    variables: [
+      { name: 'Scores', id: 'v_Scores', type: 'Table' },
+      { name: 'Top', id: 'v_Top', type: 'Table' },
+    ],
+  },
   pie_chart: {
     ...project(
       ['pie'],
@@ -472,7 +508,7 @@ export const cases = {
           {
             type: 'table_create',
             fields: { VAR: { id: 'v_Votes' } },
-            inputs: { COLUMNS: list(txt('Pet'), txt('Count')) },
+            extraState: { columns: ['Pet', 'Count'] },
           },
           {
             type: 'table_add_row',
@@ -511,7 +547,7 @@ export const cases = {
           {
             type: 'table_create',
             fields: { VAR: { id: 'v_Scores' } },
-            inputs: { COLUMNS: list(txt('Name'), txt('Points')) },
+            extraState: { columns: ['Name', 'Points'] },
           },
           {
             type: 'create_board',
@@ -555,7 +591,7 @@ export const cases = {
             {
               type: 'table_create',
               fields: { VAR: { id: 'v_Path' } },
-              inputs: { COLUMNS: list(txt('x'), txt('y')) },
+              extraState: { columns: ['x', 'y'] },
             },
             line(
               'plain',

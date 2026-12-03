@@ -24,9 +24,49 @@ export function liveTable(name) {
   return flock?.tables?.get(name) ?? null;
 }
 
+let tableLoader = null;
+
+export function setTableLoader(loader) {
+  tableLoader = loader;
+  return () => {
+    if (tableLoader === loader) tableLoader = null;
+  };
+}
+
 export function resetTables() {
   flock.tables = new Map();
+  tableLoader?.();
   changed(null);
+}
+
+const renameObservers = new Set();
+
+export function observeTableRenames(callback) {
+  renameObservers.add(callback);
+  return () => renameObservers.delete(callback);
+}
+
+export function removeTable(name) {
+  if (allTables().delete(name)) changed(name);
+}
+
+export function renameTable(from, to) {
+  const tables = allTables();
+  const table = tables.get(from);
+  if (!table || from === to || typeof to !== 'string' || to === '') return false;
+  if (tables.has(to)) return false;
+  tables.delete(from);
+  tables.set(to, table);
+  for (const callback of [...renameObservers]) {
+    try {
+      callback(from, to);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  changed(from);
+  changed(to);
+  return true;
 }
 
 function flushChanges() {
@@ -382,6 +422,16 @@ export const flockTables = {
     }
     return name;
   },
+  copyTable(name, source) {
+    if (typeof name !== 'string' || name === '') return '';
+    const from = findTable('copyTable', source);
+    allTables().set(name, {
+      columns: [...(from?.columns ?? [])],
+      specs: structuredClone(from?.specs ?? []),
+      rows: (from?.rows ?? []).map((row) => [...row]),
+    });
+    return name;
+  },
   addTableRow(name, values) {
     const table = findTable('addTableRow', name);
     if (!table) return;
@@ -533,6 +583,7 @@ export const flockTables = {
 
 for (const key of [
   'createTable',
+  'copyTable',
   'addTableRow',
   'insertTableRow',
   'setTableRow',

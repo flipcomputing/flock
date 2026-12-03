@@ -48,17 +48,6 @@ function setOwn(object, key, value) {
 
 const typeOf = (types, name) => (Object.hasOwn(types, name) ? types[name] : undefined);
 
-function positionalTypes(types, oldColumns, specs, newColumns) {
-  const result = {};
-  for (const [name, spec] of Object.entries(types)) {
-    if (!oldColumns.includes(name)) setOwn(result, name, spec);
-  }
-  newColumns.forEach((name, i) => {
-    if (specs[i]) setOwn(result, name, specs[i]);
-  });
-  return result;
-}
-
 export function cellFromText(text, spec = null) {
   if (spec?.type) return typedCell(spec, String(text)).value;
   const trimmed = String(text).trim();
@@ -95,7 +84,7 @@ function typeState(spec) {
 export function saveStartData(block) {
   const { columns, rows, types } = startData(block);
   const hasTypes = Object.keys(types).length > 0;
-  if (!rows.length && !hasTypes) return null;
+  if (!columns.length && !rows.length && !hasTypes) return null;
   return {
     columns: [...columns],
     rows: rows.map((row) => [...row]),
@@ -104,7 +93,7 @@ export function saveStartData(block) {
 }
 
 export function loadStartData(block, state) {
-  const columns = Array.isArray(state?.columns) ? state.columns.map(String) : [];
+  const columns = uniqueColumnNames(Array.isArray(state?.columns) ? state.columns.map(String) : []);
   const rows = Array.isArray(state?.rows)
     ? state.rows.map((row) => (Array.isArray(row) ? [...row] : []))
     : [];
@@ -121,21 +110,8 @@ export function loadStartData(block, state) {
   setStartData(block, { columns, rows, types });
 }
 
-function columnItems(block) {
-  const list = block.getInputTargetBlock('COLUMNS');
-  if (!list) return { list: null, items: [] };
-  if (list.type !== 'lists_create_with') return null;
-  const items = list.inputList
-    .filter((input) => input.name?.startsWith('ADD'))
-    .map((input) => input.connection?.targetBlock());
-  if (!items.every((item) => item?.type === 'text')) return null;
-  return { list, items };
-}
-
 export function startColumns(block) {
-  const found = columnItems(block);
-  if (!found) return null;
-  return uniqueColumnNames(found.items.map((item) => item.getFieldValue('TEXT')));
+  return [...startData(block).columns];
 }
 
 export function columnTypeFor(block, name) {
@@ -143,12 +119,11 @@ export function columnTypeFor(block, name) {
 }
 
 export function startColumnSpecs(block) {
-  return startColumns(block)?.map((name) => columnTypeFor(block, name)) ?? null;
+  return startColumns(block).map((name) => columnTypeFor(block, name));
 }
 
 export function startRows(block, columns = startColumns(block)) {
   const data = startData(block);
-  if (!columns) return data.rows.map((row) => [...row]);
   const from = columns.map((name) => data.columns.indexOf(name));
   return data.rows.map((row) => from.map((i) => (i === -1 ? '' : (row[i] ?? ''))));
 }
@@ -199,6 +174,7 @@ function startDataDiff(before, after) {
   }
   const rows = rowsDiff(before.rows, after.rows);
   if (rows) diff.rows = rows;
+  if (diff.columns && after.renames?.length) diff.columns.renames = after.renames;
   return Object.keys(diff).length ? diff : null;
 }
 
@@ -214,7 +190,7 @@ function applyStartDataDiff(block, diff, forward) {
     rows = rows.slice(0, start).concat(copyRows(into), rows.slice(start + out.length));
   }
   setStartData(block, { columns, rows, types });
-  block.updateRowCount_?.();
+  block.updateSummary_?.();
 }
 
 let startDataEventCount = 0;
@@ -240,7 +216,12 @@ class StartDataChange extends Blockly.Events.BlockChange {
 function reversed(diff) {
   const flip = (pair) => pair && { before: pair.after, after: pair.before };
   const result = {};
-  if (diff.columns) result.columns = flip(diff.columns);
+  if (diff.columns) {
+    result.columns = flip(diff.columns);
+    if (diff.columns.renames) {
+      result.columns.renames = diff.columns.renames.map(([from, to]) => [to, from]);
+    }
+  }
   if (diff.types) result.types = flip(diff.types);
   if (diff.rows) {
     result.rows = { start: diff.rows.start, removed: diff.rows.added, added: diff.rows.removed };
@@ -248,16 +229,47 @@ function reversed(diff) {
   return result;
 }
 
-function writeStartData(block, columns, rows, types = startData(block).types) {
+const storedListeners = new Set();
+
+export function onTableDataStored(callback) {
+  storedListeners.add(callback);
+  return () => storedListeners.delete(callback);
+}
+
+export function storeTableData(block, columns, rows) {
+  const data = startData(block);
+  const same =
+    sameList(data.columns, columns) &&
+    data.rows.length === rows.length &&
+    data.rows.every((row, i) => sameRow(row, rows[i]));
+  if (same) return false;
+  block.tableData_ = { columns: [...columns], rows: copyRows(rows), types: data.types };
+  Blockly.Events.disable();
+  try {
+    block.updateSummary_?.();
+  } finally {
+    Blockly.Events.enable();
+  }
+  for (const callback of [...storedListeners]) {
+    try {
+      callback(block);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  return true;
+}
+
+function writeStartData(block, columns, rows, types = startData(block).types, renames = null) {
   const after = { columns: [...columns], rows, types };
-  const diff = startDataDiff(startData(block), after);
+  const diff = startDataDiff(startData(block), { ...after, renames });
   if (!diff) {
     block.tableData_ = after;
     return;
   }
   setStartData(block, after);
   Blockly.Events.fire(new StartDataChange(block, diff));
-  block.updateRowCount_?.();
+  block.updateSummary_?.();
 }
 
 function renamedTypes(types, renames) {
@@ -266,17 +278,9 @@ function renamedTypes(types, renames) {
   );
 }
 
-export function renameStartDataColumns(block, renames) {
-  const data = startData(block);
-  const touched = [...data.columns, ...Object.keys(data.types)].some((name) => renames.has(name));
-  if (!touched) return;
-  const columns = data.columns.map((name) => renames.get(name) ?? name);
-  writeStartData(block, uniqueColumnNames(columns), data.rows, renamedTypes(data.types, renames));
-}
-
 function editable(block) {
   const columns = startColumns(block);
-  return columns ? { columns, rows: startRows(block, columns) } : null;
+  return { columns, rows: startRows(block, columns) };
 }
 
 export function setStartCell(block, row, column, text) {
@@ -333,21 +337,16 @@ export function moveStartRow(block, index, to) {
 }
 
 export function renameStartColumn(block, index, name) {
-  const found = columnItems(block);
-  const item = found?.items[index];
-  if (!item || name === '' || item.getFieldValue('TEXT') === name) return;
   const current = editable(block);
-  const texts = found.items.map((each) => each.getFieldValue('TEXT'));
-  texts[index] = name;
-  const columns = uniqueColumnNames(texts);
-  const old = startData(block).types;
-  const specs = current.columns.map((column) => typeOf(old, column));
-  const types = positionalTypes(old, current.columns, specs, columns);
-  inGroup(() => {
-    writeStartData(block, columns, current.rows, types);
-    item.startDataRenamed_ = name;
-    item.setFieldValue(name, 'TEXT');
-  });
+  const old = current.columns[index];
+  if (old === undefined || name === '' || old === name) return;
+  const others = current.columns.filter((_, i) => i !== index);
+  let unique = name;
+  for (let n = 2; others.includes(unique); n++) unique = `${name} ${n}`;
+  const columns = [...current.columns];
+  columns[index] = unique;
+  const types = renamedTypes(startData(block).types, new Map([[old, unique]]));
+  inGroup(() => writeStartData(block, columns, current.rows, types, [[old, unique]]));
 }
 
 function newColumnName(columns) {
@@ -357,108 +356,46 @@ function newColumnName(columns) {
   return `${base} ${n}`;
 }
 
-function itemState(item) {
-  const state = Blockly.serialization.blocks.save(item, { saveIds: false });
-  return item.isShadow() ? { shadow: state } : { block: state };
-}
-
-function rebuildColumnList(block, list, items) {
-  const input = block.getInput('COLUMNS');
-  const saved =
-    list && Blockly.serialization.blocks.save(list, { addInputBlocks: false, saveIds: false });
-  const state = {
-    ...saved,
-    type: 'lists_create_with',
-    inline: true,
-    extraState: { itemCount: items.length },
-    inputs: Object.fromEntries(items.map((item, i) => [`ADD${i}`, item])),
-  };
-  if (list && !list.isShadow()) list.dispose(false);
-  const created = Blockly.serialization.blocks.append(state, block.workspace, {
-    recordUndo: true,
-  });
-  input.connection.connect(created.outputConnection);
-}
-
-function changeColumns(block, change) {
-  const found = columnItems(block);
-  const current = editable(block);
-  if (!found || !current) return null;
-  const items = found.items.map(itemState);
-  const texts = found.items.map((item) => item.getFieldValue('TEXT'));
-  const old = startData(block).types;
-  const specs = current.columns.map((column) => typeOf(old, column));
-  const result = change({ items, texts, rows: current.rows, columns: current.columns, specs });
-  if (result === false) return null;
-  const columns = uniqueColumnNames(texts);
-  const types = positionalTypes(old, current.columns, specs, columns);
-  inGroup(() => {
-    writeStartData(block, columns, current.rows, types);
-    rebuildColumnList(block, found.list, items);
-  });
-  return result;
-}
-
 export function insertStartColumn(block, index) {
-  return changeColumns(block, ({ items, texts, rows, columns, specs }) => {
-    const name = newColumnName(columns);
-    specs.splice(index, 0, undefined);
-    items.splice(index, 0, { shadow: { type: 'text', fields: { TEXT: name } } });
-    texts.splice(index, 0, name);
-    for (const row of rows) row.splice(index, 0, '');
-    return name;
-  });
+  const { columns, rows } = editable(block);
+  const name = newColumnName(columns);
+  columns.splice(index, 0, name);
+  for (const row of rows) row.splice(index, 0, '');
+  inGroup(() => writeStartData(block, columns, rows));
+  return name;
 }
 
 export function deleteStartColumn(block, index) {
-  return changeColumns(block, ({ items, texts, rows, columns, specs }) => {
-    if (index < 0 || index >= columns.length) return false;
-    items.splice(index, 1);
-    texts.splice(index, 1);
-    specs.splice(index, 1);
-    for (const row of rows) row.splice(index, 1);
-    return columns[index];
-  });
+  const { columns, rows } = editable(block);
+  if (index < 0 || index >= columns.length) return null;
+  const [name] = columns.splice(index, 1);
+  for (const row of rows) row.splice(index, 1);
+  const types = { ...startData(block).types };
+  delete types[name];
+  inGroup(() => writeStartData(block, columns, rows, types));
+  return name;
 }
 
 export function moveStartColumn(block, index, to) {
-  return changeColumns(block, ({ items, texts, rows, columns, specs }) => {
-    if (index < 0 || index >= columns.length || to < 0 || to >= columns.length) return false;
-    const move = (array) => array.splice(to, 0, array.splice(index, 1)[0]);
-    move(items);
-    move(texts);
-    move(specs);
-    rows.forEach(move);
-    return columns[index];
-  });
+  const { columns, rows } = editable(block);
+  if (index < 0 || index >= columns.length || to < 0 || to >= columns.length) return null;
+  const move = (array) => array.splice(to, 0, array.splice(index, 1)[0]);
+  move(columns);
+  rows.forEach(move);
+  inGroup(() => writeStartData(block, columns, rows));
+  return columns[to];
 }
 
 export function saveStartDataSnapshot(block) {
-  const connection = block.getInput('COLUMNS').connection;
-  const list = connection.targetBlock();
-  return {
-    data: structuredClone(startData(block)),
-    shadow: connection.getShadowState(true),
-    list: list && !list.isShadow() ? Blockly.serialization.blocks.save(list) : null,
-  };
+  return structuredClone(startData(block));
 }
 
 export function restoreStartDataSnapshot(block, snapshot) {
-  const connection = block.getInput('COLUMNS').connection;
-  const current = connection.targetBlock();
-  if (current && !current.isShadow()) current.dispose(false);
-  connection.setShadowState(snapshot.shadow);
-  if (snapshot.list) {
-    const list = Blockly.serialization.blocks.append(snapshot.list, block.workspace);
-    connection.connect(list.outputConnection);
-  }
-  setStartData(block, structuredClone(snapshot.data));
-  block.updateRowCount_?.();
+  setStartData(block, structuredClone(snapshot));
+  block.updateSummary_?.();
 }
 
 export function replaceStartData(block, names, textRows) {
-  const found = columnItems(block);
-  if (!found) return null;
   const columns = uniqueColumnNames(names);
   const old = startData(block).types;
   const types = {};
@@ -474,11 +411,7 @@ export function replaceStartData(block, names, textRows) {
     );
     if (added.length) types[spec.name].values = [...spec.values, ...added];
   });
-  const items = columns.map((name) => ({ shadow: { type: 'text', fields: { TEXT: name } } }));
-  inGroup(() => {
-    writeStartData(block, columns, rows, types);
-    rebuildColumnList(block, found.list, items);
-  });
+  inGroup(() => writeStartData(block, columns, rows, types));
   return { columns, rows };
 }
 
@@ -534,4 +467,45 @@ export function configureStartColumn(block, index, settings) {
 
 export function setStartColumnType(block, index, type, currency) {
   return configureStartColumn(block, index, { type, currency });
+}
+
+function convertColumnInput(state) {
+  const input = state.inputs.COLUMNS;
+  delete state.inputs.COLUMNS;
+  if (!Object.keys(state.inputs).length) delete state.inputs;
+  const list = input?.block ?? input?.shadow;
+  const count = list?.type === 'lists_create_with' ? Number(list.extraState?.itemCount ?? 0) : -1;
+  const texts = Array.from({ length: Math.max(count, 0) }, (_, i) => {
+    const item = list.inputs?.[`ADD${i}`];
+    const text = item?.block ?? item?.shadow;
+    return text?.type === 'text' ? String(text.fields?.TEXT ?? '') : null;
+  });
+  const old = state.extraState && typeof state.extraState === 'object' ? state.extraState : {};
+  const oldColumns = Array.isArray(old.columns) ? old.columns.map(String) : [];
+  if (count < 0 || texts.includes(null)) {
+    state.extraState = { ...old, columns: oldColumns, rows: old.rows ?? [] };
+    return;
+  }
+  const columns = uniqueColumnNames(texts);
+  const rows = (Array.isArray(old.rows) ? old.rows : []).map((row) =>
+    columns.map((name) => {
+      const i = oldColumns.indexOf(name);
+      return i === -1 || !Array.isArray(row) ? '' : (row[i] ?? '');
+    })
+  );
+  state.extraState = { ...old, columns, rows };
+}
+
+export function convertTableColumnInputs(json) {
+  const visit = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (node.type === 'table_create' && node.inputs?.COLUMNS) convertColumnInput(node);
+    for (const value of Object.values(node)) visit(value);
+  };
+  visit(json);
+  return json;
 }

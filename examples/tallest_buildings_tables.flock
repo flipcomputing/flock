@@ -17,59 +17,6 @@
                   "id": "tbl-Buildings-0001"
                 }
               },
-              "inputs": {
-                "COLUMNS": {
-                  "block": {
-                    "type": "lists_create_with",
-                    "inline": true,
-                    "extraState": {
-                      "itemCount": 5
-                    },
-                    "inputs": {
-                      "ADD0": {
-                        "shadow": {
-                          "type": "text",
-                          "fields": {
-                            "TEXT": "Name"
-                          }
-                        }
-                      },
-                      "ADD1": {
-                        "shadow": {
-                          "type": "text",
-                          "fields": {
-                            "TEXT": "Height"
-                          }
-                        }
-                      },
-                      "ADD2": {
-                        "shadow": {
-                          "type": "text",
-                          "fields": {
-                            "TEXT": "Started"
-                          }
-                        }
-                      },
-                      "ADD3": {
-                        "shadow": {
-                          "type": "text",
-                          "fields": {
-                            "TEXT": "Completed"
-                          }
-                        }
-                      },
-                      "ADD4": {
-                        "shadow": {
-                          "type": "text",
-                          "fields": {
-                            "TEXT": "Colour"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              },
               "extraState": {
                 "columns": [
                   "Name",
