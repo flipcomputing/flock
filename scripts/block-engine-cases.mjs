@@ -464,6 +464,45 @@ export const cases = {
       { name: 'Scores', id: 'v_Scores', type: 'Table' },
     ],
   },
+  pie_chart: {
+    ...project(
+      ['pie'],
+      [
+        start(
+          {
+            type: 'table_create',
+            fields: { VAR: { id: 'v_Votes' } },
+            inputs: { COLUMNS: list(txt('Pet'), txt('Count')) },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Votes' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Cat'), num(3)) },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Votes' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Dog'), num(1)) },
+          },
+          {
+            type: 'create_pie_chart',
+            fields: {
+              ID_VAR: varRef('pie'),
+              TABLE: { id: 'v_Votes' },
+              LABELS: 'Pet',
+              SIZES: 'Count',
+              COLOURS: '__default__',
+            },
+            inputs: { RADIUS: num(2), THICKNESS: num(0.6), X: num(0), Y: num(1), Z: num(2) },
+          }
+        ),
+      ]
+    ),
+    variables: [
+      { name: 'pie', id: 'v_pie' },
+      { name: 'Votes', id: 'v_Votes', type: 'Table' },
+    ],
+  },
   board_screen: {
     ...project(
       ['board'],

@@ -4,6 +4,12 @@ import { createMesh, getPositionTuple, getVariableInfo } from './generators-util
 import { localVariableIds } from '../blocks/variableScope.js';
 import { startData, startRows } from '../blocks/tableData.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../blocks/boardPlacementOptions.js';
+import {
+  PIE_COUNT_ROWS,
+  PIE_DEFAULT_COLOURS,
+  PIE_RADIUS,
+  PIE_THICKNESS,
+} from '../api/piegeometry.js';
 
 export function registerTablesGenerators(javascriptGenerator) {
   const value = (block, name, fallback) =>
@@ -51,6 +57,20 @@ export function registerTablesGenerators(javascriptGenerator) {
       `width: ${value(block, 'WIDTH', '4')}`,
       `height: ${value(block, 'HEIGHT', '3')}`,
       `rows: ${value(block, 'ROWS', '10')}`,
+      `position: ${getPositionTuple(block)}`,
+    ]);
+  };
+
+  javascriptGenerator.forBlock['create_pie_chart'] = function (block) {
+    const { userVariableName } = getVariableInfo(block, 'TABLE');
+    const field = (name, fallback) => JSON.stringify(block.getFieldValue(name) ?? fallback);
+    return createMesh(block, 'PieChart', [
+      `table: ${JSON.stringify(userVariableName)}`,
+      `labels: ${field('LABELS', '')}`,
+      `sizes: ${field('SIZES', PIE_COUNT_ROWS)}`,
+      `colours: ${field('COLOURS', PIE_DEFAULT_COLOURS)}`,
+      `radius: ${value(block, 'RADIUS', String(PIE_RADIUS))}`,
+      `thickness: ${value(block, 'THICKNESS', String(PIE_THICKNESS))}`,
       `position: ${getPositionTuple(block)}`,
     ]);
   };

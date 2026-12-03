@@ -75,7 +75,7 @@ function boardData(board) {
   };
 }
 
-function meshRect(mesh) {
+export function meshRect(mesh) {
   const scene = flock?.scene;
   const camera = scene?.activeCamera;
   const engine = scene?.getEngine();

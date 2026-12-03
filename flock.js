@@ -40,6 +40,7 @@ import * as math from './api/math';
 import * as sensing from './api/sensing';
 import * as tables from './api/tables';
 import * as boards from './api/boards.js';
+import * as charts from './api/charts.js';
 import * as sandbox from './runtime/sandbox.js';
 import * as blockEngine from './runtime/engine/run.js';
 import * as readiness from './runtime/readiness.js';
@@ -88,6 +89,7 @@ const flockModules = [
   sensing,
   tables,
   boards,
+  charts,
   sandbox,
   blockEngine,
   readiness,
@@ -225,6 +227,7 @@ export const flock = {
   ...math.flockMath,
   ...tables.flockTables,
   ...boards.flockBoards,
+  ...charts.flockCharts,
   ...sandbox.flockSandbox,
   ...blockEngine.flockEngine,
   ...readiness.flockReadiness,

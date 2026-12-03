@@ -137,6 +137,16 @@ const AVAILABLE_SUITES = [
     pattern: '@boards',
   },
   {
+    id: 'charts',
+    name: 'Pie Chart Tests',
+    pattern: '@charts',
+  },
+  {
+    id: 'piegeometry',
+    name: 'Pie Geometry Tests',
+    pattern: '@piegeometry',
+  },
+  {
     id: 'terrain',
     name: 'Terrain From Table Tests',
     pattern: '@terrain',

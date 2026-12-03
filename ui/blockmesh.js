@@ -98,6 +98,9 @@ const LATE_BOUND_CREATE_TYPES = new Set([
   'create_3d_text',
 ]);
 
+const PIE_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS']);
+const PIE_CHANGES = new Set([...PIE_FIELDS, 'RADIUS', 'THICKNESS']);
+
 const LINE_CHANGES = new Set([
   'COLOR',
   'WIDTH',
@@ -706,6 +709,18 @@ export function readLineFromBlock(block, current = null) {
     width: literalWidth ? readNumberOrList(block, 'WIDTH', 0.1) : (current?.widths ?? 0.1),
     ...Object.fromEntries(lineBlockOptions(block)),
   });
+}
+
+export function readPieFromBlock(block) {
+  return {
+    table: block.getField('TABLE')?.getText() ?? '',
+    data: tableStartData(block) ?? { columns: [], rows: [] },
+    labels: block.getFieldValue('LABELS'),
+    sizes: block.getFieldValue('SIZES'),
+    colours: block.getFieldValue('COLOURS'),
+    radius: readNumberInput(block, 'RADIUS', 2),
+    thickness: readNumberInput(block, 'THICKNESS', 0.6),
+  };
 }
 
 // Reads a colour from an input's target block, falling back to the shadow's value when present.
@@ -1459,6 +1474,15 @@ function handlePrimitiveGeometryChange(mesh, block, changed) {
     case 'create_line': {
       if (LINE_CHANGES.has(changed)) {
         flock.setLineShape(mesh, readLineFromBlock(block, mesh.metadata.line));
+        repositionPrimitiveFromBlock();
+      }
+      break;
+    }
+
+    case 'create_pie_chart': {
+      if (PIE_CHANGES.has(changed)) {
+        flock.setPieChartShape(mesh, readPieFromBlock(block));
+        if (changed === 'RADIUS' || changed === 'THICKNESS') mesh.scaling.set(1, 1, 1);
         repositionPrimitiveFromBlock();
       }
       break;
@@ -2294,6 +2318,8 @@ export function updateMeshFromBlock(meshesOrMesh, block, changeEvent) {
     } else if (block.type === 'create_freeform' && changeEvent.name === 'ROUNDING') {
       changed = 'ROUNDING';
     } else if (block.type === 'create_line' && LINE_CHANGES.has(changeEvent.name)) {
+      changed = changeEvent.name;
+    } else if (block.type === 'create_pie_chart' && PIE_FIELDS.has(changeEvent.name)) {
       changed = changeEvent.name;
     } else if (
       CAMERA_BLOCK_TYPES.has(block.type) &&

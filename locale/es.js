@@ -398,6 +398,8 @@ export default {
   say: 'decir %1 por %2 s %3 \ntexto %4 en: %5 alfa %6 tamaño %7 %8 %9', // human
   table_create: 'crear tabla %1 %2 %3', // ai
   create_board: 'añadir tablero %1 que muestra %2 %3 ancho: %4 alto: %5 filas: %6 \n%10 x: %7 y: %8 z: %9', // ai
+  create_pie_chart:
+    'añadir gráfico circular %1 que muestra %2 etiquetas: %3 tamaños: %4 colores: %5 \nradio: %6 grosor: %7 %11 x: %8 y: %9 z: %10', // ai
   table_add_row: 'añadir fila a %1 %2 %3 %4 %5', // ai
   table_add_row_end_option: 'al final', // ai
   table_add_row_at_option: 'en la fila', // ai
@@ -1497,6 +1499,12 @@ export default {
   board_no_columns: 'Esta tabla no tiene columnas.', // ai
   board_placement_world: 'en el mundo', // ai
   board_placement_screen: 'fijo en la pantalla', // ai
+  create_pie_chart_tooltip:
+    'Añade un gráfico circular 3D de una tabla. Cada etiqueta tiene una porción, según una columna de números o contando filas. Cambia cuando cambia la tabla.', // ai
+  pie_count_rows: 'contar filas', // ai
+  pie_default_colours: 'predeterminados', // ai
+  pie_count_heading: 'Cantidad', // ai
+  pie_percent_heading: 'Porcentaje', // ai
   table_create_tooltip:
     'Crea una tabla con estos nombres de columna. Si la vuelves a crear, se vacía.', // ai
   table_add_row_tooltip:

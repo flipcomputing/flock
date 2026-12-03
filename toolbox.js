@@ -5,6 +5,7 @@ import { newerObjectName, recentObjectNames } from './blocks/variableNames.js';
 import { getPlaceOnGroundEnabled, onControlPreferenceChange } from './ui/controlPreferences.js';
 import { isFeatureEnabled } from './main/features.js';
 import { translate } from './main/translation.js';
+import { pieColumnDefaults } from './api/piegeometry.js';
 
 export const categoryColours = {
   Events: 5,
@@ -4675,6 +4676,19 @@ export function tableFlyoutBlocks(
         Z: numberShadow(0),
         SCREEN_X: numberShadow(20),
         SCREEN_Y: numberShadow(20),
+      },
+    },
+    {
+      kind: 'block',
+      type: 'create_pie_chart',
+      keyword: 'chart',
+      fields: { TABLE, ...pieColumnDefaults(specs) },
+      inputs: {
+        RADIUS: numberShadow(2),
+        THICKNESS: numberShadow(0.6),
+        X: numberShadow(0),
+        Y: numberShadow(0),
+        Z: numberShadow(0),
       },
     },
   ];

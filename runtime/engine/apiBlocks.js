@@ -17,6 +17,12 @@ import { normaliseColourInput } from '../../blocks/colourvalidation.js';
 import { CUBE_FACES } from '../../api/freeformgeometry.js';
 import { lineBlockOptions } from '../../blocks/lineOptions.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../../blocks/boardPlacementOptions.js';
+import {
+  PIE_COUNT_ROWS,
+  PIE_DEFAULT_COLOURS,
+  PIE_RADIUS,
+  PIE_THICKNESS,
+} from '../../api/piegeometry.js';
 
 const { variable, input, constant, field, flag, name, object, list } = arg;
 
@@ -1129,6 +1135,17 @@ export function registerApiExecutors(map) {
       target.set(f, c.apiCall('createBoard', [boardId, options.build(vals, f)]))
     );
   });
+  define('create_pie_chart', (block, c) =>
+    createMesh('createPieChart', [
+      opt.constant('table', c.variableName(block.getFieldValue('TABLE'))),
+      opt.constant('labels', block.getFieldValue('LABELS') ?? ''),
+      opt.constant('sizes', block.getFieldValue('SIZES') ?? PIE_COUNT_ROWS),
+      opt.constant('colours', block.getFieldValue('COLOURS') ?? PIE_DEFAULT_COLOURS),
+      opt.input('radius', 'RADIUS', PIE_RADIUS),
+      opt.input('thickness', 'THICKNESS', PIE_THICKNESS),
+      opt.tuple('position'),
+    ])(block, c)
+  );
   define('table_add_row', (block, c) =>
     block.getFieldValue('POSITION') === 'ROW'
       ? callApi(block, c, 'insertTableRow', [table, input('ROW', 1), input('VALUES', [])])

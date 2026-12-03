@@ -393,6 +393,21 @@ function textLetterColors(mesh, colorInput) {
   return raw.every((c) => typeof c === 'string') ? raw : null;
 }
 
+function normalizeColorInput(input) {
+  if (Array.isArray(input)) return input;
+  if (typeof input === 'string') {
+    const trimmed = input.trim();
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        return JSON.parse(trimmed.replace(/'/g, '"'));
+      } catch {
+        return input;
+      }
+    }
+  }
+  return input;
+}
+
 export const flockMaterial = {
   // The floating billboard plane created by say(), or a plane using a say GUI
   // texture. These helpers must never take part in tint/highlight/glow.
@@ -999,6 +1014,8 @@ export const flockMaterial = {
       return;
     }
 
+    if (flock._applyPieColours?.(mesh, normalizeColorInput(color))) return;
+
     if (flock._applyTextLetterColors(mesh, color)) {
       if (mesh.metadata?.glow) flock.glowMesh(mesh);
       return;
@@ -1045,21 +1062,6 @@ export const flockMaterial = {
     }
 
     if (mesh.metadata?.sharedMaterial) flock.ensureUniqueMaterial(mesh);
-
-    const normalizeColorInput = (input) => {
-      if (Array.isArray(input)) return input;
-      if (typeof input === 'string') {
-        const trimmed = input.trim();
-        if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-          try {
-            return JSON.parse(trimmed.replace(/'/g, '"'));
-          } catch {
-            return input;
-          }
-        }
-      }
-      return input;
-    };
 
     const normalizedColor = normalizeColorInput(color);
     const colors = Array.isArray(normalizedColor) ? normalizedColor : [normalizedColor];
@@ -2284,6 +2286,7 @@ export const flockMaterial = {
     const applyColor = opts.applyColor ?? true;
     if (!applyColor || !rootMesh || !colorInput) return rootMesh;
     if (flock.isLine(rootMesh)) return rootMesh;
+    if (flock._applyPieColours?.(rootMesh, normalizeColorInput(colorInput))) return rootMesh;
     if (flock._applyTextLetterColors(rootMesh, colorInput, opts)) return rootMesh;
     flock._claimLinked?.(rootMesh, 'colour');
 

@@ -458,6 +458,8 @@ export default {
   say: 'say %1 for %2 s %3 \ntext: %4 on: %5 alpha: %6 size: %7 %8 %9',
   table_create: 'create table %1 %2 %3',
   create_board: 'add board %1 showing %2 %3 width: %4 height: %5 rows: %6 \n%10 x: %7 y: %8 z: %9',
+  create_pie_chart:
+    'add pie chart %1 showing %2 labels: %3 sizes: %4 colors: %5 \nradius: %6 thickness: %7 %11 x: %8 y: %9 z: %10',
   table_add_row: 'add row to %1 %2 %3 %4 %5',
   table_add_row_end_option: 'at end',
   table_add_row_at_option: 'at row',
@@ -1604,6 +1606,12 @@ export default {
   board_no_columns: 'This table has no columns.',
   board_placement_world: 'in the world',
   board_placement_screen: 'fixed on screen',
+  create_pie_chart_tooltip:
+    'Add a 3D pie chart of a table. Each label gets one slice, sized by a number column or by counting rows. It changes when the table changes.',
+  pie_count_rows: 'count rows',
+  pie_default_colours: 'default',
+  pie_count_heading: 'Count',
+  pie_percent_heading: 'Percent',
   table_add_row_tooltip:
     'Add a row at the end of the table, or at a row number. The rows from that number move down by one. Give one value for each column, in column order. The first row is row 1.',
   table_get_value_tooltip: 'The value in one cell of the table. The first row is row 1.',

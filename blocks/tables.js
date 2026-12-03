@@ -3,12 +3,19 @@ import { loops } from 'blockly/blocks';
 import '@blockly/field-date';
 import './fieldTimes.js';
 import { DEFAULT_EMOJI } from './fieldEmoji.js';
-import { addDoMutatorWithToggleBehavior, getHelpUrlFor, registerBlockHandler } from './blocks.js';
+import {
+  addDoMutatorWithToggleBehavior,
+  getHelpUrlFor,
+  handleBlockChange,
+  registerBlockHandler,
+} from './blocks.js';
 import { addInitialTransformRows } from './initialTransformRows.js';
 import { addBoardPlacement, addPlacementOption, handleBoardBlockEvent } from './boardPlacement.js';
 import { nextVariableName } from './variableNames.js';
 import { translate, getTooltip } from '../main/translation.js';
 import { normaliseDate, normaliseMoney, uniqueColumnNames } from '../api/tables.js';
+import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, pieColumnDefaults } from '../api/piegeometry.js';
+import { isProjectLoading } from '../main/projectLoading.js';
 import {
   CURRENCIES,
   columnTypeFor,
@@ -100,6 +107,7 @@ Blockly.fieldRegistry.register(TABLE_FIELD, FieldTableVariable);
 export const TABLE_COLUMN_MENU = 'table_column_menu';
 const TABLE_ADD_COLUMN = 'table_add_column';
 const COLUMN_FIELD = 'field_table_column';
+const CHART_COLUMN_FIELD = 'field_table_chart_column';
 
 const sameName = (a, b) => a?.toLowerCase() === b?.toLowerCase();
 
@@ -229,10 +237,14 @@ class FieldTableColumn extends Blockly.FieldDropdown {
     return new FieldTableColumn(options.value);
   }
 
+  columnOwner() {
+    return this.getSourceBlock()?.getParent();
+  }
+
   columnOptions() {
     const menu = this.getSourceBlock();
     const workspace = menu?.isInFlyout ? menu.workspace.targetWorkspace : menu?.workspace;
-    const columns = menu ? tableColumns(workspace, columnTableName(menu.getParent())) : [];
+    const columns = menu ? tableColumns(workspace, columnTableName(this.columnOwner())) : [];
     for (const extra of [this.candidate, this.getValue()]) {
       if (extra && !columns.includes(extra)) columns.push(extra);
     }
@@ -250,6 +262,65 @@ class FieldTableColumn extends Blockly.FieldDropdown {
 }
 
 Blockly.fieldRegistry.register(COLUMN_FIELD, FieldTableColumn);
+
+class FieldChartColumn extends FieldTableColumn {
+  constructor(value, special = null) {
+    super();
+    this.special = special;
+    if (value) this.setValue(value);
+  }
+
+  static fromJson(options) {
+    return new FieldChartColumn(options.value, options.special ?? null);
+  }
+
+  columnOwner() {
+    return this.getSourceBlock();
+  }
+
+  columnOptions() {
+    const options = super.columnOptions().filter(([, value]) => value !== this.special?.value);
+    if (!this.special) return options;
+    const item = [translate(this.special.label), this.special.value];
+    return this.special.first ? [item, ...options] : [...options, item];
+  }
+}
+
+Blockly.fieldRegistry.register(CHART_COLUMN_FIELD, FieldChartColumn);
+
+export const PIE_CHART_TYPE = 'create_pie_chart';
+const PIE_COLUMN_FIELDS = ['LABELS', 'SIZES', 'COLOURS'];
+
+function fillPieColumns(block) {
+  const workspace = block.isInFlyout ? block.workspace.targetWorkspace : block.workspace;
+  const { columns, specs } = tableColumnInfo(workspace, block.getField('TABLE')?.getText());
+  if (!columns.length) return;
+  const defaults = pieColumnDefaults(columns.map((name) => specs.get(name) ?? { name }));
+  const special = { SIZES: PIE_COUNT_ROWS, COLOURS: PIE_DEFAULT_COLOURS };
+  for (const name of PIE_COLUMN_FIELDS) {
+    const value = block.getFieldValue(name);
+    if (value === special[name] || columns.includes(value)) continue;
+    block.setFieldValue(defaults[name], name);
+  }
+}
+
+function handlePieChartEvent(block, event) {
+  const tableChanged =
+    event.type === Blockly.Events.BLOCK_CHANGE &&
+    event.blockId === block.id &&
+    event.element === 'field' &&
+    event.name === 'TABLE';
+  if (tableChanged && event.recordUndo && !isProjectLoading()) {
+    const previousGroup = Blockly.Events.getGroup();
+    Blockly.Events.setGroup(event.group || true);
+    try {
+      fillPieColumns(block);
+    } finally {
+      Blockly.Events.setGroup(previousGroup || false);
+    }
+  }
+  handleBlockChange(block, event, 'pie');
+}
 
 const COLUMN_WARNING = 'table-column';
 const COLUMN_BLOCKS = [
@@ -480,6 +551,13 @@ function setColumnMenus(workspace, tableName, renames) {
     if (!sameName(columnTableName(menu.getParent()), tableName)) continue;
     menu.setFieldValue(renamed, 'COLUMN');
   }
+  for (const chart of workspace.getBlocksByType(PIE_CHART_TYPE, false)) {
+    if (!sameName(columnTableName(chart), tableName)) continue;
+    for (const name of PIE_COLUMN_FIELDS) {
+      const renamed = renames.get(chart.getFieldValue(name));
+      if (renamed !== undefined) chart.setFieldValue(renamed, name);
+    }
+  }
 }
 
 export function installTableColumnRenames(workspace) {
@@ -633,6 +711,41 @@ export function defineTableBlocks() {
       addDoMutatorWithToggleBehavior(this);
       addInitialTransformRows(this);
       addPlacementOption(this);
+    }
+  );
+
+  defineTableBlock(
+    PIE_CHART_TYPE,
+    (block) => ({
+      args0: [
+        { type: 'field_variable', name: 'ID_VAR', variable: nextVariableName(block, 'pie') },
+        tableField(),
+        { type: CHART_COLUMN_FIELD, name: 'LABELS' },
+        {
+          type: CHART_COLUMN_FIELD,
+          name: 'SIZES',
+          special: { value: PIE_COUNT_ROWS, label: 'pie_count_rows' },
+        },
+        {
+          type: CHART_COLUMN_FIELD,
+          name: 'COLOURS',
+          value: PIE_DEFAULT_COLOURS,
+          special: { value: PIE_DEFAULT_COLOURS, label: 'pie_default_colours', first: true },
+        },
+        { type: 'input_value', name: 'RADIUS', check: 'Number' },
+        { type: 'input_value', name: 'THICKNESS', check: 'Number' },
+        { type: 'input_value', name: 'X', check: 'Number' },
+        { type: 'input_value', name: 'Y', check: 'Number' },
+        { type: 'input_value', name: 'Z', check: 'Number' },
+        { type: 'field_pick_position', name: 'PICK_POSITION' },
+      ],
+      previousStatement: null,
+      nextStatement: null,
+    }),
+    function () {
+      registerBlockHandler(this, (changeEvent) => handlePieChartEvent(this, changeEvent));
+      addDoMutatorWithToggleBehavior(this);
+      addInitialTransformRows(this);
     }
   );
 

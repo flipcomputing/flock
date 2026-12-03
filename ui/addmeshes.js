@@ -17,6 +17,7 @@ import {
   hasComputedValue,
   mapSourceFromBlock,
   readLineFromBlock,
+  readPieFromBlock,
 } from './blockmesh.js';
 
 export function createMeshOnCanvas(block) {
@@ -49,6 +50,7 @@ export function createMeshOnCanvas(block) {
     'create_wedge',
     'create_freeform',
     'create_line',
+    'create_pie_chart',
     'create_donut',
     'create_ring',
     'create_plane',
@@ -723,6 +725,13 @@ function createShapeInternal(block) {
       });
       break;
     }
+
+    case 'create_pie_chart':
+      newMesh = flock.createPieChart(`pie__${block.id}`, {
+        ...readPieFromBlock(block),
+        position: [position.x, position.y, position.z],
+      });
+      break;
 
     case 'create_donut':
       ({ colorOrMaterial: color, alpha } = resolveColorOrMaterial('#ff0000'));

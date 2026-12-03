@@ -1,0 +1,214 @@
+import { expect } from 'chai';
+import * as Blockly from 'blockly';
+import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
+import { defineTableBlocks } from '../blocks/tables.js';
+import { PIE_COUNT_ROWS, PIE_PALETTE } from '../api/piegeometry.js';
+
+const number = (NUM) => ({ shadow: { type: 'math_number', fields: { NUM } } });
+
+const project = (...stack) => ({
+  blocks: {
+    languageVersion: 0,
+    blocks: [
+      {
+        type: 'start',
+        inputs: {
+          DO: { block: stack.reduceRight((next, b) => ({ ...b, next: { block: next } })) },
+        },
+      },
+    ],
+  },
+});
+
+export function runChartsTests(flock) {
+  describe('Pie charts @charts', function () {
+    this.timeout(20000);
+    let made;
+
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
+    const labels = (mesh) => mesh.getChildMeshes(false).filter((child) => child.metadata?.pieLabel);
+    const twin = (mesh) => document.querySelector(`[data-flock-twin="pie:${mesh.uniqueId}"]`);
+    const firstColour = (mesh) => {
+      const data = mesh.getVerticesData(flock.BABYLON.VertexBuffer.ColorKind);
+      return [data[0], data[1], data[2]].map((v) => Math.round(v * 255));
+    };
+    const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const pie = (options) => {
+      const name = flock.createPieChart(`pie${made.length}`, {
+        table: 'Votes',
+        labels: 'Pet',
+        sizes: 'Count',
+        ...options,
+      });
+      const mesh = flock.scene.getMeshByName(name);
+      made.push(mesh);
+      return mesh;
+    };
+
+    beforeEach(function () {
+      made = [];
+      flock.tables = new Map();
+      flock.createTable('Votes', ['Pet', 'Count', 'Colour'], [], { Colour: { type: 'color' } });
+      flock.addTableRow('Votes', ['Cat', 3, '#ff0000']);
+      flock.addTableRow('Votes', ['Dog', 1, '#0000ff']);
+    });
+
+    afterEach(function () {
+      for (const mesh of made) if (!mesh.isDisposed()) flock.disposeMesh(mesh);
+    });
+
+    it('builds one mesh with a label for each slice', function () {
+      const mesh = pie();
+      expect(flock.isPieChart(mesh)).to.equal(true);
+      expect(labels(mesh)).to.have.length(2);
+      expect(firstColour(mesh)).to.deep.equal(rgb(PIE_PALETTE[0]));
+    });
+
+    it('stands on its base at the given position', function () {
+      const mesh = pie({ radius: 1, position: [0, 0, 0] });
+      mesh.computeWorldMatrix(true);
+      mesh.refreshBoundingInfo();
+      const box = mesh.getBoundingInfo().boundingBox;
+      expect(box.minimumWorld.y).to.be.closeTo(0, 1e-6);
+      expect(box.maximumWorld.y).to.be.closeTo(2, 1e-6);
+    });
+
+    it('colours slices from a colour column', function () {
+      const mesh = pie({ colours: 'Colour' });
+      expect(firstColour(mesh)).to.deep.equal([255, 0, 0]);
+    });
+
+    it('lists label, size and percent in the screen reader table', function () {
+      const mesh = pie();
+      const rows = [...twin(mesh).querySelectorAll('tbody tr')].map((row) =>
+        [...row.querySelectorAll('td')].map((cell) => cell.textContent)
+      );
+      expect(rows).to.deep.equal([
+        ['Cat', '3', '75%'],
+        ['Dog', '1', '25%'],
+      ]);
+    });
+
+    it('follows the table when rows change', async function () {
+      const mesh = pie({ sizes: PIE_COUNT_ROWS });
+      flock.addTableRow('Votes', ['Fish', 2, '#00ff00']);
+      await settle();
+      expect(labels(mesh)).to.have.length(3);
+    });
+
+    it('keeps colours set by code when the table changes', async function () {
+      const mesh = pie();
+      flock.changeColorMesh(mesh, ['#00ff00', '#0000ff']);
+      expect(firstColour(mesh)).to.deep.equal([0, 255, 0]);
+      flock.addTableRow('Votes', ['Fish', 2, '#ffffff']);
+      await settle();
+      expect(labels(mesh)).to.have.length(3);
+      expect(firstColour(mesh)).to.deep.equal([0, 255, 0]);
+      expect(labels(mesh).every((label) => label.material?.diffuseTexture)).to.equal(true);
+    });
+
+    it('reads colour lists written as text', function () {
+      const mesh = pie();
+      flock.changeColorMesh(mesh, "['#00ff00', '#0000ff']");
+      expect(firstColour(mesh)).to.deep.equal([0, 255, 0]);
+    });
+
+    it('clears an earlier tint when slice colours are set', function () {
+      const mesh = pie();
+      mesh.material.diffuseColor = flock.BABYLON.Color3.Red();
+      flock.changeColorMesh(mesh, '#00ff00');
+      expect(mesh.material.diffuseColor.asArray()).to.deep.equal([1, 1, 1]);
+    });
+
+    it('keeps following the live table after the shape is rebuilt', async function () {
+      const mesh = pie({ data: { columns: ['Pet', 'Count'], rows: [['Start', 1]] } });
+      expect(labels(mesh)).to.have.length(2);
+      flock.setPieChartShape(mesh, {
+        radius: 3,
+        data: { columns: ['Pet', 'Count'], rows: [['Start', 1]] },
+      });
+      flock.addTableRow('Votes', ['Fish', 2, '#00ff00']);
+      await settle();
+      expect(labels(mesh)).to.have.length(3);
+    });
+
+    it('shows an empty disc with no labels when nothing can be drawn', function () {
+      const mesh = pie({ labels: 'Missing' });
+      expect(labels(mesh)).to.have.length(0);
+      expect(mesh.getTotalVertices()).to.be.greaterThan(0);
+    });
+
+    describe('memory', function () {
+      const counts = () => ({
+        meshes: flock.scene.meshes.length,
+        nodes: flock.scene.transformNodes.length,
+        materials: flock.scene.materials.length,
+        textures: flock.scene.textures.length,
+        geometries: flock.scene.geometries.length,
+      });
+
+      it('frees label materials and textures when the data changes', async function () {
+        const mesh = pie();
+        const before = counts();
+        for (let i = 0; i < 30; i++) {
+          flock.setPieChartShape(mesh, { radius: 2 + (i % 3) });
+        }
+        expect(counts()).to.deep.equal(before);
+      });
+
+      for (const [how, dispose] of [
+        ['disposeMesh', (mesh) => flock.disposeMesh(mesh)],
+        ['mesh.dispose', (mesh) => mesh.dispose()],
+      ]) {
+        it(`frees everything after ${how}`, function () {
+          const before = counts();
+          const mesh = pie();
+          flock.changeColorMesh(mesh, ['#00ff00', '#0000ff']);
+          dispose(mesh);
+          expect(counts()).to.deep.equal(before);
+        });
+      }
+    });
+
+    it('removes its labels and screen reader table when disposed', function () {
+      const mesh = pie();
+      const id = `pie:${mesh.uniqueId}`;
+      const parts = labels(mesh);
+      flock.disposeMesh(mesh);
+      expect(parts.every((label) => label.isDisposed())).to.equal(true);
+      expect(document.querySelector(`[data-flock-twin="${id}"]`)).to.equal(null);
+    });
+
+    describe('block', function () {
+      before(function () {
+        if (!Blockly.Blocks.create_pie_chart) defineTableBlocks();
+      });
+
+      it('generates a pie chart for the table and columns in the block', function () {
+        const code = compileFlockProject(
+          project({
+            type: 'create_pie_chart',
+            fields: {
+              ID_VAR: { name: 'pie' },
+              TABLE: { name: 'Votes' },
+              LABELS: 'Pet',
+              SIZES: PIE_COUNT_ROWS,
+              COLOURS: 'Colour',
+            },
+            inputs: {
+              RADIUS: number(3),
+              THICKNESS: number(0.5),
+              X: number(1),
+              Y: number(2),
+              Z: number(3),
+            },
+          })
+        );
+        expect(code).to.match(
+          /pie = createPieChart\("pie__[^"]+", \{ table: "Votes", labels: "Pet", sizes: "__count_rows__", colours: "Colour", radius: 3, thickness: 0\.5, position: \[1, 2, 3\]/
+        );
+        expect(() => flock.prepareUserCode(code)).not.to.throw();
+      });
+    });
+  });
+}
