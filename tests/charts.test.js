@@ -3,6 +3,8 @@ import * as Blockly from 'blockly';
 import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { defineTableBlocks } from '../blocks/tables.js';
 import { PIE_COUNT_ROWS, PIE_PALETTE } from '../api/piegeometry.js';
+import { setStartCell, startData } from '../blocks/tableData.js';
+import { installTableLiveSync, mirrorStartRows } from '../ui/tableLiveSync.js';
 
 const number = (NUM) => ({ shadow: { type: 'math_number', fields: { NUM } } });
 
@@ -220,6 +222,123 @@ export function runChartsTests(flock) {
       flock.disposeMesh(mesh);
       expect(parts.every((label) => label.isDisposed())).to.equal(true);
       expect(document.querySelector(`[data-flock-twin="${id}"]`)).to.equal(null);
+    });
+
+    describe('grid edits', function () {
+      const rows = () => flock.tables.get('Votes').rows;
+      const columns = ['Pet', 'Count', 'Colour'];
+
+      it('sets changed rows in the live table', function () {
+        mirrorStartRows(flock, 'Votes', columns, {
+          start: 1,
+          removed: [['Dog', 1, '#0000ff']],
+          added: [['Dog', 4, '#0000ff']],
+        });
+        expect(rows()).to.deep.equal([
+          ['Cat', 3, '#ff0000'],
+          ['Dog', 4, '#0000ff'],
+        ]);
+      });
+
+      it('inserts and deletes rows, matching columns by name', function () {
+        mirrorStartRows(flock, 'Votes', ['Count', 'Pet'], {
+          start: 1,
+          removed: [],
+          added: [[2, 'Fish']],
+        });
+        expect(rows()[1]).to.deep.equal(['Fish', 2, '']);
+        mirrorStartRows(flock, 'Votes', columns, { start: 0, removed: [['Cat']], added: [] });
+        expect(rows().map((row) => row[0])).to.deep.equal(['Fish', 'Dog']);
+      });
+
+      it('leaves the live table alone when the row is beyond it', function () {
+        expect(
+          mirrorStartRows(flock, 'Votes', columns, { start: 5, removed: [], added: [['X']] })
+        ).to.equal(false);
+        expect(
+          mirrorStartRows(flock, 'Missing', columns, { start: 0, removed: [], added: [] })
+        ).to.equal(false);
+        expect(rows()).to.have.length(2);
+      });
+
+      const withGrid = async (test) => {
+        if (!Blockly.Blocks.table_create) defineTableBlocks();
+        const workspace = new Blockly.Workspace();
+        try {
+          installTableLiveSync(workspace);
+          const creator = Blockly.serialization.blocks.append(
+            {
+              type: 'table_create',
+              fields: { VAR: { name: 'Votes', type: 'Table' } },
+              extraState: {
+                columns,
+                rows: [
+                  ['Cat', 3, '#ff0000'],
+                  ['Dog', 1, '#0000ff'],
+                ],
+              },
+              inputs: {
+                COLUMNS: {
+                  block: {
+                    type: 'lists_create_with',
+                    extraState: { itemCount: 3 },
+                    inputs: Object.fromEntries(
+                      columns.map((name, i) => [
+                        `ADD${i}`,
+                        { block: { type: 'text', fields: { TEXT: name } } },
+                      ])
+                    ),
+                  },
+                },
+              },
+            },
+            workspace
+          );
+          await settle();
+          workspace.clearUndo();
+          await test(workspace, creator);
+        } finally {
+          workspace.dispose();
+        }
+      };
+      const twinCells = (mesh) =>
+        [...twin(mesh).querySelectorAll('tbody td')].map((td) => td.textContent);
+
+      it('updates a pie when a cell is edited in the grid', async function () {
+        await withGrid(async (workspace, creator) => {
+          const mesh = pie();
+          setStartCell(creator, 1, 0, 'Fish');
+          await settle();
+          expect(rows()[1][0]).to.equal('Fish');
+          expect(twinCells(mesh)).to.include('Fish');
+        });
+      });
+
+      it('restores the live table and pie when a grid edit is undone and redone', async function () {
+        await withGrid(async (workspace, creator) => {
+          const mesh = pie();
+          setStartCell(creator, 1, 0, 'Fish');
+          await settle();
+          workspace.undo(false);
+          await settle();
+          expect(startData(creator).rows[1][0]).to.equal('Dog');
+          expect(rows()[1][0]).to.equal('Dog');
+          expect(twinCells(mesh)).to.include('Dog');
+          workspace.undo(true);
+          await settle();
+          expect(rows()[1][0]).to.equal('Fish');
+          expect(twinCells(mesh)).to.include('Fish');
+        });
+      });
+
+      it('applies the last of several queued edits to the same cell', async function () {
+        await withGrid(async (workspace, creator) => {
+          setStartCell(creator, 1, 0, 'Fo');
+          setStartCell(creator, 1, 0, 'Fox');
+          await settle();
+          expect(rows()[1][0]).to.equal('Fox');
+        });
+      });
     });
 
     describe('block', function () {

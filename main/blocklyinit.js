@@ -51,6 +51,7 @@ import {
   installTableValueWarnings,
   tableColumnInfo,
 } from '../blocks/tables.js';
+import { installTableLiveSync } from '../ui/tableLiveSync.js';
 import { defineUnknownBlock } from '../blocks/unknownBlock.js';
 import { localVariableIds, unavailableVariableUses } from '../blocks/variableScope.js';
 import { handleRecentObjectEvent } from '../blocks/variableNames.js';
@@ -2652,6 +2653,7 @@ export function createBlocklyWorkspace() {
   installTableColumnRenames(workspace);
   installTableColumnWarnings(workspace);
   installTableValueWarnings(workspace);
+  installTableLiveSync(workspace);
 
   (function wireToolboxSearchArrowDown() {
     const host = workspace.getInjectionDiv?.() || document;
