@@ -138,6 +138,49 @@ export function runChartsTests(flock) {
       expect(mesh.getTotalVertices()).to.be.greaterThan(0);
     });
 
+    it('keeps a chart’s labels equal on screen, smaller when the chart is far away', async function () {
+      const camera = flock.scene.activeCamera;
+      if (!camera) this.skip();
+      const nextFrames = () =>
+        new Promise((resolve) => {
+          let left = 10;
+          const observer = flock.scene.onAfterRenderObservable.add(() => {
+            if (--left > 0) return;
+            flock.scene.onAfterRenderObservable.remove(observer);
+            resolve();
+          });
+          setTimeout(resolve, 1000);
+        });
+      const mesh = pie();
+      mesh.rotationQuaternion = flock.BABYLON.Quaternion.RotationAxis(
+        flock.BABYLON.Axis.Y,
+        Math.PI / 3
+      );
+      const forward = camera.getForwardRay().direction;
+      const view = new flock.BABYLON.Vector3();
+      const onScreen = (label) => {
+        flock.BABYLON.Vector3.TransformCoordinatesToRef(
+          label.getAbsolutePosition(),
+          camera.getViewMatrix(),
+          view
+        );
+        return label.scaling.y / view.z;
+      };
+      const sizesAt = async (distance) => {
+        mesh.position.copyFrom(camera.globalPosition.add(forward.scale(distance)));
+        mesh.computeWorldMatrix(true);
+        await nextFrames();
+        return labels(mesh).map(onScreen);
+      };
+      const close = await sizesAt(5);
+      close.forEach((size) => expect(size / close[0]).to.be.closeTo(1, 1e-2));
+      expect(new Set(labels(mesh).map((label) => label.scaling.y)).size).to.be.above(1);
+      expect((await sizesAt(10))[0] / close[0]).to.be.closeTo(1, 1e-2);
+      const far = await sizesAt(20);
+      far.forEach((size) => expect(size / far[0]).to.be.closeTo(1, 1e-2));
+      expect((await sizesAt(40))[0] / far[0]).to.be.closeTo(0.5, 1e-2);
+    });
+
     describe('memory', function () {
       const counts = () => ({
         meshes: flock.scene.meshes.length,

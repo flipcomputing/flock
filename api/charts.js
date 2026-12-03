@@ -26,8 +26,10 @@ export function setFlockReference(ref) {
 
 const LABEL_FONT_FAMILY = 'Atkinson Hyperlegible Next';
 const LABEL_PIXELS = 48;
-const LABEL_SIZE = 0.2;
-const LABEL_GAP = 0.3;
+const LABEL_HEIGHT_SHARE = 1.7;
+const LABEL_SCREEN_PIXELS = 18;
+const LABEL_GAP_SHARE = 0.4;
+const LABEL_FULL_SIZE_DISTANCE = 15;
 const REDRAW_INTERVAL = 100;
 
 const pies = new Map();
@@ -81,7 +83,7 @@ function labelPixels(text) {
   measureContext ??= document.createElement('canvas').getContext('2d');
   measureContext.font = labelFont();
   const textWidth = measureContext.measureText(text).width;
-  const height = Math.ceil(LABEL_PIXELS * 1.7);
+  const height = Math.ceil(LABEL_PIXELS * LABEL_HEIGHT_SHARE);
   return { width: Math.ceil(textWidth + LABEL_PIXELS * 1.2), height };
 }
 
@@ -124,16 +126,13 @@ function addLabel(pie, slice, index) {
   material.disableLighting = true;
   material.backFaceCulling = false;
 
-  const height = (pie.radius * LABEL_SIZE * pixels.height) / LABEL_PIXELS;
-  const width = (height * pixels.width) / pixels.height;
+  const aspect = pixels.width / pixels.height;
   const anchor = new BABYLON.TransformNode(`${pie.mesh.name}_labelAnchor${index}`, scene);
   anchor.parent = pie.mesh;
-  const [x, y] = labelAnchor(slice, { radius: pie.radius, width, height, gap: LABEL_GAP });
-  anchor.position.set(x, y, -pie.thickness / 2);
 
   const plane = BABYLON.MeshBuilder.CreatePlane(
     `${pie.mesh.name}_label${index}`,
-    { width, height },
+    { width: aspect, height: 1 },
     scene
   );
   plane.parent = anchor;
@@ -144,7 +143,62 @@ function addLabel(pie, slice, index) {
   plane.receiveShadows = false;
   plane.metadata = { isTextPlane: true, pieLabel: true };
   excludeFromEffects(plane);
-  return { anchor, plane, material, texture };
+  return { slice, aspect, anchor, plane, material, texture };
+}
+
+let viewPoint = null;
+let worldScale = null;
+
+function worldPerPixel(camera, engine, point) {
+  const { Camera, Vector3 } = flock.BABYLON;
+  const viewport = camera.viewport;
+  if (camera.mode === Camera.ORTHOGRAPHIC_CAMERA) {
+    const pixels = engine.getRenderHeight() * viewport.height;
+    if (!pixels) return null;
+    const half = engine.getRenderHeight() / 2;
+    const top = camera.orthoTop ?? half;
+    const bottom = camera.orthoBottom ?? -half;
+    return { unit: Math.abs(top - bottom) / pixels, depth: 0 };
+  }
+  const horizontal = camera.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED;
+  const pixels = horizontal
+    ? engine.getRenderWidth() * viewport.width
+    : engine.getRenderHeight() * viewport.height;
+  if (!pixels) return null;
+  viewPoint ??= new Vector3();
+  Vector3.TransformCoordinatesToRef(point, camera.getViewMatrix(), viewPoint);
+  if (!(viewPoint.z > 0)) return null;
+  return { unit: (2 * viewPoint.z * Math.tan(camera.fov / 2)) / pixels, depth: viewPoint.z };
+}
+
+function sizeLabels(pie) {
+  const scene = flock.scene;
+  const camera = scene?.activeCamera;
+  const engine = scene?.getEngine();
+  if (!camera || !engine || !pie.labelParts.length) return;
+  const view = worldPerPixel(camera, engine, pie.mesh.getAbsolutePosition());
+  if (!view) return;
+  worldScale ??= new flock.BABYLON.Vector3();
+  pie.mesh.getWorldMatrix().decompose(worldScale);
+  const across = (Math.abs(worldScale.x) + Math.abs(worldScale.y)) / 2 || 1;
+  const shrink = Math.min(1, LABEL_FULL_SIZE_DISTANCE / Math.max(view.depth, 1e-6));
+  const pixels = LABEL_SCREEN_PIXELS * LABEL_HEIGHT_SHARE * (flock.displayScale ?? 1) * shrink;
+  for (const label of pie.labelParts) {
+    const own = worldPerPixel(camera, engine, label.anchor.getAbsolutePosition());
+    const height = pixels * (own ?? view).unit;
+    const [x, y] = labelAnchor(label.slice, {
+      radius: pie.radius,
+      width: (height * label.aspect) / across,
+      height: height / across,
+      gap: (height * LABEL_GAP_SHARE) / across,
+    });
+    label.anchor.position.set(x, y, -pie.thickness / 2);
+    label.plane.scaling.set(
+      height / (worldScale.x || 1),
+      height / (worldScale.y || 1),
+      height / (worldScale.z || 1)
+    );
+  }
 }
 
 function clearLabels(pie) {
@@ -194,6 +248,7 @@ function build(pie) {
 
   clearLabels(pie);
   pie.labelParts = slices.map((slice, i) => addLabel(pie, slice, i));
+  sizeLabels(pie);
   updateTwin(pie, slices);
 }
 
@@ -247,6 +302,7 @@ function removePie(pie) {
   dirty.delete(pie);
   clearLabels(pie);
   disposeOwnMaterial(pie.mesh);
+  flock.scene?.onBeforeRenderObservable.remove(pie.sizer);
   unregisterUIControl(pie.twinId);
   pie.cleanup?.();
   if (pies.size === 0) {
@@ -343,6 +399,7 @@ export const flockCharts = {
     };
     pies.set(mesh, pie);
     build(pie);
+    pie.sizer = scene.onBeforeRenderObservable.add(() => sizeLabels(pie));
 
     flock.initializeMesh(mesh, position, null, 'PieChart', 1, false, { rotation });
 
