@@ -535,6 +535,22 @@ export function runSandboxTests(flock) {
       expect(flock.scene.UITexture.getControlByName('sandboxSlider').value).to.equal(25);
     });
 
+    it('should read only primitive values from a variable monitor getter', async function () {
+      await run(`
+        let score = 4;
+        let hooked = 'not called';
+        showVariable({ name: 'sandboxScore', getValue: () => score });
+        score = 8;
+        await wait(0.1);
+        score = { valueOf() { hooked = 'called'; return 90; }, toString() { hooked = 'called'; return 'x'; } };
+        await wait(0.1);
+        printText({ text: hooked });
+      `);
+      expect(printed).to.deep.equal(['not called']);
+      const value = flock.scene.UITexture.getControlByName('monitor:sandboxScore:value');
+      expect(value.text).to.equal('');
+    });
+
     it('should return clone lists as sandbox arrays of names', async function () {
       await run(`
         const a = await createBox('sandboxCloneSrc', { width: 1, height: 1, depth: 1, position: [0, 0, 0] });

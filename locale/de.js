@@ -307,6 +307,13 @@ export default {
   on_screen_controls:
     'Spielersteuerung  Bewegung: %1  Aktionen: %2  aktiviert: %3\nFarbe: %4  Hintergrund: %5  Alpha: %6', // ai
   microbit_input: 'wenn micro:bit-Ereignis %1',
+  show_variable: '%1 Variable %2 %3', // AI-generated; needs validation
+  show_variable_options: 'Stil: %1 Beschriftung: %2 Farbe: %3 %4', // AI-generated; needs validation
+  show_variable_position: 'x: %1 y: %2', // AI-generated; needs validation
+  show_variable_show_option: 'zeige', // AI-generated; needs validation
+  show_variable_hide_option: 'verstecke', // AI-generated; needs validation
+  show_variable_normal_option: 'Name und Wert', // AI-generated; needs validation
+  show_variable_large_option: 'nur Wert', // AI-generated; needs validation
   ui_slider: 'UI-Regler %1 von %2 bis %3 Standard %4 bei x: %5 y: %6\nFarbe: %7 Hintergrund: %8 %9',
 
   // Shapes blocks
@@ -728,6 +735,7 @@ export default {
     'Konfiguriere die auf der Leinwand gezeichnete Spielersteuerung. Auto folgt der Einstellung im Werkzeuge-Panel.', // ai
   microbit_input_tooltip:
     'Führt Blöcke aus, wenn ein bestimmtes micro:bit-Ereignis ausgelöst wird.',
+  show_variable_tooltip: 'Zeigt oder versteckt eine Variable auf dem Bildschirm. Ihr Wert aktualisiert sich von selbst.', // AI-generated; needs validation
   ui_slider_tooltip:
     'Füge einen 2D-Schieberegler zur UI hinzu und speichere seine Referenz in einer Variable.',
 

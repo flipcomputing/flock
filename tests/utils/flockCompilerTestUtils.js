@@ -24,6 +24,7 @@ import { defineMaterialsBlocks } from '../../blocks/materials.js';
 import { defineColourBlocks } from '../../blocks/colour.js';
 import { defineSensingBlocks } from '../../blocks/sensing.js';
 import { defineTextBlocks } from '../../blocks/text.js';
+import { defineVariableMonitorBlocks } from '../../blocks/variableMonitor.js';
 import { defineTableBlocks } from '../../blocks/tables.js';
 import { defineUnknownBlock, replaceUnrecognisedBlocks } from '../../blocks/unknownBlock.js';
 import { defineGenerators } from '../../generators/generators.js';
@@ -59,6 +60,7 @@ function registerBlocksAndGenerators() {
     defineColourBlocks,
     defineSensingBlocks,
     defineTextBlocks,
+    defineVariableMonitorBlocks,
     defineTableBlocks,
     defineUnknownBlock,
     defineGenerators,

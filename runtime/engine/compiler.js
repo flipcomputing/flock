@@ -474,6 +474,10 @@ export function compileWorkspace(workspace, executors, rt) {
 
   return {
     unsupported: [],
+    readGlobal(id) {
+      const slot = programScope.slots.get(id);
+      return slot === undefined ? undefined : compiler.programFrame.v?.[slot];
+    },
     run() {
       const frame = compiler.programFrame;
       frame.v = new Array(programScope.size);

@@ -307,6 +307,13 @@ export default {
   on_screen_controls:
     'comandi del giocatore  movimento: %1  azioni: %2  attivato: %3\ncolore: %4  sfondo: %5  alfa: %6', // ai
   microbit_input: 'quando evento micro:bit %1',
+  show_variable: '%1 variabile %2 %3', // AI-generated; needs validation
+  show_variable_options: 'stile: %1 etichetta: %2 colore: %3 %4', // AI-generated; needs validation
+  show_variable_position: 'x: %1 y: %2', // AI-generated; needs validation
+  show_variable_show_option: 'mostra', // AI-generated; needs validation
+  show_variable_hide_option: 'nascondi', // AI-generated; needs validation
+  show_variable_normal_option: 'nome e valore', // AI-generated; needs validation
+  show_variable_large_option: 'solo valore', // AI-generated; needs validation
   ui_slider: 'slider UI %1 da %2 a %3 predefinito %4 a x: %5 y: %6\ncolore: %7 sfondo: %8 %9',
 
   // Custom block translations - Shapes blocks
@@ -583,6 +590,7 @@ export default {
   on_screen_controls_tooltip:
     "Configura i comandi del giocatore disegnati sulla tela. Auto segue l'impostazione del pannello Strumenti.", // ai
   microbit_input_tooltip: 'Esegue i blocchi quando si verifica un evento micro:bit specificato.',
+  show_variable_tooltip: 'Mostra o nasconde una variabile sullo schermo. Il suo valore si aggiorna da solo.', // AI-generated; needs validation
   ui_slider_tooltip:
     'Aggiunge un controllo slider 2D all’UI e ne salva il riferimento in una variabile.',
 

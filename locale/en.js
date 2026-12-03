@@ -383,6 +383,13 @@ export default {
   microbit_image_preset_full: 'full',
   microbit_image_preset_sun: 'sun',
   microbit_image_picture_menu: 'pictures',
+  show_variable: '%1 variable %2 %3',
+  show_variable_options: 'style: %1 label: %2 color: %3 %4',
+  show_variable_position: 'x: %1 y: %2',
+  show_variable_show_option: 'show',
+  show_variable_hide_option: 'hide',
+  show_variable_normal_option: 'name and value',
+  show_variable_large_option: 'value only',
   ui_slider: 'ui slider %1 from %2 to %3 default %4 at x: %5 y: %6\ncolor: %7 on: %8 %9',
 
   // Custom block translations - Shapes blocks
@@ -797,6 +804,7 @@ export default {
     "Show an image on a plugged-in micro:bit's LED display. Click the image to edit it.",
   microbit_scroll_text_tooltip:
     "Scroll text across a plugged-in micro:bit's LED display. Long text is shortened to 16 characters.",
+  show_variable_tooltip: 'Show or hide a variable on the screen. Its value updates by itself.',
   ui_slider_tooltip: 'Add a 2D slider UI control and store its reference in a variable.',
 
   // Tooltip translations - Shapes blocks

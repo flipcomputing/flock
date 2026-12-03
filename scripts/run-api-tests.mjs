@@ -137,6 +137,11 @@ const AVAILABLE_SUITES = [
     pattern: '@boards',
   },
   {
+    id: 'monitors',
+    name: 'Variable Monitor Tests',
+    pattern: '@monitors',
+  },
+  {
     id: 'charts',
     name: 'Pie Chart Tests',
     pattern: '@charts',

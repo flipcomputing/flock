@@ -307,6 +307,13 @@ export default {
   on_screen_controls:
     'sterowanie gracza  ruch: %1  akcje: %2  włączone: %3\nkolor: %4  tło: %5  alfa: %6', // ai
   microbit_input: 'gdy zdarzenie micro:bit: %1',
+  show_variable: '%1 zmienną %2 %3', // AI-generated; needs validation
+  show_variable_options: 'styl: %1 etykieta: %2 kolor: %3 %4', // AI-generated; needs validation
+  show_variable_position: 'x: %1 y: %2', // AI-generated; needs validation
+  show_variable_show_option: 'pokaż', // AI-generated; needs validation
+  show_variable_hide_option: 'ukryj', // AI-generated; needs validation
+  show_variable_normal_option: 'nazwa i wartość', // AI-generated; needs validation
+  show_variable_large_option: 'tylko wartość', // AI-generated; needs validation
   ui_slider: 'suwak UI %1 od %2 do %3 domyślnie %4 w x: %5 y: %6\nkolor: %7 tło: %8 %9',
 
   // Custom block translations - Shapes blocks
@@ -579,6 +586,7 @@ export default {
   on_screen_controls_tooltip:
     'Skonfiguruj sterowanie gracza rysowane na płótnie. Auto podąża za ustawieniem w panelu Narzędzia.', // ai
   microbit_input_tooltip: 'Wykonaj bloki, gdy wyzwolone zostanie zdarzenie micro:bit %1.',
+  show_variable_tooltip: 'Pokazuje lub ukrywa zmienną na ekranie. Jej wartość aktualizuje się sama.', // AI-generated; needs validation
   ui_slider_tooltip:
     'Dodaj suwak UI 2D %1 od %2 do %3, domyślnie %4, położenie x: %5 y: %6\nkolor: %7 tło: %8 %9',
 

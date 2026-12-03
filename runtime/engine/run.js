@@ -34,6 +34,9 @@ export function compileBlocks(workspace) {
 }
 
 export const flockEngine = {
+  _readVariable(id) {
+    return this.useBlockEngine ? this._runningProgram?.readGlobal?.(id) : undefined;
+  },
   async runBlocks(program, options = {}) {
     const { focusCanvas = true, startCamera = null } = options;
     const { rt } = program;
@@ -63,6 +66,7 @@ export const flockEngine = {
 
       rt.signal = signal;
       rt.api = this.createWhitelist({ guard });
+      this._runningProgram = program;
       rt.loopYield = flock.makeLoopYield(guard, signal);
       rt.loopPacer = () => {
         const pace = flock.makeLoopPacer(signal);

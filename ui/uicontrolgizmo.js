@@ -8,6 +8,7 @@ import { isProjectLoading } from '../main/projectLoading.js';
 import { readColourValue } from './blockmesh.js';
 import { anchorAxis } from '../api/ui.js';
 import { svgIcon } from './dom.js';
+import { MONITOR_DEFAULTS } from '../blocks/monitorOptions.js';
 
 const KEY_STEP = 10;
 const KEY_STEP_FINE = 1;
@@ -73,6 +74,16 @@ const UI_BLOCKS = {
     fields: ALIGN_FIELDS,
     extra: (block) => ({ table: block.getField('TABLE')?.getVariable?.()?.name ?? '' }),
   },
+  show_variable: {
+    inputs: {
+      LABEL: { option: 'label', empty: '' },
+      COLOR: { option: 'color', empty: MONITOR_DEFAULTS.color },
+      X: { option: 'x', empty: MONITOR_DEFAULTS.x },
+      Y: { option: 'y', empty: MONITOR_DEFAULTS.y },
+    },
+    fields: { STYLE: 'style', ...ALIGN_FIELDS },
+    extra: (block) => ({ name: block.getField('VAR')?.getVariable?.()?.name ?? '' }),
+  },
 };
 
 const UI_PREVIEWS = {
@@ -108,6 +119,15 @@ const UI_PREVIEWS = {
     create: 'createScreenBoard',
     defaults: { table: '', width: 4, height: 3, rows: 10, x: 20, y: 20, hAlign: 'RIGHT' },
     id: (block) => ({ id: `preview_${block.id}` }),
+  },
+  show_variable: {
+    create: 'showVariable',
+    defaults: {},
+    when: (block) => block.getFieldValue('MODE') !== 'HIDE',
+    extra: (block) => {
+      const id = block.getFieldValue('VAR');
+      return { getValue: () => flock._readVariable?.(id) };
+    },
   },
 };
 
@@ -225,10 +245,12 @@ export function updateUIControlFromBlock(block, event) {
 export function previewUIControlFromBlock(block) {
   const preview = UI_PREVIEWS[block.type];
   if (!preview || !flock.scene || !flock.GUI || uiControlsForBlock(block.id).length) return;
+  if (preview.when && !preview.when(block)) return;
   flock[preview.create]({
     ...preview.defaults,
     ...literalOptions(block),
     ...preview.id?.(block),
+    ...preview.extra?.(block),
     blockKey: block.id,
     editorPreview: true,
   });

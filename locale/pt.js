@@ -306,6 +306,13 @@ export default {
   on_screen_controls:
     'controlos do jogador  movimento: %1  ações: %2  ativado: %3\ncor: %4  fundo: %5  alfa: %6', // ai
   microbit_input: 'quando evento do micro:bit %1',
+  show_variable: '%1 variável %2 %3', // AI-generated; needs validation
+  show_variable_options: 'estilo: %1 rótulo: %2 cor: %3 %4', // AI-generated; needs validation
+  show_variable_position: 'x: %1 y: %2', // AI-generated; needs validation
+  show_variable_show_option: 'mostrar', // AI-generated; needs validation
+  show_variable_hide_option: 'esconder', // AI-generated; needs validation
+  show_variable_normal_option: 'nome e valor', // AI-generated; needs validation
+  show_variable_large_option: 'só o valor', // AI-generated; needs validation
   ui_slider: 'controle deslizante %1 de %2 até %3 padrão %4 em x: %5 y: %6\ncor: %7 fundo: %8 %9',
 
   // Custom block translations - Shapes blocks
@@ -588,6 +595,7 @@ export default {
   on_screen_controls_tooltip:
     'Configura os controlos do jogador desenhados na tela. Auto segue a definição do painel Ferramentas.', // ai
   microbit_input_tooltip: 'Executa os blocos quando um evento do micro:bit for acionado.',
+  show_variable_tooltip: 'Mostra ou esconde uma variável na tela. O valor atualiza-se sozinho.', // AI-generated; needs validation
   ui_slider_tooltip:
     'Adiciona um controle deslizante 2D na interface e armazena sua referência em uma variável.',
 

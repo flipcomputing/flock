@@ -44,6 +44,8 @@ import { installContrastWarnings } from '../blocks/colourcontrast.js';
 import { installAnimationWarnings } from '../blocks/animationWarnings.js';
 import { defineSensingBlocks } from '../blocks/sensing.js';
 import { defineTextBlocks } from '../blocks/text.js';
+import { defineVariableMonitorBlocks } from '../blocks/variableMonitor.js';
+import { showVariableShadows } from '../blocks/monitorOptions.js';
 import {
   defineTableBlocks,
   installTableColumnRenames,
@@ -357,6 +359,7 @@ export function initializeBlocks() {
   defineColourBlocks();
   defineSensingBlocks();
   defineTextBlocks();
+  defineVariableMonitorBlocks();
   defineTableBlocks();
   defineUnknownBlock();
   defineGenerators();
@@ -702,6 +705,16 @@ export function variableFlyoutItems(ws) {
   // follow it with a copy holding text, so both kinds are one drag away.
   const setItem = items.find((item) => item.kind === 'block' && item.type === 'variables_set');
   if (!setItem) return [...items, ...declarations];
+
+  const changeItem = items.find((item) => item.kind === 'block' && item.type === 'math_change');
+  if (changeItem) {
+    items.splice(items.indexOf(changeItem) + 1, 0, {
+      kind: 'block',
+      type: 'show_variable',
+      fields: { ...changeItem.fields },
+      inputs: showVariableShadows,
+    });
+  }
 
   const withValue = (shadow) => ({
     ...setItem,

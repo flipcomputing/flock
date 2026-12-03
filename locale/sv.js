@@ -305,6 +305,13 @@ export default {
   on_screen_controls:
     'spelarkontroller  rörelse: %1  åtgärder: %2  aktiverad: %3\nfärg: %4  bakgrund: %5  alfa: %6', // ai
   microbit_input: 'när micro:bit händelse %1',
+  show_variable: '%1 variabel %2 %3', // AI-generated; needs validation
+  show_variable_options: 'stil: %1 etikett: %2 färg: %3 %4', // AI-generated; needs validation
+  show_variable_position: 'x: %1 y: %2', // AI-generated; needs validation
+  show_variable_show_option: 'visa', // AI-generated; needs validation
+  show_variable_hide_option: 'göm', // AI-generated; needs validation
+  show_variable_normal_option: 'namn och värde', // AI-generated; needs validation
+  show_variable_large_option: 'bara värde', // AI-generated; needs validation
   ui_slider: 'ui reglage %1 från %2 till %3 standard %4 vid x: %5 y: %6\nfärg: %7 bakgrund: %8 %9',
 
   // Custom block translations - Shapes blocks
@@ -582,6 +589,7 @@ export default {
   on_screen_controls_tooltip:
     'Konfigurera spelarkontrollerna som ritas på arbetsytan. Auto följer inställningen i panelen Verktyg.', // ai
   microbit_input_tooltip: 'Kör blocken när ett specifikt micro:bit-event triggas.',
+  show_variable_tooltip: 'Visar eller döljer en variabel på skärmen. Värdet uppdateras av sig självt.', // AI-generated; needs validation
   ui_slider_tooltip: 'Lägg till en 2D-sliderkontroll i UI:t och lagra dess referens i en variabel.',
 
   // Tooltip translations - Shapes blocks

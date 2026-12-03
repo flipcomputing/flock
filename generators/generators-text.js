@@ -249,6 +249,27 @@ export function registerTextGenerators(javascriptGenerator) {
     return code;
   };
 
+  javascriptGenerator.forBlock['show_variable'] = function (block) {
+    const { generatedName, userVariableName } = getVariableInfo(block, 'VAR');
+    const name = JSON.stringify(userVariableName);
+    if (block.getFieldValue('MODE') === 'HIDE') {
+      return `hideVariable(${name});\n`;
+    }
+    const value = (input, fallback) =>
+      javascriptGenerator.valueToCode(block, input, javascriptGenerator.ORDER_NONE) || fallback;
+    return `showVariable({
+      name: ${name},
+      label: ${value('LABEL', '""')},
+      style: ${JSON.stringify(block.getFieldValue('STYLE') || 'NORMAL')},
+      color: ${value('COLOR', '""')},
+      x: ${value('X', '10')},
+      y: ${value('Y', '10')},
+      ${alignOptions(block)}
+      blockKey: ${JSON.stringify(block.id)},
+      getValue: () => ${generatedName},
+    });\n`;
+  };
+
   // String -------------------------------------------------
   // Uses Blockly default
 

@@ -306,6 +306,13 @@ export default {
   on_screen_controls:
     'commandes du joueur  mouvement: %1  actions: %2  activé: %3\ncouleur: %4  fond: %5  alpha: %6', // ai
   microbit_input: "lors de l'événement micro:bit %1",
+  show_variable: '%1 la variable %2 %3', // AI-generated; needs validation
+  show_variable_options: 'style: %1 étiquette: %2 couleur: %3 %4', // AI-generated; needs validation
+  show_variable_position: 'x: %1 y: %2', // AI-generated; needs validation
+  show_variable_show_option: 'montrer', // AI-generated; needs validation
+  show_variable_hide_option: 'cacher', // AI-generated; needs validation
+  show_variable_normal_option: 'nom et valeur', // AI-generated; needs validation
+  show_variable_large_option: 'valeur seule', // AI-generated; needs validation
   ui_slider: 'curseur UI %1 de %2 à %3 par défaut %4 à x: %5 y: %6\ncouleur: %7 fond: %8 %9',
 
   // Custom block translations - Shapes blocks
@@ -592,6 +599,7 @@ export default {
     'Configure les commandes du joueur dessinées sur la toile. Auto suit le réglage du panneau Outils.', // ai
   microbit_input_tooltip:
     'Exécute les blocs à l’intérieur lorsqu’un événement micro:bit spécifié est déclenché.',
+  show_variable_tooltip: 'Montre ou cache une variable à l’écran. Sa valeur se met à jour toute seule.', // AI-generated; needs validation
   ui_slider_tooltip: 'Ajoute un curseur UI 2D et stocke sa référence dans une variable.',
 
   // Tooltip translations - Shapes blocks

@@ -1081,6 +1081,29 @@ export function registerApiExecutors(map) {
     ]);
   });
 
+  define('show_variable', (block, c) => {
+    const id = block.getFieldValue('VAR');
+    const name = c.variableName(id);
+    if (block.getFieldValue('MODE') === 'HIDE') {
+      return statement([], () => c.apiCall('hideVariable', [name]));
+    }
+    const target = c.variable(id);
+    const options = compileOptions(block, c, [
+      opt.constant('name', name),
+      opt.input('label', 'LABEL', ''),
+      opt.constant('style', block.getFieldValue('STYLE') || 'NORMAL'),
+      opt.input('color', 'COLOR', ''),
+      opt.input('x', 'X', 10),
+      opt.input('y', 'Y', 10),
+      ...alignment(block).map(([key, spec]) => opt.constant(key, spec.constant)),
+      opt.constant('blockKey', block.id),
+      { key: 'getValue', make: (f) => () => target.get(f) },
+    ]);
+    return statement(options.nodes, (vals, f) =>
+      c.apiCall('showVariable', [options.build(vals, f)])
+    );
+  });
+
   // micro:bit
   define('microbit_input', (block, c) => {
     const event = block.getFieldValue('EVENT');

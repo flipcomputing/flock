@@ -346,6 +346,13 @@ export default {
   microbit_image_preset_full: 'todo encendido', // ai
   microbit_image_preset_sun: 'sol', // ai
   microbit_image_picture_menu: 'dibujos', // ai
+  show_variable: '%1 variable %2 %3', // AI-generated; needs validation
+  show_variable_options: 'estilo: %1 etiqueta: %2 color: %3 %4', // AI-generated; needs validation
+  show_variable_position: 'x: %1 y: %2', // AI-generated; needs validation
+  show_variable_show_option: 'mostrar', // AI-generated; needs validation
+  show_variable_hide_option: 'ocultar', // AI-generated; needs validation
+  show_variable_normal_option: 'nombre y valor', // AI-generated; needs validation
+  show_variable_large_option: 'solo valor', // AI-generated; needs validation
   ui_slider:
     'control deslizante UI %1 de %2 a %3 por defecto %4 en x: %5 y: %6\ncolor: %7 en: %8 %9', // human
 
@@ -714,6 +721,7 @@ export default {
     'Muestra una imagen en la pantalla LED de un micro:bit conectado por USB. Haz clic en la imagen para editarla.', // ai
   microbit_scroll_text_tooltip:
     'Desplaza un texto por la pantalla LED de un micro:bit conectado por USB. Los textos largos se recortan a 16 caracteres.', // ai
+  show_variable_tooltip: 'Muestra u oculta una variable en la pantalla. Su valor se actualiza solo.', // AI-generated; needs validation
   ui_slider_tooltip:
     'Añade un control deslizante 2D en la UI y almacena su referencia en una variable.', // human
 

@@ -6,6 +6,7 @@ import { getPlaceOnGroundEnabled, onControlPreferenceChange } from './ui/control
 import { isFeatureEnabled } from './main/features.js';
 import { translate } from './main/translation.js';
 import { pieColumnDefaults } from './api/piegeometry.js';
+import { showVariableShadows } from './blocks/monitorOptions.js';
 
 export const categoryColours = {
   Events: 5,
@@ -4460,6 +4461,12 @@ const toolboxVariables = {
           },
         },
       },
+    },
+    {
+      kind: 'block',
+      type: 'show_variable',
+      keyword: 'showvar',
+      inputs: showVariableShadows,
     },
     {
       kind: 'block',

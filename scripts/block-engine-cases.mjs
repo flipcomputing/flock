@@ -631,6 +631,28 @@ export const cases = {
       ),
     ]
   ),
+  show_variable: project(
+    ['score'],
+    [
+      start(
+        set('score', num(1)),
+        {
+          type: 'show_variable',
+          fields: { MODE: 'SHOW', VAR: varRef('score'), STYLE: 'LARGE' },
+          inputs: {
+            LABEL: txt('Points'),
+            COLOR: colour('#000080'),
+            X: num(20),
+            Y: num(30),
+          },
+        },
+        set('score', num(5)),
+        waitSeconds(0.2),
+        { type: 'show_variable', fields: { MODE: 'HIDE', VAR: varRef('score') } },
+        print(get('score'))
+      ),
+    ]
+  ),
   uses_score_variable: project(['score'], [start(set('score', num(3)), print(get('score')))]),
   score_procedure: project(
     [],

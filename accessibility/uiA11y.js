@@ -364,23 +364,26 @@ export function registerUIInput(
 
 // ─── UIText twin (aria-live + tab stop) ───────────────────────────────────────
 
-export function registerUIText(id, text, posParams, { announce = true } = {}) {
+export function registerUIText(id, text, posParams, { announce = true, live = true } = {}) {
   if (!_srRoot) return;
 
   const existing = _twins.get(id);
   if (existing) {
     if (existing.posParams && posParams) Object.assign(existing.posParams, posParams);
     const p = existing.elements.find((el) => el.tagName === 'P');
-    if (p && announce) _announceToP(p, text);
+    if (p && !existing.live) p.textContent = String(text ?? '');
+    else if (p && announce) _announceToP(p, text);
     return;
   }
   posParams = posParams ? { ...posParams } : posParams;
 
   const p = document.createElement('p');
   p.setAttribute('data-flock-twin', id);
-  p.setAttribute('role', 'status');
-  p.setAttribute('aria-live', 'polite');
-  p.setAttribute('aria-atomic', 'true');
+  if (live) {
+    p.setAttribute('role', 'status');
+    p.setAttribute('aria-live', 'polite');
+    p.setAttribute('aria-atomic', 'true');
+  }
   p.style.cssText = 'margin:0;padding:0;';
   p.textContent = '';
 
@@ -419,11 +422,13 @@ export function registerUIText(id, text, posParams, { announce = true } = {}) {
   _srRoot.appendChild(p);
 
   // Set text after DOM registration so screen reader sees "" → text
-  _announceToP(p, text);
+  if (live) _announceToP(p, text);
+  else p.textContent = String(text ?? '');
 
   _twins.set(id, {
     elements: indicator ? [p, indicator] : [p],
     posParams,
+    live,
     cleanup() {
       p.removeEventListener('keydown', _onTwinKeydown);
       indicator?.remove();
