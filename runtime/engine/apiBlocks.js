@@ -205,7 +205,7 @@ export function registerApiExecutors(map) {
     'moveToObject',
     (block) => [
       variable('MODEL1'),
-      variable('MODEL2'),
+      block.getFieldValue('MODEL2') === '__random__' ? constant('__random__') : variable('MODEL2'),
       object(
         ['speed', input('SPEED', 3)],
         sideEntry(block),

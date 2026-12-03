@@ -1,8 +1,19 @@
 import * as Blockly from 'blockly';
 import { categoryColours } from '../toolbox.js';
 import { getHelpUrlFor } from './blocks.js';
-import { otherObjectName } from './variableNames.js';
 import { translate, getTooltip, getDropdownOption } from '../main/translation.js';
+import { VariableIdDropdown } from './variableScope.js';
+
+class MoveTargetDropdown extends VariableIdDropdown {
+  constructor() {
+    super(() => [[translate('random_place_option'), '__random__']]);
+  }
+
+  static fromJson() {
+    return new MoveTargetDropdown();
+  }
+}
+Blockly.fieldRegistry.register('field_move_target', MoveTargetDropdown);
 
 export function definePhysicsBlocks() {
   Blockly.Blocks['add_physics'] = {
@@ -280,9 +291,8 @@ export function definePhysicsBlocks() {
             ].map(getDropdownOption),
           },
           {
-            type: 'field_variable',
+            type: 'field_move_target',
             name: 'MODEL2',
-            variable: otherObjectName('object2'),
           },
           {
             type: 'input_value',

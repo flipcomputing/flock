@@ -971,6 +971,7 @@ export default {
   ONCE_option: 'uma vez',
   LOOP_option: 'em ciclo',
   everywhere_option: 'em todo o lado',
+  random_place_option: 'aleatório', // ai
 
   theme_bright_option: 'animado',
   theme_calm_option: 'calmo',

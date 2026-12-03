@@ -1,3 +1,5 @@
+import { hideFromInspector } from '../ui/inspectorVisibility.js';
+
 let flock;
 
 export const isBodyAlive = (body) => !!body?._pluginData?.hpBodyId;
@@ -380,6 +382,37 @@ const endMoveToObject = (mesh) => {
   if (!seek) return;
   mesh._moveToObject = null;
   seek.resolve();
+};
+
+const RANDOM_PLACE_EDGE_MARGIN = 0.1;
+const DEFAULT_MAP_HALF_SIZE = 50;
+let randomPlaceCount = 0;
+
+const randomPlaceMarker = async () => {
+  await flock.groundReady();
+  let min = { x: -DEFAULT_MAP_HALF_SIZE, z: -DEFAULT_MAP_HALF_SIZE };
+  let max = { x: DEFAULT_MAP_HALF_SIZE, z: DEFAULT_MAP_HALF_SIZE };
+  if (flock.ground && !flock.ground.isDisposed()) {
+    flock.ground.computeWorldMatrix(true);
+    ({ minimumWorld: min, maximumWorld: max } = flock.ground.getBoundingInfo().boundingBox);
+  }
+  const pick = (low, high) => {
+    const margin = (high - low) * RANDOM_PLACE_EDGE_MARGIN;
+    return low + margin + Math.random() * (high - low - 2 * margin);
+  };
+  const x = pick(min.x, max.x);
+  const z = pick(min.z, max.z);
+  const marker = flock.BABYLON.MeshBuilder.CreateBox(
+    `__random_place__${++randomPlaceCount}`,
+    { size: 0.01 },
+    flock.scene
+  );
+  marker.position.set(x, flock.getGroundLevelAt(x, z), z);
+  marker.isVisible = false;
+  marker.isPickable = false;
+  marker.doNotSerialize = true;
+  marker.computeWorldMatrix(true);
+  return hideFromInspector(marker);
 };
 
 const stopMoveToObject = (mesh) => {
@@ -1564,11 +1597,21 @@ export const flockPhysics = {
   ) {
     const mesh = await flock.whenModelReady(meshName);
     if (!mesh) return;
+    speed = Number(speed);
+    if (targetName === '__random__') {
+      if (!(speed > 0)) {
+        endMoveToObject(mesh);
+        return;
+      }
+      const target = await randomPlaceMarker();
+      return flock
+        .moveToObject(meshName, target.name, { side, gap, speed, wander })
+        .finally(() => target.dispose());
+    }
     const target = await flock.whenModelReady(targetName);
     if (!target) return;
 
     endMoveToObject(mesh);
-    speed = Number(speed);
     if (!(speed > 0)) return;
     if (mesh.metadata?.physicsType !== 'DYNAMIC') flock.setPhysicsForMesh(mesh, 'DYNAMIC');
     flock.ensureBody(mesh);

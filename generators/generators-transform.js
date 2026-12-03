@@ -279,10 +279,11 @@ export function registerTransformGenerators(javascriptGenerator) {
       block.getFieldValue('MODEL1'),
       Blockly.Names.NameType.VARIABLE
     );
-    const meshName2 = javascriptGenerator.nameDB_.getName(
-      block.getFieldValue('MODEL2'),
-      Blockly.Names.NameType.VARIABLE
-    );
+    const targetId = block.getFieldValue('MODEL2');
+    const meshName2 =
+      targetId === '__random__'
+        ? '"__random__"'
+        : javascriptGenerator.nameDB_.getName(targetId, Blockly.Names.NameType.VARIABLE);
     const gap = getFieldValue(block, 'GAP', '0');
     const speed = getFieldValue(block, 'SPEED', '3');
     const asyncWrapper = block.getFieldValue('MODE') === 'AWAIT' ? 'await ' : '';

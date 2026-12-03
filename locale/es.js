@@ -1159,6 +1159,7 @@ export default {
   LOOP_option: 'bucle', // human
   everywhere_option: 'en todas partes', // human
   origin_option: 'origen', // AI-generated; needs validation
+  random_place_option: 'aleatorio', // ai
 
   theme_bright_option: 'brillante', // human
   theme_calm_option: 'tranquilo', // human

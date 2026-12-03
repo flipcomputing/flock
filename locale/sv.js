@@ -964,6 +964,7 @@ export default {
   ONCE_option: 'en gång',
   LOOP_option: 'loopa',
   everywhere_option: 'överallt',
+  random_place_option: 'slumpvis', // ai
 
   theme_bright_option: 'livlig',
   theme_calm_option: 'lugn',
