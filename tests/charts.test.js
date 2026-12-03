@@ -183,6 +183,39 @@ export function runChartsTests(flock) {
       expect((await sizesAt(40))[0] / far[0]).to.be.closeTo(0.5, 1e-2);
     });
 
+    it('keeps its labels when a value is set to what it already is', async function () {
+      const mesh = pie();
+      const before = labels(mesh);
+      flock.setTableValue('Votes', 1, 'Count', 3);
+      await settle();
+      expect(labels(mesh)).to.deep.equal(before);
+      expect(before.every((label) => !label.isDisposed())).to.equal(true);
+    });
+
+    it('sizes new labels correctly before the next frame', async function () {
+      const camera = flock.scene.activeCamera;
+      if (!camera) this.skip();
+      const mesh = pie({ position: [6, 1, 4] });
+      await settle();
+      const view = new flock.BABYLON.Vector3();
+      const onScreen = () =>
+        labels(mesh).map((label) => {
+          label.computeWorldMatrix(true);
+          flock.BABYLON.Vector3.TransformCoordinatesToRef(
+            label.getAbsolutePosition(),
+            camera.getViewMatrix(),
+            view
+          );
+          return label.scaling.y / view.z;
+        });
+      const settled = onScreen();
+      flock.addTableRow('Votes', ['Fish', 2, '#00ff00']);
+      flock.setPieChartShape(mesh, {});
+      flock.setPieChartShape(mesh, { radius: 2.0001 });
+      const fresh = onScreen();
+      fresh.forEach((size) => expect(size / settled[0]).to.be.closeTo(1, 0.02));
+    });
+
     describe('memory', function () {
       const counts = () => ({
         meshes: flock.scene.meshes.length,

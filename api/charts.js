@@ -184,6 +184,7 @@ function sizeLabels(pie) {
   const shrink = Math.min(1, LABEL_FULL_SIZE_DISTANCE / Math.max(view.depth, 1e-6));
   const pixels = LABEL_SCREEN_PIXELS * LABEL_HEIGHT_SHARE * (flock.displayScale ?? 1) * shrink;
   for (const label of pie.labelParts) {
+    label.anchor.computeWorldMatrix(true);
     const own = worldPerPixel(camera, engine, label.anchor.getAbsolutePosition());
     const height = pixels * (own ?? view).unit;
     const [x, y] = labelAnchor(label.slice, {
@@ -235,6 +236,13 @@ function build(pie) {
     sizes: pie.sizes,
     colours: pie.colours,
   });
+  const key = JSON.stringify([
+    slices.map((slice) => [slice.label, slice.value, slice.colour]),
+    pie.radius,
+    pie.thickness,
+  ]);
+  if (key === pie.builtKey) return;
+  pie.builtKey = key;
   const geometry = pieGeometry(slices, { radius: pie.radius, thickness: pie.thickness });
   const vertexData = new BABYLON.VertexData();
   vertexData.positions = geometry.positions;
@@ -248,6 +256,7 @@ function build(pie) {
 
   clearLabels(pie);
   pie.labelParts = slices.map((slice, i) => addLabel(pie, slice, i));
+  sizeLabels(pie);
   sizeLabels(pie);
   updateTwin(pie, slices);
 }
@@ -283,7 +292,9 @@ function whenFontReady(pie) {
   fonts
     .load(labelFont())
     .then(() => {
-      if (pies.has(pie.mesh)) markDirty(pie);
+      if (!pies.has(pie.mesh)) return;
+      pie.builtKey = null;
+      markDirty(pie);
     })
     .catch(() => {});
 }
