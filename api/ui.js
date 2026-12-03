@@ -784,6 +784,7 @@ export const flockUI = {
     textColor,
     backgroundColor,
     onChange,
+    getValue,
     hAlign = 'LEFT',
     vAlign = 'TOP',
     blockKey = null,
@@ -830,8 +831,35 @@ export const flockUI = {
       hAlign,
       vAlign,
     });
+    let syncing = false;
     if (typeof onChange === 'function') {
-      slider.onValueChangedObservable.add((newValue) => onChange(newValue));
+      slider.onValueChangedObservable.add((newValue) => {
+        if (!syncing) onChange(newValue);
+      });
+    }
+    if (typeof getValue === 'function') {
+      let last = value;
+      const follow = flock.scene.onBeforeRenderObservable.add(() => {
+        let current;
+        try {
+          current = getValue();
+        } catch {
+          return;
+        }
+        if (typeof current !== 'number' && typeof current !== 'string') return;
+        if (current === last) return;
+        last = current;
+        const number = Number(current);
+        if (typeof current === 'string' && current.trim() === '') return;
+        if (!Number.isFinite(number)) return;
+        syncing = true;
+        try {
+          slider.value = number;
+        } finally {
+          syncing = false;
+        }
+      });
+      slider.onDisposeObservable.add(() => flock.scene?.onBeforeRenderObservable.remove(follow));
     }
 
     return id;

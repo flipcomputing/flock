@@ -520,6 +520,21 @@ export function runSandboxTests(flock) {
       expect(printed).to.deep.equal(['1|true|x+y']);
     });
 
+    it('should read only primitive values from a slider getter', async function () {
+      await run(`
+        let level = 50;
+        let hooked = 'not called';
+        UISlider({ id: 'sandboxSlider', min: 0, max: 100, value: 50, x: 10, y: 10, getValue: () => level });
+        level = 25;
+        await wait(0.1);
+        level = { valueOf() { hooked = 'called'; return 90; } };
+        await wait(0.1);
+        printText({ text: hooked });
+      `);
+      expect(printed).to.deep.equal(['not called']);
+      expect(flock.scene.UITexture.getControlByName('sandboxSlider').value).to.equal(25);
+    });
+
     it('should return clone lists as sandbox arrays of names', async function () {
       await run(`
         const a = await createBox('sandboxCloneSrc', { width: 1, height: 1, depth: 1, position: [0, 0, 0] });

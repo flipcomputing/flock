@@ -608,6 +608,29 @@ export const cases = {
       ],
     };
   })(),
+  ui_slider: project(
+    ['level'],
+    [
+      start(
+        {
+          type: 'ui_slider',
+          fields: { SLIDER_VAR: varRef('level'), SIZE: 'MEDIUM' },
+          inputs: {
+            MIN: num(0),
+            MAX: num(100),
+            VALUE: num(50),
+            X: num(100),
+            Y: num(50),
+            COLOR: colour('#ffffff'),
+            BACKGROUND: colour('#000080'),
+          },
+        },
+        set('level', num(80)),
+        waitSeconds(0.2),
+        print(get('level'))
+      ),
+    ]
+  ),
   uses_score_variable: project(['score'], [start(set('score', num(3)), print(get('score')))]),
   score_procedure: project(
     [],

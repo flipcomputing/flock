@@ -241,7 +241,8 @@ export function registerTextGenerators(javascriptGenerator) {
                     blockKey: ${JSON.stringify(block.id)},
                     onChange: (value) => {
                       try { ${varName} = Math.round(value * 100) / 100; } catch (e) { console.warn('Variable not declared:', ${JSON.stringify(varName)}); }
-                    }
+                    },
+                    getValue: () => ${varName}
                   });
                   `;
 

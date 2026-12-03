@@ -1073,6 +1073,7 @@ export function registerApiExecutors(map) {
           target.set(f, Math.round(changed * 100) / 100);
         },
       },
+      { key: 'getValue', make: (f) => () => target.get(f) },
     ]);
     return sequence([
       statement([start], ([first], f) => target.set(f, first)),

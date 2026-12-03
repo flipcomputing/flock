@@ -341,6 +341,113 @@ export function runUITests(flock) {
         expect(slider.color).to.equal('#ff0000');
       });
 
+      describe('following its variable', function () {
+        const makeSlider = (getValue, onChange) =>
+          flock.scene.UITexture.getControlByName(
+            flock.UISlider({
+              id: 'boundSlider',
+              min: 0,
+              max: 100,
+              value: 50,
+              x: 100,
+              y: 100,
+              getValue,
+              onChange,
+            })
+          );
+        const frame = () => flock.scene.onBeforeRenderObservable.notifyObservers(flock.scene);
+
+        it('should move the thumb when the variable changes', function () {
+          let level = 50;
+          const slider = makeSlider(() => level);
+          level = 30;
+          frame();
+          expect(slider.value).to.equal(30);
+          level = '75';
+          frame();
+          expect(slider.value).to.equal(75);
+        });
+
+        it('should not write back when code moves the thumb', function () {
+          let level = 50;
+          const writes = [];
+          const slider = makeSlider(
+            () => level,
+            (v) => writes.push(v)
+          );
+          level = 33.333;
+          frame();
+          expect(slider.value).to.be.closeTo(33.333, 1e-9);
+          expect(writes).to.deep.equal([]);
+        });
+
+        it('should stop the thumb at the end without changing the variable', function () {
+          let level = 50;
+          const writes = [];
+          const slider = makeSlider(
+            () => level,
+            (v) => writes.push(v)
+          );
+          level = 150;
+          frame();
+          frame();
+          expect(slider.value).to.equal(100);
+          expect(level).to.equal(150);
+          expect(writes).to.deep.equal([]);
+        });
+
+        it('should still report drags', function () {
+          const writes = [];
+          const slider = makeSlider(
+            () => 50,
+            (v) => writes.push(v)
+          );
+          slider.value = 20;
+          expect(writes).to.deep.equal([20]);
+        });
+
+        it('should ignore values that are not numbers', function () {
+          let level = 40;
+          const slider = makeSlider(() => level);
+          frame();
+          for (const value of ['hello', '', undefined, null, true, NaN, { valueOf: () => 10 }]) {
+            level = value;
+            frame();
+            expect(slider.value).to.equal(40);
+          }
+        });
+
+        it('should ignore a getter that throws', function () {
+          let fail = false;
+          let level = 50;
+          const slider = makeSlider(() => {
+            if (fail) throw new Error('not declared');
+            return level;
+          });
+          fail = true;
+          expect(frame).to.not.throw();
+          fail = false;
+          level = 10;
+          frame();
+          expect(slider.value).to.equal(10);
+        });
+
+        it('should stop following when disposed or replaced', function () {
+          let calls = 0;
+          const count = () => {
+            calls++;
+            return 50;
+          };
+          makeSlider(count);
+          makeSlider(count);
+          frame();
+          expect(calls).to.equal(1);
+          flock.scene.UITexture.getControlByName('boundSlider').dispose();
+          frame();
+          expect(calls).to.equal(1);
+        });
+      });
+
       it('should use MEDIUM dimensions by default', function () {
         const slider = flock.scene.UITexture.getControlByName(
           flock.UISlider({
