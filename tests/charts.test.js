@@ -99,6 +99,28 @@ export function runChartsTests(flock) {
       ]);
     });
 
+    it('names checkbox slices ticked and not ticked', function () {
+      flock.createTable(
+        'Votes',
+        ['Pet', 'Done'],
+        [
+          ['Cat', true],
+          ['Dog', false],
+          ['Owl', 'yes'],
+        ],
+        { Done: { type: 'checkbox' } }
+      );
+      const mesh = pie({ labels: 'Done', sizes: PIE_COUNT_ROWS });
+      const rows = [...twin(mesh).querySelectorAll('tbody tr')].map((row) =>
+        [...row.querySelectorAll('td')].map((cell) => cell.textContent)
+      );
+      expect(rows).to.deep.equal([
+        ['ticked', '2', '67%'],
+        ['not ticked', '1', '33%'],
+      ]);
+      expect(labels(mesh)).to.have.length(2);
+    });
+
     it('follows the table when rows change', async function () {
       const mesh = pie({ sizes: PIE_COUNT_ROWS });
       flock.addTableRow('Votes', ['Fish', 2, '#00ff00']);

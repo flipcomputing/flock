@@ -3063,6 +3063,109 @@ export function runTablesTests(flock) {
         expect(emoji.getFieldValue('EMOJI')).to.equal(runner);
       });
 
+      it('keeps true or false in a checkbox column and flags anything else', function () {
+        flock.createTable('Jobs', ['Job', 'Done'], [['Dishes', 'yes'], ['Bins', '']], {
+          Done: { type: 'checkbox' },
+        });
+        flock.addTableRow('Jobs', ['Walk', true]);
+        flock.addTableRow('Jobs', ['Feed', ' 0 ']);
+        flock.addTableRow('Jobs', ['Wash', '✔️']);
+        flock.addTableRow('Jobs', ['Tidy', 'maybe']);
+        flock.addTableColumn('Jobs', { name: 'Paid', type: 'checkbox' });
+        expect(flock.getTableColumn('Jobs', 'Done')).to.deep.equal([
+          true,
+          false,
+          true,
+          false,
+          true,
+          'maybe',
+        ]);
+        expect(flock.getTableColumn('Jobs', 'Paid')).to.deep.equal(Array(6).fill(false));
+        expect(keys()).to.deep.equal(['table_value_not_checkbox']);
+        flock.deleteTableRow('Jobs', 6);
+        expect(flock.findTableRow('Jobs', 'Done', 'no')).to.equal(2);
+        flock.sortTable('Jobs', 'Done');
+        expect(flock.getTableColumn('Jobs', 'Done')).to.deep.equal([false, false, true, true, true]);
+      });
+
+      it('starts checkbox cells unticked and converts a column to and from checkboxes', function () {
+        const creator = load(['Done'], { columns: ['Done'], rows: [['yes'], ['no'], ['?']] });
+        setStartColumnType(creator, 0, 'checkbox');
+        expect(startRows(creator)).to.deep.equal([[true], [false], ['?']]);
+        expect(tableStartDataWarningFor(creator)).to.match(/true or false/);
+        setStartCell(creator, 2, 0, '');
+        insertStartRow(creator, 3);
+        expect(startRows(creator)).to.deep.equal([[true], [false], [false], [false]]);
+        expect(tableStartDataWarningFor(creator)).to.equal(null);
+        replaceStartData(creator, ['Done'], [['TRUE'], ['FALSE'], ['']]);
+        expect(startRows(creator)).to.deep.equal([[true], [false], [false]]);
+        setStartColumnType(creator, 0, 'text');
+        expect(startRows(creator)).to.deep.equal([['true'], ['false'], ['false']]);
+      });
+
+      it('ticks checkbox cells with a click, Space, Enter and typed letters', async function () {
+        const creator = load(['Done'], {
+          columns: ['Done'],
+          rows: [[false]],
+          types: { Done: { type: 'checkbox' } },
+        });
+        openTableEditor(creator);
+        const panel = document.querySelector('.table-editor');
+        const key = (keyName) =>
+          document.activeElement.dispatchEvent(
+            new KeyboardEvent('keydown', { key: keyName, bubbles: true })
+          );
+        const cell = () => panel.querySelector('td[data-row="0"][data-column="0"]');
+        const ticked = () => cell().querySelector('.table-editor-checkbox-tick') !== null;
+        try {
+          expect(ticked()).to.equal(false);
+          expect(cell().getAttribute('aria-label')).to.equal('Done, row 1, not ticked');
+          key(' ');
+          expect(startRows(creator)).to.deep.equal([[true]]);
+          expect(ticked()).to.equal(true);
+          expect(cell().getAttribute('aria-label')).to.equal('Done, row 1, ticked');
+          key('Enter');
+          expect(startRows(creator)).to.deep.equal([[false]]);
+          key('y');
+          expect(startRows(creator)).to.deep.equal([[true]]);
+          key('q');
+          expect(startRows(creator)).to.deep.equal([[true]]);
+          key('n');
+          expect(startRows(creator)).to.deep.equal([[false]]);
+          expect(panel.querySelector('.table-editor-input')).to.equal(null);
+          cell().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+          cell().dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+          await settle();
+          expect(startRows(creator)).to.deep.equal([[true]]);
+          key('Delete');
+          expect(startRows(creator)).to.deep.equal([[false]]);
+        } finally {
+          panel.hidden = true;
+        }
+      });
+
+      it('offers a true block for checkbox columns and checks it against the column', function () {
+        const types = { Done: { type: 'checkbox' } };
+        const blocks = tableFlyoutBlocks('Jobs', 'table2', 'Done', [
+          { name: 'Done', type: 'checkbox' },
+        ]);
+        const setter = blocks.find((item) => item.type === 'table_set_value');
+        expect(setter.inputs.VALUE.shadow).to.deep.equal({
+          type: 'logic_boolean',
+          fields: { BOOL: 'TRUE' },
+        });
+        load(
+          ['Done'],
+          { columns: ['Done'], rows: [], types },
+          block('table_add_row', {
+            fields: { TABLE: table('Shop') },
+            inputs: { VALUES: list(value({ type: 'logic_boolean', fields: { BOOL: 'FALSE' } })) },
+          })
+        );
+        const adder = workspace.getBlocksByType('table_add_row', false)[0];
+        expect(tableValueWarningFor(adder)).to.equal(null);
+      });
+
       it('rejects bad dates and keeps money to the smallest coin in the blocks', function () {
         const date = workspace.newBlock('date_value');
         date.setFieldValue('2026-2-3', 'DATE');
@@ -3289,6 +3392,10 @@ export function runTablesTests(flock) {
         expect(csv).to.equal(
           "'=Name,Value\r\n'=1+2,-5\r\n'+44 123,3\r\n'-x,0\r\n'@cmd,\r\n'\tTab,\r\n\"'\n=1+2\",\r\n"
         );
+      });
+
+      it('writes checkbox values as TRUE and FALSE', function () {
+        expect(tableToCsv(['Done'], [[true], [false]])).to.equal('Done\r\nTRUE\r\nFALSE\r\n');
       });
 
       it('pads short rows and drops cells beyond the columns', function () {

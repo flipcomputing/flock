@@ -1,5 +1,5 @@
 import * as Blockly from 'blockly';
-import { columnSpec, typedCell, uniqueColumnNames } from '../api/tables.js';
+import { blankCell, columnSpec, typedCell, uniqueColumnNames } from '../api/tables.js';
 import { translate } from '../main/translation.js';
 
 export const CURRENCY_SYMBOLS = { USD: '$', GBP: '£', EUR: '€' };
@@ -305,7 +305,8 @@ export function setStartCell(block, row, column, text) {
 export function clearStartCells(block) {
   const current = editable(block);
   if (!current) return false;
-  const rows = current.rows.map((row) => row.map(() => ''));
+  const blanks = startColumnSpecs(block).map(blankCell);
+  const rows = current.rows.map((row) => row.map((_, c) => blanks[c] ?? ''));
   inGroup(() => writeStartData(block, current.columns, rows));
   return true;
 }
@@ -316,7 +317,7 @@ export function insertStartRow(block, index) {
   current.rows.splice(
     index,
     0,
-    current.columns.map(() => '')
+    current.columns.map((name) => blankCell(columnTypeFor(block, name)))
   );
   inGroup(() => writeStartData(block, current.columns, current.rows));
 }

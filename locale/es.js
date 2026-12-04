@@ -456,6 +456,9 @@ export default {
   table_column_type_category: 'categoría', // ai
   table_column_type_color: 'color', // ai
   table_column_type_emoji: 'emoji', // ai
+  table_column_type_checkbox: 'casilla', // ai
+  table_checkbox_ticked: 'marcada', // ai
+  table_checkbox_unticked: 'sin marcar', // ai
   emoji_picker_label: 'Elige un emoji', // ai
   emoji_picker_categories: 'Grupos de emojis', // ai
   emoji_picker_skin_tone: 'Tono de piel', // ai
@@ -1698,6 +1701,8 @@ export default {
     "La columna {column} de {table} puede ser {values}, así que '{value}' no encaja.", // ai
   table_value_not_emoji:
     "La columna {column} de {table} es para un solo emoji, así que '{value}' no encaja.", // ai
+  table_value_not_checkbox:
+    "La columna {column} de {table} es para verdadero o falso, así que '{value}' no encaja.", // ai
   table_not_a_row:
     'Eso no es una fila de tabla. Usa una fila de un bloque para cada fila o de un bloque fila de.', // ai
   table_loop_same_variable: 'Usa variables distintas para la fila y su número.', // ai
@@ -1768,6 +1773,8 @@ export default {
   table_editor_remove_value: 'Quitar %1', // ai
   table_editor_value_added: "'%1' añadido a los valores de %2", // ai
   table_editor_color_label: '%1, fila %2, color %3', // ai
+  table_editor_checkbox_ticked: '%1, fila %2, marcada', // ai
+  table_editor_checkbox_unticked: '%1, fila %2, sin marcar', // ai
   animation_group_not_found: 'No se encontró ninguna animación llamada {group}.', // ai
   sound_load_failed: 'No se pudo cargar el sonido {sound}.', // ai
   text_creation_failed:

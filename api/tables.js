@@ -180,6 +180,7 @@ export const COLUMN_TYPES = [
   'category',
   'color',
   'emoji',
+  'checkbox',
 ];
 
 export const NUMBER_FORMATS = ['tally'];
@@ -280,9 +281,24 @@ export function normaliseColour(value) {
   return colour && /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(colour) ? colour.toLowerCase() : colour;
 }
 
+const TICKED = new Set(['true', 'yes', 'y', 't', '1', 'x', '✓', '✔', '☑', '✅']);
+const UNTICKED = new Set(['false', 'no', 'n', 'f', '0', '', '☐']);
+
+export function normaliseCheckbox(value) {
+  if (typeof value === 'boolean') return value;
+  const text = String(value).replace(/️/g, '').trim().toLowerCase();
+  if (TICKED.has(text)) return true;
+  if (UNTICKED.has(text)) return false;
+  return null;
+}
+
 export function typedCell(spec, value) {
   const cell = cellValue(value);
   const type = spec?.type;
+  if (type === 'checkbox') {
+    const ticked = normaliseCheckbox(cell);
+    return ticked === null ? { value: cell, ok: false } : { value: ticked, ok: true };
+  }
   if (!type || cell === '') return { value: cell, ok: true };
   if (type === 'text') return { value: String(cell), ok: true };
   const checks = {
@@ -306,6 +322,8 @@ export function typedCell(spec, value) {
     values.find((v) => v.toLowerCase() === text.toLowerCase());
   return match === undefined ? { value: cell, ok: false } : { value: match, ok: true };
 }
+
+export const blankCell = (spec) => typedCell(spec, '').value;
 
 function colourHue(value) {
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(String(value));
@@ -358,7 +376,9 @@ function rowFrom(api, name, table, values) {
   if (given.length !== count) {
     report(api, 'table_row_length', { table: name, given: given.length, count });
   }
-  return table.columns.map((_, c) => (c < given.length ? typed(api, name, table, c, given[c]) : ''));
+  return table.columns.map((_, c) =>
+    c < given.length ? typed(api, name, table, c, given[c]) : blankCell(table.specs[c])
+  );
 }
 
 function appendColumn(api, name, table, column, values) {
@@ -372,7 +392,9 @@ function appendColumn(api, name, table, column, values) {
   table.specs.push({ ...columnSpec(column), name: columns.at(-1) });
   const c = columns.length - 1;
   table.rows.forEach((row, i) =>
-    row.push(given && i < given.length ? typed(api, name, table, c, given[i]) : '')
+    row.push(
+      given && i < given.length ? typed(api, name, table, c, given[i]) : blankCell(table.specs[c])
+    )
   );
   return columns.at(-1);
 }
@@ -504,7 +526,10 @@ export const flockTables = {
       report('setTableColumn', 'table_column_length', { table: name, given: given.length, count });
     }
     table.rows.forEach((row, i) => {
-      row[c] = i < given.length ? typed('setTableColumn', name, table, c, given[i]) : '';
+      row[c] =
+        i < given.length
+          ? typed('setTableColumn', name, table, c, given[i])
+          : blankCell(table.specs[c]);
     });
   },
   getTableColumn(name, column) {
@@ -540,7 +565,10 @@ export const flockTables = {
     if (!table) return -1;
     const c = findColumn('findTableRow', table, name, column);
     if (c === -1) return -1;
-    const wanted = String(cellValue(value));
+    const spec = table.specs[c];
+    const wanted = String(
+      spec?.type === 'checkbox' ? typedCell(spec, value).value : cellValue(value)
+    );
     const matches = (row) => String(row[c]) === wanted;
     const index =
       which === 'last' ? table.rows.findLastIndex(matches) : table.rows.findIndex(matches);

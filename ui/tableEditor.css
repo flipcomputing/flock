@@ -556,6 +556,26 @@ body.color-picker-open .custom-color-picker {
   stroke-linecap: round;
 }
 
+.table-editor-grid td.table-editor-checkbox-cell {
+  text-align: center;
+}
+
+.table-editor-checkbox {
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.table-editor-checkbox-box {
+  stroke-width: 0.08;
+}
+
+.table-editor-checkbox-tick {
+  stroke-width: 0.13;
+}
+
 .table-editor-grid td.table-editor-emoji {
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
   font-size: 18px;

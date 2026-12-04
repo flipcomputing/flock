@@ -56,7 +56,8 @@ export function pieSlices(table, { labels, sizes, colours = PIE_DEFAULT_COLOURS 
   const byLabel = new Map();
   for (const row of rows) {
     if (!Array.isArray(row)) continue;
-    const label = String(row[labelAt] ?? '').trim();
+    const raw = row[labelAt];
+    const label = String(raw ?? '').trim();
     if (label === '') continue;
     const value = counting ? 1 : sizeOf(row[sizeAt]);
     if (!Number.isFinite(value) || value <= 0) continue;
@@ -65,7 +66,9 @@ export function pieSlices(table, { labels, sizes, colours = PIE_DEFAULT_COLOURS 
       slice.value += value;
     } else if (byLabel.size < MAX_PIE_SLICES) {
       const colour = colourAt === -1 ? null : normaliseColourInput(String(row[colourAt] ?? ''));
-      byLabel.set(label, { label, value, colour });
+      const entry = { label, value, colour };
+      if (typeof raw === 'boolean') entry.ticked = raw;
+      byLabel.set(label, entry);
     }
   }
 

@@ -3,7 +3,7 @@ import * as Blockly from 'blockly';
 import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { defineTableBlocks } from '../blocks/tables.js';
 import { BOARD_DEPTH, MAX_BOARD_ROWS, SCREEN_BOARD_FONT, screenBoardRect } from '../api/boards.js';
-import { boardHeightForFont, boardLayout, fitColumns } from '../ui/boardRender.js';
+import { boardHeightForFont, boardLayout, cellMark, fitColumns } from '../ui/boardRender.js';
 import { MAX_TALLY, tallyCount, tallyStrokes } from '../ui/tallyMarks.js';
 import { EXAMPLES } from '../main/examples.js';
 
@@ -107,8 +107,13 @@ export function runBoardsTests(flock) {
       const ctx = document.createElement('canvas').getContext('2d');
       const layout = boardLayout({ width: 400, height: 300, maxRows: 5 });
       const plain = fitColumns(ctx, layout, ['A', 'B'], [['1', '1']]);
-      const tally = fitColumns(ctx, layout, ['A', 'B'], [['1', '20']], [[null, 20]]);
+      const marks = [[null, cellMark({ type: 'number', format: 'tally' }, 20)]];
+      const tally = fitColumns(ctx, layout, ['A', 'B'], [['1', '20']], marks);
       expect(tally.widths[1]).to.be.above(plain.widths[1]);
+      const checkbox = { type: 'checkbox' };
+      expect(cellMark(checkbox, true)).to.include({ width: 1, align: 'center' });
+      expect(cellMark(checkbox, false)).to.include({ width: 1, align: 'center' });
+      expect(cellMark(checkbox, 'maybe')).to.equal(null);
     });
 
     it('sizes a fixed board so its text matches the on-screen controls', function () {

@@ -4515,6 +4515,8 @@ function valueShadowFor(spec) {
       return { shadow: { type: 'colour', fields: { COLOR: '#ff0000' } } };
     case 'emoji':
       return { shadow: { type: 'emoji_value', fields: { EMOJI: '\u{1F600}' } } };
+    case 'checkbox':
+      return { shadow: { type: 'logic_boolean', fields: { BOOL: 'TRUE' } } };
     case 'category':
       return textShadow(spec.values?.[0] ?? '');
     default:

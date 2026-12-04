@@ -4,6 +4,7 @@ import { h, svgIcon } from './dom.js';
 import {
   NUMBER_FORMATS,
   liveTable,
+  normaliseCheckbox,
   normaliseDate,
   normaliseDateTime,
   normaliseTime,
@@ -12,6 +13,7 @@ import {
 import { cellText, colourRgb, textColourOn } from './tableCellText.js';
 import { createEmojiPicker } from './emojiPicker.js';
 import { isTally, tallyCount, tallySvg } from './tallyMarks.js';
+import { checkboxSvg, isCheckbox } from './checkboxMarks.js';
 import { saveBlob } from '../main/saveFile.js';
 import { holdAutosave } from '../main/autosaveHold.js';
 import {
@@ -81,6 +83,7 @@ const BASE_TYPES = [
   'CATEGORY',
   'COLOR',
   'EMOJI',
+  'CHECKBOX',
 ];
 
 const PICKERS = {
@@ -562,7 +565,8 @@ class TableEditor {
       'table-editor-invalid',
       'table-editor-emoji',
       'table-editor-colour',
-      'table-editor-tally-cell'
+      'table-editor-tally-cell',
+      'table-editor-checkbox-cell'
     );
     for (const name of ['aria-invalid', 'aria-description', 'aria-label']) {
       element.removeAttribute(name);
@@ -590,6 +594,11 @@ class TableEditor {
       element.replaceChildren(tallySvg(tally));
       element.classList.add('table-editor-tally-cell');
       element.setAttribute('aria-label', String(tally));
+    }
+    if (isCheckbox(spec)) {
+      element.replaceChildren(checkboxSvg(value === true));
+      element.classList.add('table-editor-checkbox-cell');
+      element.setAttribute('aria-label', this.checkboxLabel(row, column, value === true));
     }
     if (spec?.type === 'color' && value !== '') {
       const text = textColourOn(value);
@@ -998,7 +1007,24 @@ class TableEditor {
 
   opensOnClick(row, column) {
     if (column < 0) return false;
-    return row === NAME_ROW || (row >= 0 && this.specs[column]?.type === 'category');
+    const type = this.specs[column]?.type;
+    return row === NAME_ROW || (row >= 0 && (type === 'category' || type === 'checkbox'));
+  }
+
+  checkboxLabel(row, column, ticked) {
+    return translate(ticked ? 'table_editor_checkbox_ticked' : 'table_editor_checkbox_unticked')
+      .replace('%1', this.columns[column])
+      .replace('%2', String(row + 1));
+  }
+
+  setCheckbox(row, column, key) {
+    const toggle = key === undefined || key === ' ';
+    const ticked = toggle ? this.rows[row][column] !== true : normaliseCheckbox(key);
+    if (ticked === null) return;
+    setStartCell(this.liveBlock(), row, column, String(ticked));
+    this.render();
+    this.setActive(row, column);
+    this.announce(this.checkboxLabel(row, column, ticked));
   }
 
   onGridPointerUp(event) {
@@ -1022,6 +1048,10 @@ class TableEditor {
       return;
     }
     const spec = this.specs[column];
+    if (isCheckbox(spec)) {
+      this.setCheckbox(row, column, initial);
+      return;
+    }
     if (spec?.type === 'color' && initial === undefined && window.flockColorPicker) {
       this.openColourPicker(row, column);
       return;

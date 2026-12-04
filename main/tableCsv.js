@@ -9,6 +9,7 @@ const needsGuard = (text) => FORMULA_START.test(text.replace(/^'*/, ''));
 
 function csvField(value) {
   if (value === null || value === undefined) return '';
+  if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
   let text = String(value);
   if (typeof value === 'string' && needsGuard(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;

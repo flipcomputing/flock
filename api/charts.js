@@ -18,6 +18,7 @@ import {
   unregisterUIControl,
 } from '../accessibility/uiA11y.js';
 import { translate } from '../main/translation.js';
+import { drawCheckbox } from '../ui/checkboxMarks.js';
 
 let flock;
 
@@ -80,12 +81,21 @@ function roundedRect(context, width, height) {
 
 let measureContext = null;
 
-function labelPixels(text) {
+const LABEL_BOX_SHARE = 1.15;
+
+const isBoxed = (slice) => typeof slice.ticked === 'boolean';
+
+function sliceName(slice) {
+  if (!isBoxed(slice)) return slice.label;
+  return translate(slice.ticked ? 'table_checkbox_ticked' : 'table_checkbox_unticked');
+}
+
+function labelPixels(text, extra = 0) {
   measureContext ??= document.createElement('canvas').getContext('2d');
   measureContext.font = labelFont();
   const textWidth = measureContext.measureText(text).width;
   const height = Math.ceil(LABEL_PIXELS * LABEL_HEIGHT_SHARE);
-  return { width: Math.ceil(textWidth + LABEL_PIXELS * 1.2), height };
+  return { width: Math.ceil(textWidth + extra + LABEL_PIXELS * 1.2), height, textWidth };
 }
 
 function excludeFromEffects(plane) {
@@ -103,9 +113,17 @@ function excludeFromEffects(plane) {
 
 function addLabel(pie, slice, index) {
   const { BABYLON, scene } = flock;
-  const text = `${slice.label} ${percentText(slice.fraction)}`;
-  const pixels = labelPixels(text);
-  const texture = new BABYLON.DynamicTexture(`${pie.mesh.name}_label${index}`, pixels, scene, true);
+  const boxed = isBoxed(slice);
+  const percent = percentText(slice.fraction);
+  const text = boxed ? percent : `${slice.label} ${percent}`;
+  const box = boxed ? LABEL_PIXELS * LABEL_BOX_SHARE : 0;
+  const pixels = labelPixels(text, box);
+  const texture = new BABYLON.DynamicTexture(
+    `${pie.mesh.name}_label${index}`,
+    { width: pixels.width, height: pixels.height },
+    scene,
+    true
+  );
   texture.hasAlpha = true;
   const context = texture.getContext();
   context.clearRect(0, 0, pixels.width, pixels.height);
@@ -114,9 +132,11 @@ function addLabel(pie, slice, index) {
   context.fill();
   context.font = labelFont();
   context.fillStyle = '#ffffff';
-  context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText(text, pixels.width / 2, pixels.height / 2);
+  const left = (pixels.width - pixels.textWidth - box) / 2;
+  if (boxed) drawCheckbox(context, slice.ticked, left, pixels.height / 2, LABEL_PIXELS);
+  context.textAlign = 'left';
+  context.fillText(text, left + box, pixels.height / 2);
   texture.update();
 
   const material = new BABYLON.StandardMaterial(`${pie.mesh.name}_label${index}`, scene);
@@ -223,7 +243,11 @@ function updateTwin(pie, slices) {
     {
       caption: pie.table,
       columns: [pie.labelColumn, columnHeading(pie), translate('pie_percent_heading')],
-      rows: slices.map((slice) => [slice.label, String(slice.value), percentText(slice.fraction)]),
+      rows: slices.map((slice) => [
+        sliceName(slice),
+        String(slice.value),
+        percentText(slice.fraction),
+      ]),
       footer: slices.length ? '' : translate('board_no_table'),
     },
     () => meshRect(pie.mesh)

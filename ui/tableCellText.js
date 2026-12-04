@@ -2,6 +2,7 @@ import { typedCell } from '../api/tables.js';
 import { formatDateTime, formatTime } from '../blocks/fieldTimes.js';
 import { contrastRatio } from '../blocks/colourcontrast.js';
 import { formatMoney } from '../blocks/tableData.js';
+import { translate } from '../main/translation.js';
 
 let colourProbe;
 
@@ -25,7 +26,12 @@ export function textColourOn(css) {
 }
 
 export function cellText(spec, value) {
-  if (value === '' || !typedCell(spec, value).ok) return String(value);
+  if (!typedCell(spec, value).ok || (value === '' && spec?.type !== 'checkbox')) {
+    return String(value);
+  }
+  if (spec?.type === 'checkbox') {
+    return translate(value === true ? 'table_checkbox_ticked' : 'table_checkbox_unticked');
+  }
   try {
     if (spec?.type === 'money') return formatMoney(value, spec.currency);
     if (spec?.type === 'time') return formatTime(value);

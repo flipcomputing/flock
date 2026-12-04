@@ -417,6 +417,8 @@ function literalValue(block) {
       return { value: Number(block.getFieldValue('AMOUNT')) };
     case EMOJI_BLOCK:
       return { value: block.getFieldValue('EMOJI') };
+    case 'logic_boolean':
+      return { value: block.getFieldValue('BOOL') === 'TRUE' };
     case 'colour':
     case 'colour_from_string':
       return { value: block.getFieldValue('COLOR') };

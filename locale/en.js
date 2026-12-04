@@ -516,6 +516,9 @@ export default {
   table_column_type_category: 'category',
   table_column_type_color: 'color',
   table_column_type_emoji: 'emoji',
+  table_column_type_checkbox: 'checkbox',
+  table_checkbox_ticked: 'ticked',
+  table_checkbox_unticked: 'not ticked',
   emoji_picker_label: 'Choose an emoji',
   emoji_picker_categories: 'Emoji groups',
   emoji_picker_skin_tone: 'Skin tone',
@@ -1803,6 +1806,8 @@ export default {
   table_value_not_category:
     "Column {column} in {table} can be {values}, so '{value}' doesn't fit.",
   table_value_not_emoji: "Column {column} in {table} is for one emoji, so '{value}' doesn't fit.",
+  table_value_not_checkbox:
+    "Column {column} in {table} is for true or false, so '{value}' doesn't fit.",
   table_not_a_row:
     "That isn't a table row. Use the row from a for each row block or a row of block.",
   table_loop_same_variable: 'Use different variables for the row and its number.',
@@ -1872,6 +1877,8 @@ export default {
   table_editor_remove_value: 'Remove %1',
   table_editor_value_added: "'%1' added to the values for %2",
   table_editor_color_label: '%1, row %2, color %3',
+  table_editor_checkbox_ticked: '%1, row %2, ticked',
+  table_editor_checkbox_unticked: '%1, row %2, not ticked',
   animation_group_not_found: "Couldn't find an animation called {group}.",
   sound_load_failed: "The sound {sound} couldn't be loaded.",
   text_creation_failed: "The 3D text couldn't be made. Try different text or another font.",

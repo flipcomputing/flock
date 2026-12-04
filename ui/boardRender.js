@@ -1,5 +1,7 @@
 import { cellText, textColourOn } from './tableCellText.js';
 import { drawTally, isTally, tallyCount, tallyStrokes } from './tallyMarks.js';
+import { drawCheckbox, isCheckbox } from './checkboxMarks.js';
+import { typedCell } from '../api/tables.js';
 
 export const BOARD_FONT_FAMILY =
   "'Atkinson Hyperlegible Next', 'Asap', Helvetica, Arial, sans-serif";
@@ -51,32 +53,54 @@ export function boardFont(fontSize, bold = false) {
 
 const MIN_TEXT_SCALE = 0.6;
 
-function textWidths(ctx, fontSize, columns, texts, tallies) {
+export function cellMark(spec, value) {
+  if (isCheckbox(spec) && typedCell(spec, value).ok) {
+    const ticked = value === true;
+    return {
+      width: 1,
+      align: 'center',
+      draw: (ctx, x, middle, size) => drawCheckbox(ctx, ticked, x, middle, size),
+    };
+  }
+  const tally = isTally(spec) ? tallyCount(value) : null;
+  if (tally === null) return null;
+  return {
+    width: tallyStrokes(tally).width,
+    align: 'left',
+    draw: (ctx, x, middle, size) => drawTally(ctx, tally, x, middle, size),
+  };
+}
+
+function columnAlign(spec) {
+  if (isCheckbox(spec)) return 'center';
+  return RIGHT_ALIGNED.has(spec?.type) && !isTally(spec) ? 'right' : 'left';
+}
+
+function textWidths(ctx, fontSize, columns, texts, marks) {
   ctx.font = boardFont(fontSize, true);
   const widths = columns.map((name) => ctx.measureText(name).width);
   ctx.font = boardFont(fontSize);
   texts.forEach((row, r) => {
     row.forEach((text, c) => {
-      const tally = tallies?.[r]?.[c] ?? null;
-      const width =
-        tally === null ? ctx.measureText(text).width : tallyStrokes(tally).width * fontSize;
+      const mark = marks?.[r]?.[c] ?? null;
+      const width = mark === null ? ctx.measureText(text).width : mark.width * fontSize;
       widths[c] = Math.max(widths[c], width);
     });
   });
   return widths;
 }
 
-export function fitColumns(ctx, layout, columns, texts, tallies) {
+export function fitColumns(ctx, layout, columns, texts, marks) {
   const { innerWidth } = layout;
   let { fontSize, cellPadding } = layout;
   const total = (widths) => widths.reduce((sum, w) => sum + w + cellPadding * 2, 0);
-  let widths = textWidths(ctx, fontSize, columns, texts, tallies);
+  let widths = textWidths(ctx, fontSize, columns, texts, marks);
   const natural = total(widths);
   if (natural > innerWidth && natural > 0) {
     const scale = Math.max(MIN_TEXT_SCALE, innerWidth / natural);
     fontSize = Math.max(6, Math.floor(fontSize * scale));
     cellPadding = Math.max(2, Math.round(cellPadding * scale));
-    widths = textWidths(ctx, fontSize, columns, texts, tallies);
+    widths = textWidths(ctx, fontSize, columns, texts, marks);
   }
   const padded = widths.map((w) => w + cellPadding * 2);
   const sum = padded.reduce((acc, w) => acc + w, 0);
@@ -97,14 +121,12 @@ export function drawBoard(
   const ink = textColourOn(background) ?? '#ffffff';
   const shown = rows.slice(0, maxRows);
   const texts = shown.map((row) => columns.map((_, c) => cellText(specs[c], row[c] ?? '')));
-  const tallies = shown.map((row) =>
-    columns.map((_, c) => (isTally(specs[c]) ? tallyCount(row[c] ?? '') : null))
-  );
+  const marks = shown.map((row) => columns.map((_, c) => cellMark(specs[c], row[c] ?? '')));
   const {
     widths,
     fontSize: cellFont,
     cellPadding,
-  } = fitColumns(ctx, layout, columns, texts, tallies);
+  } = fitColumns(ctx, layout, columns, texts, marks);
   const middle = (line) => padding + lineHeight * (line + 0.5);
 
   ctx.save();
@@ -132,15 +154,14 @@ export function drawBoard(
   const drawCell = (text, x, w, line, align) => {
     const fitted = fitText(ctx, text, w - cellPadding * 2);
     ctx.textAlign = align;
-    const tx = align === 'right' ? x + w - cellPadding : x + cellPadding;
+    const tx = { right: x + w - cellPadding, center: x + w / 2 }[align] ?? x + cellPadding;
     ctx.fillText(fitted, tx, middle(line));
   };
 
   ctx.font = boardFont(cellFont, true);
   let x = padding;
   columns.forEach((name, c) => {
-    const align = RIGHT_ALIGNED.has(specs[c]?.type) && !isTally(specs[c]) ? 'right' : 'left';
-    drawCell(String(name), x, widths[c], 1, align);
+    drawCell(String(name), x, widths[c], 1, columnAlign(specs[c]));
     x += widths[c];
   });
 
@@ -162,18 +183,17 @@ export function drawBoard(
         ctx.fillStyle = textColourOn(String(value)) ?? ink;
         drawCell(text, x, widths[c], line, 'left');
         ctx.fillStyle = ink;
-      } else if (
-        tallies[r][c] !== null &&
-        tallyStrokes(tallies[r][c]).width * cellFont <= widths[c] - cellPadding * 2
-      ) {
-        drawTally(ctx, tallies[r][c], x + cellPadding, middle(line), cellFont);
+      } else if (marks[r][c] && marks[r][c].width * cellFont <= widths[c] - cellPadding * 2) {
+        const mark = marks[r][c];
+        const left =
+          mark.align === 'center' ? x + (widths[c] - mark.width * cellFont) / 2 : x + cellPadding;
+        mark.draw(ctx, left, middle(line), cellFont);
       } else if (spec?.type === 'emoji') {
         ctx.font = `${cellFont}px ${EMOJI_FONT_FAMILY}`;
         drawCell(text, x, widths[c], line, 'left');
         ctx.font = boardFont(cellFont);
       } else {
-        const right = RIGHT_ALIGNED.has(spec?.type) && !isTally(spec);
-        drawCell(text, x, widths[c], line, right ? 'right' : 'left');
+        drawCell(text, x, widths[c], line, columnAlign(spec));
       }
       x += widths[c];
     });
