@@ -434,6 +434,24 @@ export function runSandboxTests(flock) {
           expect(printed).to.deep.equal(['true|AbortError|blocked']);
         });
       }
+
+      for (const [kind, call] of failingCalls) {
+        it(`should not let user code change the stop signal for a ${kind} failure`, async function () {
+          await run(`
+            let result;
+            try {
+              ${call}
+            } catch (e) {
+              try {
+                e.message = { toString: () => 'changed' };
+              } catch {}
+              result = typeof e.message + '|' + Object.isFrozen(e);
+            }
+            printText({ text: result });
+          `);
+          expect(printed).to.deep.equal(['string|true']);
+        });
+      }
     });
 
     describe('when an API call returns a host object', function () {
@@ -464,6 +482,37 @@ export function runSandboxTests(flock) {
           expect(printed).to.deep.equal(['undefined']);
         });
       }
+
+      it('should drop a thenable without reading or calling its then', async function () {
+        let touched = 0;
+        flock.getProperty = () => {
+          const thenable = {};
+          Object.defineProperty(thenable, 'then', {
+            get: () => {
+              touched++;
+              return (resolve) => {
+                touched++;
+                resolve('called');
+              };
+            },
+          });
+          return thenable;
+        };
+        await run(`
+          const result = await getProperty();
+          printText({ text: String(result) });
+        `);
+        expect(printed).to.deep.equal(['undefined']);
+        expect(touched).to.equal(0);
+      });
+
+      it('should resolve a sandbox promise the API passes back', async function () {
+        flock.getProperty = (callback) => callback();
+        await run(`
+          printText({ text: await getProperty(async () => 'done') });
+        `);
+        expect(printed).to.deep.equal(['done']);
+      });
     });
 
     describe('when the API calls a user callback', function () {
@@ -696,6 +745,28 @@ export function runSandboxTests(flock) {
           printText({ text: result });
         `);
         expect(printed[0]).to.not.equal('escaped');
+      });
+
+      it('should not call then on a promise passed to the API or returned by a callback', async function () {
+        flock.getProperty = (value) => value;
+        flock.runDo = (callback) => Promise.resolve(callback());
+        await run(`
+          let calls = 0;
+          const withOwnThen = (value) => {
+            const p = Promise.resolve(value);
+            Object.defineProperty(p, 'then', {
+              value: (resolve) => {
+                calls++;
+                resolve('own then');
+              },
+            });
+            return p;
+          };
+          const passed = await getProperty(withOwnThen('passed'));
+          const returned = await runDo(() => withOwnThen('returned'));
+          printText({ text: passed + '|' + returned + '|' + calls });
+        `);
+        expect(printed).to.deep.equal(['passed|returned|0']);
       });
 
       it('should still accept plain data and resolve async callbacks', async function () {

@@ -324,6 +324,7 @@ export const flockSandbox = {
       };
       win.__flockReportProjectError = (key, error) =>
         flock.reportBlockError({ key, api: 'user-code', error });
+      win.__flockHostPromiseProto = Promise.prototype;
       doc.head.appendChild(wrapScript);
 
       // Lock down the iframe realm. Disable SES's own unhandled-rejection

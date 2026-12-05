@@ -5,6 +5,9 @@ const { isArray } = Array;
 const ObjectProto = Object.prototype;
 const ArrayProto = Array.prototype;
 const PromiseProto = Promise.prototype;
+const promiseThen = PromiseProto.then;
+const HostPromiseProto = window.__flockHostPromiseProto;
+delete window.__flockHostPromiseProto;
 const MAX_DEPTH = 16;
 const halts = new WeakSet();
 const hostFnWrappers = new WeakSet();
@@ -13,7 +16,7 @@ const userFnOriginals = new WeakMap();
 const halt = () => {
   const error = defineProperty(new Error('aborted'), 'name', { value: 'AbortError' });
   halts.add(error);
-  return error;
+  return freeze(error);
 };
 const refuse = (name, what) => new TypeError('Flock sandbox: ' + name + ' cannot take ' + what);
 const drop = (source) => {
@@ -60,20 +63,24 @@ const toRealm = (v, source, depth = 0) => {
     const copy = copyData(v, proto, (item) => toRealm(item, source, depth + 1), () => drop(source));
     return !isArray(v) && isFrozen(v) ? freeze(copy) : copy;
   }
-  if (typeof v.then !== 'function') return drop(source);
+  if (proto !== HostPromiseProto && proto !== PromiseProto) return drop(source);
   return new Promise((resolve, reject) => {
     const fail = (e) => {
       reportSafely(e);
       reject(halt());
     };
     try {
-      v.then((r) => {
-        try {
-          resolve(toRealm(r, source));
-        } catch (e) {
-          fail(e);
-        }
-      }, fail);
+      promiseThen.call(
+        v,
+        (r) => {
+          try {
+            resolve(toRealm(r, source));
+          } catch (e) {
+            fail(e);
+          }
+        },
+        fail
+      );
     } catch (e) {
       fail(e);
     }
@@ -106,7 +113,8 @@ const toHost = (v, name, depth = 0) => {
   if (depth >= MAX_DEPTH) throw refuse(name, 'values nested this deeply');
   const proto = getPrototypeOf(v);
   if (proto === PromiseProto) {
-    return new Promise((resolve) => resolve(v)).then(
+    return promiseThen.call(
+      v,
       (r) => toHost(r, name),
       (e) => {
         throw toHostError(e);
@@ -171,7 +179,8 @@ window.addEventListener('error', (ev) => {
   reportProject('uncaught_error', toHostError(ev.error ?? ev.message));
 });
 window.__flockSettle = (p) =>
-  new Promise((resolve) => resolve(p)).then(
+  promiseThen.call(
+    p,
     () => undefined,
     (e) => {
       throw toHostError(e);
