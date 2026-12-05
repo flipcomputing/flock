@@ -153,6 +153,17 @@ const valueBlock = (type, fields = {}, inputs = {}, extraState) => ({
 });
 const textOp = (type, fields, inputs, extraState) => valueBlock(type, fields, inputs, extraState);
 
+const ifReturn = (condition, value) => ({
+  type: 'procedures_ifreturn',
+  inputs: { CONDITION: condition, ...(value ? { VALUE: value } : {}) },
+});
+
+const stopEarly = (n) => ({
+  type: 'procedures_callnoreturn',
+  extraState: { name: 'stopEarly', params: ['n'] },
+  inputs: { ARG0: num(n) },
+});
+
 const callStatement = (name) => ({
   type: 'procedures_callnoreturn',
   extraState: { name, params: [] },
@@ -690,6 +701,70 @@ export const cases = {
     ]
   ),
   uses_score_variable: project(['score'], [start(set('score', num(3)), print(get('score')))]),
+  if_return: project(
+    ['n', 'i'],
+    [
+      defReturn(
+        'sign',
+        ['n'],
+        [
+          ifReturn(cmp('LT', get('n'), num(0)), txt('negative')),
+          ifReturn(cmp('EQ', get('n'), num(0)), txt('zero')),
+        ],
+        txt('positive')
+      ),
+      defReturn(
+        'firstOver',
+        ['n'],
+        [
+          {
+            type: 'controls_for',
+            fields: { VAR: varRef('i') },
+            inputs: {
+              FROM: num(1),
+              TO: num(10),
+              BY: num(1),
+              DO: {
+                block: {
+                  type: 'procedures_ifreturn',
+                  inputs: {
+                    CONDITION: cmp('GT', arith('MULTIPLY', get('i'), get('i')), get('n')),
+                    VALUE: get('i'),
+                  },
+                },
+              },
+            },
+          },
+        ],
+        num(-1)
+      ),
+      {
+        type: 'procedures_defnoreturn',
+        x: 400,
+        y: 600,
+        fields: { NAME: 'stopEarly' },
+        extraState: { params: [{ name: 'n', id: 'v_n' }] },
+        inputs: {
+          STACK: {
+            block: chain(
+              print(txt('before')),
+              ifReturn(cmp('GT', get('n'), num(5))),
+              print(txt('after'))
+            ),
+          },
+        },
+      },
+      start(
+        print(callReturn('sign', [['n', num(-3)]])),
+        print(callReturn('sign', [['n', num(0)]])),
+        print(callReturn('sign', [['n', num(4)]])),
+        print(callReturn('firstOver', [['n', num(20)]])),
+        print(callReturn('firstOver', [['n', num(500)]])),
+        stopEarly(9),
+        stopEarly(1)
+      ),
+    ]
+  ),
   score_procedure: project(
     [],
     [defNoReturn('score', [print(txt('scored'))]), start(callStatement('score'))]

@@ -1,4 +1,4 @@
-import { RETURN, evaluate, node, sequence, statement } from './compiler.js';
+import { PROCEDURE_DEFINITIONS, RETURN, evaluate, node, sequence, statement } from './compiler.js';
 import { findOwningSection } from '../../blocks/sectionContainment.js';
 import { optionValue } from './data.js';
 
@@ -281,10 +281,31 @@ export function registerLanguageExecutors(map) {
   });
 
   define('keyword', () => node.empty);
-  for (const type of ['procedures_defnoreturn', 'procedures_defreturn', 'procedures_defprefab']) {
-    define(type, () => node.empty);
-  }
+  for (const type of PROCEDURE_DEFINITIONS) define(type, () => node.empty);
   define('keyword_value', () => node.constant(null));
+
+  define('procedures_ifreturn', (block, c) => {
+    let def = block.getSurroundParent();
+    while (def && !PROCEDURE_DEFINITIONS.has(def.type)) def = def.getSurroundParent();
+    if (!def) return node.empty;
+    const result = c.variable(`__return_${def.id}`);
+    const condition = c.value(block, 'CONDITION', false);
+    const value = block.getInput('VALUE')
+      ? c.value(block, 'VALUE', undefined)
+      : node.constant(undefined);
+    if (!condition.async && !value.async) {
+      return node.sync((f) => {
+        if (!condition.run(f)) return undefined;
+        result.set(f, value.run(f));
+        return RETURN;
+      });
+    }
+    return node.async(async (f) => {
+      if (!(condition.async ? await condition.run(f) : condition.run(f))) return undefined;
+      result.set(f, value.async ? await value.run(f) : value.run(f));
+      return RETURN;
+    });
+  });
 
   define('section', (block, c) => {
     const key = `__section_${block.id}`;

@@ -236,11 +236,15 @@ export function registerFlockExecutors(map) {
 
   define('wait_until', (block, c) => {
     const condition = c.value(block, 'CONDITION', false);
-    if (condition.async) {
-      c.unsupported.add('wait_until with a waiting condition');
-      return node.empty;
-    }
     const run = condition.run;
+    if (condition.async) {
+      return node.async(async (f) => {
+        do {
+          await c.apiCall('waitUntil', [() => true]);
+        } while (!(await run(f)));
+        return undefined;
+      });
+    }
     return statement([], (_, f) => c.apiCall('waitUntil', [() => run(f)]), { awaitResult: true });
   });
 

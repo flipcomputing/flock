@@ -10,7 +10,7 @@ export const RETURN = { signal: 'return' };
 
 const noop = () => undefined;
 
-const PROCEDURE_DEFINITIONS = new Set([
+export const PROCEDURE_DEFINITIONS = new Set([
   'procedures_defnoreturn',
   'procedures_defreturn',
   'procedures_defprefab',
@@ -372,6 +372,7 @@ export class Compiler {
     const groupId = def.type === 'procedures_defprefab' ? `__prefab_${def.id}` : null;
     if (groupId) paramIds.push(groupId);
     const paramSlots = paramIds.map((id) => scope.declare(id));
+    const returnSlot = scope.declare(`__return_${def.id}`);
     const locals = procedureLocalVariables(def).map((variable) => ({
       slot: scope.declare(variable.getId()),
       initial: variable.name,
@@ -397,7 +398,8 @@ export class Compiler {
       for (const { slot, initial } of locals) frame.v[slot] = initial;
       for (const hoist of scope.hoists) hoist(frame);
       const signal = bodyAsync ? await runBody(frame) : runBody(frame);
-      if (!runResult || signal === RETURN) return undefined;
+      if (signal === RETURN) return frame.v[returnSlot];
+      if (!runResult) return undefined;
       return resultAsync ? await runResult(frame) : runResult(frame);
     };
   }
