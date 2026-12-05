@@ -27,9 +27,13 @@ export function runCommentGeneratorTests() {
       setProjectLoading(savedLoadingCode);
     });
 
-    const run = (blocks, workspaceComments) => {
+    const run = (blocks, workspaceComments, variables) => {
       Blockly.serialization.workspaces.load(
-        { blocks: { languageVersion: 0, blocks }, ...(workspaceComments && { workspaceComments }) },
+        {
+          blocks: { languageVersion: 0, blocks },
+          ...(workspaceComments && { workspaceComments }),
+          ...(variables && { variables }),
+        },
         workspace
       );
       const code = generateWorkspaceCode(workspace, javascriptGenerator);
@@ -48,15 +52,16 @@ export function runCommentGeneratorTests() {
 
     for (const [label, sep] of breaks) {
       describe(`with ${label}`, function () {
-        it('should keep an attached block comment as comment lines', function () {
+        it('should leave an attached block comment out of the code', function () {
           const { code, ran } = run([
             { type: 'math_number', fields: { NUM: 1 }, icons: { comment: { text: `hi${sep}INJECTED()` } } },
           ]);
           expect(ran).to.deep.equal([]);
-          expect(code).to.include('// hi\n// INJECTED()\n');
+          expect(code).to.not.include('INJECTED');
+          expect(code).to.not.include('hi');
         });
 
-        it('should keep a comment on a nested block as comment lines', function () {
+        it('should leave a comment on a nested block out of the code', function () {
           const { code, ran } = run([
             {
               type: 'math_arithmetic',
@@ -74,7 +79,7 @@ export function runCommentGeneratorTests() {
             },
           ]);
           expect(ran).to.deep.equal([]);
-          expect(code).to.include('// hi\n// INJECTED()\n');
+          expect(code).to.not.include('INJECTED');
         });
 
         it('should leave workspace comments out of the code', function () {
@@ -87,7 +92,7 @@ export function runCommentGeneratorTests() {
           expect(code).to.not.include('INJECTED');
         });
 
-        it('should keep a comment block as comment lines', function () {
+        it('should generate nothing for a comment block', function () {
           const { code, ran } = run([
             {
               type: 'comment',
@@ -97,42 +102,47 @@ export function runCommentGeneratorTests() {
             },
           ]);
           expect(ran).to.deep.equal([]);
-          expect(code).to.include('// hi\n// INJECTED()\n');
+          expect(code).to.not.include('INJECTED');
         });
       });
     }
 
-    it('should keep backslashes, slashes, backticks and tabs in comment text', function () {
-      const text = 'C:\\new folder\\ // see `notes` */\tend\\';
+    it('should generate nothing for a comment block holding a non-text block', function () {
       const { code, ran } = run([
-        { type: 'math_number', fields: { NUM: 1 }, icons: { comment: { text } } },
         {
           type: 'comment',
-          inputs: { COMMENT: { block: { type: 'text_multiline', fields: { TEXT: text } } } },
+          inputs: {
+            COMMENT: {
+              block: {
+                type: 'text_join',
+                extraState: { itemCount: 1 },
+                inputs: { ADD0: { block: { type: 'text', fields: { TEXT: 'INJECTED' } } } },
+              },
+            },
+          },
         },
       ]);
       expect(ran).to.deep.equal([]);
-      expect(code.split('\n').filter((line) => line === `// ${text}`)).to.have.length(2);
+      expect(code).to.not.include('INJECTED');
     });
 
-    it('should drop invisible control characters from comment text', function () {
-      const text = `a${String.fromCharCode(0)}b${String.fromCharCode(0x85)}c`;
+    it('should still generate the blocks after a commented block', function () {
       const { code } = run([
-        { type: 'math_number', fields: { NUM: 1 }, icons: { comment: { text } } },
-      ]);
-      expect(code).to.include('// abc\n');
-    });
-
-    it('should wrap a long attached comment without losing words', function () {
-      const words = Array.from({ length: 20 }, (_, i) => `word${i}`);
-      const { code } = run([
-        { type: 'math_number', fields: { NUM: 1 }, icons: { comment: { text: words.join(' ') } } },
-      ]);
-      const commentWords = code
-        .split('\n')
-        .filter((line) => line.startsWith('// '))
-        .flatMap((line) => line.slice(3).split(' '));
-      expect(commentWords).to.deep.equal(words);
+        {
+          type: 'comment',
+          inputs: { COMMENT: { block: { type: 'text_multiline', fields: { TEXT: 'note' } } } },
+          next: {
+            block: {
+              type: 'variables_set',
+              icons: { comment: { text: 'note' } },
+              fields: { VAR: { id: 'v1' } },
+              inputs: { VALUE: { block: { type: 'math_number', fields: { NUM: 42 } } } },
+            },
+          },
+        },
+      ], undefined, [{ name: 'total', id: 'v1' }]);
+      expect(code).to.include('total = 42');
+      expect(code).to.not.include('note');
     });
   });
 }

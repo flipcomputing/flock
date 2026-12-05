@@ -151,15 +151,6 @@ export function createMesh(block, meshType, params) {
   return `${variableName} = create${meshType}(${JSON.stringify(meshId)}, { ${options.join(', ')} });\n${parentCode}${doCode}${thenCode}`;
 }
 
-export function toLineComment(text) {
-  return (
-    String(text)
-      .split(/\r\n|[\r\n\p{Zl}\p{Zp}]/u)
-      .map((line) => `// ${line.replace(/(?!\t)\p{Cc}/gu, '')}`)
-      .join('\n') + '\n'
-  );
-}
-
 // Blockly's own generators look their dropdown value up in a plain object, so a value
 // that isn't one of the options could reach an inherited built-in.
 export function requireKnownOption(generator, type, fieldName) {

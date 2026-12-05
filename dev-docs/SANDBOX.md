@@ -111,11 +111,10 @@ string key, such as a dictionary, should go through an API helper backed by a `M
 
 - Put field values and other text into code with `JSON.stringify(value)`, which always produces a
   single string literal.
-- The one exception is text written into a code comment, which uses `toLineComment`, because a
-  comment is not a string literal. It splits on every JavaScript line terminator (`\r`, `\n`, U+2028,
-  U+2029) before adding `// `, so no line can end the comment early. The comment block uses it, and
-  so does Flock's `scrub_` override for comments attached to blocks. Blockly's own `scrub_` only
-  splits on `\n`, so don't remove the override.
+- Never write user text into a code comment. The comment block generates nothing, and Flock's
+  `scrub_` override leaves comments attached to blocks out of the code. Blockly's own `scrub_` writes
+  them in as `//` lines, split only on `\n`, so a `\r`, U+2028 or U+2029 would end the comment early.
+  Don't remove the override.
 - Dropdown values that choose between API functions go through a fixed lookup table, never into a
   function name (see `control_animation_group`).
 - Read every lookup table keyed by a dropdown value with `optionValue(table, key)` from

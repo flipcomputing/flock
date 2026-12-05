@@ -191,51 +191,26 @@ export function runTextFieldValidationTests() {
       expect(expression.value).to.equal(payload);
     });
 
-    it('comment block never lets an embedded newline turn into real code', function () {
-      const maliciousComment = 'safe first line\nalert(1);\n*/ evil() /*\n// nested comment';
-      const block = Blockly.serialization.blocks.append(
-        {
-          type: 'comment',
-          inputs: {
-            COMMENT: {
-              shadow: { type: 'text_multiline', fields: { TEXT: maliciousComment } },
+    for (const sep of ['\n', '\r', '\u2028', '\u2029']) {
+      it(`comment block generates no code (separator U+${sep.charCodeAt(0).toString(16)})`, function () {
+        const block = Blockly.serialization.blocks.append(
+          {
+            type: 'comment',
+            inputs: {
+              COMMENT: {
+                shadow: {
+                  type: 'text_multiline',
+                  fields: { TEXT: `safe first line${sep}alert(1);${sep}*/ evil() /*` },
+                },
+              },
             },
           },
-        },
-        workspace
-      );
+          workspace
+        );
 
-      const code = generate(block);
-
-      const program = parse(code, { ecmaVersion: 'latest' });
-      expect(program.body).to.have.lengthOf(0);
-
-      expect(code).to.include('// safe first line');
-      expect(code).to.include('alert(1);');
-      expect(code).to.include('// */ evil() /*\n');
-      expect(code).to.include('// // nested comment\n');
-    });
-
-    it('comment block treats U+2028/U+2029 as line terminators too, not just \\n', function () {
-      // ECMAScript also ends a `//` comment at U+2028/U+2029.
-      const payloadWithLineSeparators = 'safe text alert(1); more(2);';
-      const block = Blockly.serialization.blocks.append(
-        {
-          type: 'comment',
-          inputs: {
-            COMMENT: {
-              shadow: { type: 'text_multiline', fields: { TEXT: payloadWithLineSeparators } },
-            },
-          },
-        },
-        workspace
-      );
-
-      const code = generate(block);
-      const program = parse(code, { ecmaVersion: 'latest' });
-      expect(program.body).to.have.lengthOf(0);
-      expect(code).to.include('// safe text\n// alert(1);\n// more(2);\n');
-    });
+        expect(generate(block)).to.equal('');
+      });
+    }
 
     it('fixes name of procedure without return', function () {
       const block = Blockly.serialization.blocks.append(

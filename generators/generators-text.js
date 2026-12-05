@@ -3,7 +3,6 @@ import { textMultiline, FieldMultilineInput } from '@blockly/field-multilineinpu
 import { meshMap, meshBlockIdMap } from './mesh-state.js';
 import {
   getFieldValue,
-  toLineComment,
   getVariableInfo,
   maybeParentToGroup,
   getThenCallback,
@@ -277,21 +276,7 @@ export function registerTextGenerators(javascriptGenerator) {
   // Uses Blockly default
 
   // Comment ------------------------------------------------
-  javascriptGenerator.forBlock['comment'] = function (block) {
-    const commentChild = block.getInputTargetBlock('COMMENT');
-
-    let rawText;
-    if (commentChild?.type === 'text_multiline') {
-      rawText = commentChild.getFieldValue('TEXT') ?? '';
-    } else {
-      const raw =
-        javascriptGenerator.valueToCode(block, 'COMMENT', javascriptGenerator.ORDER_ATOMIC) || "''";
-      const m = raw.match(/^(['"`])(.*)\1$/s);
-      rawText = m ? m[2] : raw;
-    }
-
-    return toLineComment(rawText);
-  };
+  javascriptGenerator.forBlock['comment'] = () => '';
   // Describe -----------------------------------------------
   javascriptGenerator.forBlock['describe'] = function (block) {
     const textCode =
