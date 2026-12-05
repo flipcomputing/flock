@@ -1,5 +1,6 @@
 import { RETURN, evaluate, node, sequence, statement } from './compiler.js';
 import { findOwningSection } from '../../blocks/sectionContainment.js';
+import { optionValue } from './data.js';
 
 function oneBased(block) {
   return block.workspace.options.oneBasedIndex !== false;
@@ -7,16 +8,22 @@ function oneBased(block) {
 
 function slice(sequence, where1, at1, where2, at2, oneBasedIndex) {
   if (where1 === 'FIRST' && where2 === 'LAST') return null;
-  const start = {
-    FIRST: () => 0,
-    FROM_START: () => (oneBasedIndex ? at1 - 1 : at1),
-    FROM_END: () => sequence.length - (oneBasedIndex ? at1 : at1 + 1),
-  }[where1]();
-  const end = {
-    LAST: () => sequence.length,
-    FROM_START: () => (oneBasedIndex ? at2 : at2 + 1),
-    FROM_END: () => sequence.length - (oneBasedIndex ? at2 - 1 : at2),
-  }[where2]();
+  const start = optionValue(
+    {
+      FIRST: () => 0,
+      FROM_START: () => (oneBasedIndex ? at1 - 1 : at1),
+      FROM_END: () => sequence.length - (oneBasedIndex ? at1 : at1 + 1),
+    },
+    where1
+  )();
+  const end = optionValue(
+    {
+      LAST: () => sequence.length,
+      FROM_START: () => (oneBasedIndex ? at2 : at2 + 1),
+      FROM_END: () => sequence.length - (oneBasedIndex ? at2 - 1 : at2),
+    },
+    where2
+  )();
   return sequence.slice(start, end);
 }
 
@@ -103,11 +110,11 @@ export function registerLanguageExecutors(map) {
   });
 
   define('text_trim', (block, c) => {
-    const fn = TRIM[block.getFieldValue('MODE')];
+    const fn = optionValue(TRIM, block.getFieldValue('MODE'));
     return evaluate([c.value(block, 'TEXT', '')], ([text]) => fn(text));
   });
   define('text_changeCase', (block, c) => {
-    const fn = CASE[block.getFieldValue('CASE')];
+    const fn = optionValue(CASE, block.getFieldValue('CASE'));
     return evaluate([c.value(block, 'TEXT', '')], ([text]) => fn(text));
   });
   define('text_count', (block, c) =>
@@ -168,7 +175,7 @@ export function registerLanguageExecutors(map) {
     const usesAt = where === 'FROM_START' || where === 'FROM_END';
     const inputs = [c.value(block, 'VALUE', '')];
     if (usesAt) inputs.push(c.value(block, 'AT', base ? 1 : 0));
-    return evaluate(inputs, ([text, at]) => ops[where](text, at));
+    return evaluate(inputs, ([text, at]) => optionValue(ops, where)(text, at));
   });
   const subsequence = (type, input, empty) =>
     define(type, (block, c) => {
@@ -209,7 +216,7 @@ export function registerLanguageExecutors(map) {
     );
   });
   define('lists_sort', (block, c) => {
-    const compare = SORT_COMPARE[block.getFieldValue('TYPE')];
+    const compare = optionValue(SORT_COMPARE, block.getFieldValue('TYPE'));
     const direction = block.getFieldValue('DIRECTION') === '1' ? 1 : -1;
     const has = c.hasValue(block, 'LIST');
     return evaluate([c.value(block, 'LIST', undefined)], ([value]) => {
@@ -258,7 +265,7 @@ export function registerLanguageExecutors(map) {
         });
   });
 
-  define('math_constant', (block) => node.constant(CONSTANTS[block.getFieldValue('CONSTANT')]));
+  define('math_constant', (block) => node.constant(optionValue(CONSTANTS, block.getFieldValue('CONSTANT'))));
   define('math_random_float', () => node.sync(() => Math.random()));
   define('math_trig', map.get('math_single'));
   define('math_number_property', (block, c) => {
@@ -269,7 +276,7 @@ export function registerLanguageExecutors(map) {
         ([n, divisor]) => n % divisor === 0
       );
     }
-    const fn = NUMBER_PROPERTY[property];
+    const fn = optionValue(NUMBER_PROPERTY, property);
     return evaluate([c.value(block, 'NUMBER_TO_CHECK', 0)], ([n]) => fn(n));
   });
 
@@ -330,7 +337,7 @@ export function registerLanguageExecutors(map) {
           UNLOAD: ['unloadSectionQueued', true],
           SWITCH: ['switchSectionQueued', true],
         };
-    const [apiName, awaitResult] = calls[action] ?? calls.LOAD;
+    const [apiName, awaitResult] = optionValue(calls, action) ?? calls.LOAD;
     const unloadsOwner =
       nested &&
       ((action === 'UNLOAD' && target.id === owner.id) ||

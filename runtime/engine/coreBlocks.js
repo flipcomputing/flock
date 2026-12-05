@@ -1,5 +1,5 @@
 import { BREAK, CONTINUE, RETURN, Scope, evaluate, node, statement } from './compiler.js';
-import { listIndex } from './data.js';
+import { listIndex, optionValue } from './data.js';
 
 const LOOP_BUDGET_MS = 16;
 
@@ -67,7 +67,7 @@ function binary(c, block, nameA, nameB, fallback, fn, op) {
   const a = c.value(block, nameA, fallback);
   const b = c.value(block, nameB, fallback);
   if (a.async || b.async) return evaluate([a, b], ([x, y]) => fn(x, y));
-  const shapes = SPECIALISED[op];
+  const shapes = optionValue(SPECIALISED, op);
   if (a.constant && b.constant) return node.constant(fn(a.value, b.value));
   if (!shapes) return node.sync((f) => fn(a.run(f), b.run(f)));
   if (b.constant) return node.sync(shapes[1](a.run, b.value));
@@ -191,10 +191,10 @@ export function registerCoreExecutors(map) {
   });
 
   define('math_arithmetic', (block, c) =>
-    binary(c, block, 'A', 'B', 0, ARITHMETIC[block.getFieldValue('OP')], block.getFieldValue('OP'))
+    binary(c, block, 'A', 'B', 0, optionValue(ARITHMETIC, block.getFieldValue('OP')), block.getFieldValue('OP'))
   );
-  define('math_single', (block, c) => unary(c, block, 'NUM', 0, SINGLE[block.getFieldValue('OP')]));
-  define('math_round', (block, c) => unary(c, block, 'NUM', 0, ROUND[block.getFieldValue('OP')]));
+  define('math_single', (block, c) => unary(c, block, 'NUM', 0, optionValue(SINGLE, block.getFieldValue('OP'))));
+  define('math_round', (block, c) => unary(c, block, 'NUM', 0, optionValue(ROUND, block.getFieldValue('OP'))));
   define('math_modulo', (block, c) =>
     binary(c, block, 'DIVIDEND', 'DIVISOR', 0, (a, b) => a % b, 'MODULO')
   );
@@ -209,7 +209,7 @@ export function registerCoreExecutors(map) {
   );
 
   define('logic_compare', (block, c) =>
-    binary(c, block, 'A', 'B', 0, COMPARE[block.getFieldValue('OP')], block.getFieldValue('OP'))
+    binary(c, block, 'A', 'B', 0, optionValue(COMPARE, block.getFieldValue('OP')), block.getFieldValue('OP'))
   );
 
   define('logic_operation', (block, c) => {
@@ -280,26 +280,36 @@ export function registerCoreExecutors(map) {
     let op;
     switch (where) {
       case 'FIRST':
-        op = { GET: (l) => l[0], GET_REMOVE: (l) => l.shift(), REMOVE: (l) => l.shift() }[mode];
+        op = optionValue(
+          { GET: (l) => l[0], GET_REMOVE: (l) => l.shift(), REMOVE: (l) => l.shift() },
+          mode
+        );
         break;
       case 'LAST':
-        op = { GET: (l) => l.slice(-1)[0], GET_REMOVE: (l) => l.pop(), REMOVE: (l) => l.pop() }[
+        op = optionValue(
+          { GET: (l) => l.slice(-1)[0], GET_REMOVE: (l) => l.pop(), REMOVE: (l) => l.pop() },
           mode
-        ];
+        );
         break;
       case 'FROM_START':
-        op = {
-          GET: (l, at) => l[listIndex(at - 1)],
-          GET_REMOVE: (l, at) => l.splice(at - 1, 1)[0],
-          REMOVE: (l, at) => l.splice(at - 1, 1),
-        }[mode];
+        op = optionValue(
+          {
+            GET: (l, at) => l[listIndex(at - 1)],
+            GET_REMOVE: (l, at) => l.splice(at - 1, 1)[0],
+            REMOVE: (l, at) => l.splice(at - 1, 1),
+          },
+          mode
+        );
         break;
       case 'FROM_END':
-        op = {
-          GET: (l, at) => l.slice(-at)[0],
-          GET_REMOVE: (l, at) => l.splice(-at, 1)[0],
-          REMOVE: (l, at) => l.splice(-at, 1),
-        }[mode];
+        op = optionValue(
+          {
+            GET: (l, at) => l.slice(-at)[0],
+            GET_REMOVE: (l, at) => l.splice(-at, 1)[0],
+            REMOVE: (l, at) => l.splice(-at, 1),
+          },
+          mode
+        );
         break;
       case 'RANDOM':
         op = (l) => {
@@ -311,19 +321,22 @@ export function registerCoreExecutors(map) {
     const usesAt = where === 'FROM_START' || where === 'FROM_END';
     const inputs = usesAt ? [listNode, atNode] : [listNode];
     if (!oneBased(block)) {
-      const zeroBased = {
-        FROM_START: {
-          GET: (l, at) => l[listIndex(at)],
-          GET_REMOVE: (l, at) => l.splice(at, 1)[0],
-          REMOVE: (l, at) => l.splice(at, 1),
+      const zeroBased = optionValue(
+        {
+          FROM_START: {
+            GET: (l, at) => l[listIndex(at)],
+            GET_REMOVE: (l, at) => l.splice(at, 1)[0],
+            REMOVE: (l, at) => l.splice(at, 1),
+          },
+          FROM_END: {
+            GET: (l, at) => l.slice(-(at + 1))[0],
+            GET_REMOVE: (l, at) => l.splice(-(at + 1), 1)[0],
+            REMOVE: (l, at) => l.splice(-(at + 1), 1),
+          },
         },
-        FROM_END: {
-          GET: (l, at) => l.slice(-(at + 1))[0],
-          GET_REMOVE: (l, at) => l.splice(-(at + 1), 1)[0],
-          REMOVE: (l, at) => l.splice(-(at + 1), 1),
-        },
-      }[where];
-      if (zeroBased) op = zeroBased[mode];
+        where
+      );
+      if (zeroBased) op = optionValue(zeroBased, mode);
     }
     const compute = ([l, at]) => op(list(l), at);
     return mode === 'REMOVE' ? statement(inputs, compute) : evaluate(inputs, compute);
@@ -356,7 +369,7 @@ export function registerCoreExecutors(map) {
     const usesAt = where === 'FROM_START' || where === 'FROM_END';
     const target = evaluate(usesAt ? [listNode, atNode] : [listNode], ([value, at]) => {
       const l = hasList ? value : [];
-      return { l, position: positions[where](l, at) };
+      return { l, position: optionValue(positions, where)(l, at) };
     });
     if (!target.async && !valueNode.async) {
       return node.sync((f) => {

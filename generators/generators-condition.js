@@ -1,4 +1,7 @@
+import { requireKnownOption } from './generators-utilities.js';
+
 export function registerConditionGenerators(javascriptGenerator) {
+  requireKnownOption(javascriptGenerator, 'logic_compare', 'OP');
   // -------------------------------
   // CONDITION
   // -------------------------------

@@ -1,5 +1,6 @@
 import * as Blockly from 'blockly';
 import { CUBE_FACES } from '../api/freeformgeometry.js';
+import { optionValue } from '../runtime/engine/data.js';
 import { lineBlockOptions } from '../blocks/lineOptions.js';
 import { meshMap, meshBlockIdMap, generateUniqueId } from './mesh-state.js';
 import {
@@ -709,11 +710,14 @@ export function registerSceneGenerators(javascriptGenerator) {
       block.getFieldValue('SYSTEM_NAME'),
       Blockly.Names.NameType.VARIABLE
     );
-    const api = {
-      start: 'startParticleSystem',
-      stop: 'stopParticleSystem',
-      reset: 'resetParticleSystem',
-    }[block.getFieldValue('ACTION')];
+    const api = optionValue(
+      {
+        start: 'startParticleSystem',
+        stop: 'stopParticleSystem',
+        reset: 'resetParticleSystem',
+      },
+      block.getFieldValue('ACTION')
+    );
 
     return api ? `${api}(${systemName});\n` : '';
   };

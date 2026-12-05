@@ -71,8 +71,9 @@ export function fromHost(value, source, report, depth = 0) {
     );
     return !Array.isArray(value) && Object.isFrozen(value) ? Object.freeze(copy) : copy;
   }
-  if (typeof value.then !== 'function') return dropped(source);
-  return Promise.resolve(value).then(
+  if (!(value instanceof Promise)) return dropped(source);
+  return Promise.prototype.then.call(
+    value,
     (result) => fromHost(result, source, report),
     (error) => {
       report(error);
@@ -94,6 +95,10 @@ export function toHost(value, name, depth = 0) {
       throw new TypeError(`Flock engine: ${name} cannot take getters or setters`);
     }
   );
+}
+
+export function optionValue(table, key) {
+  return typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : undefined;
 }
 
 const LIST_POSITION = /^(?:0|[1-9]\d*)$/;

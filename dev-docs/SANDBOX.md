@@ -118,6 +118,12 @@ string key, such as a dictionary, should go through an API helper backed by a `M
   splits on `\n`, so don't remove the override.
 - Dropdown values that choose between API functions go through a fixed lookup table, never into a
   function name (see `control_animation_group`).
+- Read every lookup table keyed by a dropdown value with `optionValue(table, key)` from
+  `runtime/engine/data.js`, in generators and in the block engine. A plain `table[key]` also finds
+  inherited keys such as `constructor`, which would hand over a built-in instead of an option.
+  Blockly's own generators that do this are wrapped with `requireKnownOption` (see
+  `generators-utilities.js`). Blockly refuses unknown dropdown values when a project loads, so this
+  is a second line of defence.
 - Identifiers come from `nameDB_.getName`, which sanitises them.
 - Generated code may only use what the code check allows. Index lists with `[]`, never with a string
   key. If a generator needs a new property, global or kind of syntax, first try to avoid it; otherwise
@@ -130,6 +136,14 @@ The `@sandbox` suite (`tests/sandbox.test.js`, `npm run test:api sandbox`) runs 
 carry their own `map`, `forEach`, setter or `then`. Add a case there for any new API that returns,
 resolves to, or calls back with anything other than primitives. These cases stub `prepareUserCode`
 so they test the sandbox on its own; the cases under "with the code check" test the check.
+
+The security suite (`npm run test:api security`) also checks every field of every registered block:
+
+- every text field and every custom field type has a test that its value can't become code. A new
+  custom field fails until it is added to `TESTED_CUSTOM_FIELDS` with its own test;
+- every dropdown is forced to injection text and to inherited keys such as `constructor`. The
+  generated code must not run it or contain a built-in, and the block engine, run against a stub API,
+  must not hand a built-in to the API or to a variable.
 
 `tests/security/generated-code-check.test.js` (`npm run test:api security`) generates code for every
 toolbox block, each short dropdown's options, and every example project, and confirms the check

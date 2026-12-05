@@ -16,6 +16,9 @@ const PAYLOADS = [
   '*/INJECTED();/*',
 ];
 
+export const PROTOTYPE_KEYS = ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'];
+const BUILT_IN_TEXT = ['[native code]', '[object Object]'];
+
 function analyse(code) {
   let program;
   try {
@@ -103,6 +106,28 @@ export function runDropdownInjectionTests() {
           // without reaching it; only a break that carries the payload is raw.
           const raw = !result.parses && code.includes(payload);
           expect(raw, `${JSON.stringify(payload)} was written raw:\n${code}`).to.equal(false);
+        }
+      });
+
+      it(`${type}.${fieldName} never looks up an inherited built-in`, function () {
+        let baseline;
+        try {
+          baseline = generate(type, fieldName);
+        } catch {
+          this.skip();
+        }
+        for (const key of PROTOTYPE_KEYS) {
+          workspace.clear();
+          let code;
+          try {
+            code = generate(type, fieldName, key);
+          } catch {
+            continue;
+          }
+          for (const text of BUILT_IN_TEXT) {
+            if (baseline.includes(text)) continue;
+            expect(code, `${key} reached a built-in:\n${code}`).to.not.include(text);
+          }
         }
       });
     }

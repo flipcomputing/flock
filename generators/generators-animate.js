@@ -1,5 +1,6 @@
 import * as Blockly from 'blockly';
 import { getFieldValue, getSideOption } from './generators-utilities.js';
+import { optionValue } from '../runtime/engine/data.js';
 
 export function registerAnimateGenerators(javascriptGenerator) {
   // -------------------------------
@@ -385,11 +386,14 @@ export function registerAnimateGenerators(javascriptGenerator) {
       block.getFieldValue('GROUP_NAME'),
       Blockly.Names.NameType.VARIABLE
     );
-    const api = {
-      play: 'playAnimationGroup',
-      pause: 'pauseAnimationGroup',
-      stop: 'stopAnimationGroup',
-    }[block.getFieldValue('ACTION')];
+    const api = optionValue(
+      {
+        play: 'playAnimationGroup',
+        pause: 'pauseAnimationGroup',
+        stop: 'stopAnimationGroup',
+      },
+      block.getFieldValue('ACTION')
+    );
 
     return api ? `${api}(${animationGroupName});\n` : '';
   };

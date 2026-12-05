@@ -2,6 +2,7 @@ import * as Blockly from 'blockly';
 import { budgetYield } from './generators-control.js';
 import { createMesh, getPositionTuple, getVariableInfo } from './generators-utilities.js';
 import { localVariableIds } from '../blocks/variableScope.js';
+import { optionValue } from '../runtime/engine/data.js';
 import { startColumns, startData, startRows } from '../blocks/tableData.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../blocks/boardPlacementOptions.js';
 import {
@@ -141,7 +142,7 @@ export function registerTablesGenerators(javascriptGenerator) {
 
   javascriptGenerator.forBlock['table_get_row'] = function (block) {
     const picks = { FIRST: 'first', LAST: 'last', RANDOM: 'random' };
-    const pick = picks[block.getFieldValue('MODE')];
+    const pick = optionValue(picks, block.getFieldValue('MODE'));
     if (pick) return call(`pickTableRow(${tableVar(block)}, '${pick}')`);
     return call(`getTableRow(${tableVar(block)}, ${value(block, 'ROW', '1')})`);
   };

@@ -20,10 +20,18 @@ function classifyField(field) {
   if (field instanceof Blockly.FieldVariable) return 'variable-name';
   if (field instanceof Blockly.FieldDropdown) return 'dropdown';
   if (field instanceof Blockly.FieldTextInput) return 'free-text';
-  return null; // labels, checkboxes, numbers, images — not a text surface
+  if (
+    field instanceof Blockly.FieldLabel ||
+    field instanceof Blockly.FieldImage ||
+    field instanceof Blockly.FieldCheckbox ||
+    field instanceof Blockly.FieldNumber
+  ) {
+    return null;
+  }
+  return 'custom';
 }
 
-function scanRegisteredBlocks(workspace) {
+function scanRegisteredBlocks(workspace, kind = 'free-text') {
   const found = [];
   for (const type of Object.keys(Blockly.Blocks)) {
     let block;
@@ -34,8 +42,7 @@ function scanRegisteredBlocks(workspace) {
     }
     for (const input of block.inputList) {
       for (const field of input.fieldRow) {
-        const kind = classifyField(field);
-        if (kind === 'free-text') {
+        if (classifyField(field) === kind) {
           found.push(`${type}.${field.name}`);
         }
       }
@@ -44,6 +51,10 @@ function scanRegisteredBlocks(workspace) {
   }
   return found.sort();
 }
+
+// Fields that are neither Blockly's text, dropdown nor variable fields keep their own
+// value rules, so each one needs a test that its value can't become code.
+const TESTED_CUSTOM_FIELDS = ['emoji_value.EMOJI', 'microbit_show_image.IMAGE'];
 
 const TESTED_TEXT_FIELDS = [
   'text.TEXT',
@@ -125,6 +136,34 @@ export function runTextFieldValidationTests() {
         expect(TESTED_TEXT_FIELDS).to.include(block);
       });
     }
+
+    for (const block of scanRegisteredBlocks(workspace, 'custom')) {
+      it(block + ' (a custom field) has a test', function () {
+        expect(TESTED_CUSTOM_FIELDS).to.include(block);
+      });
+    }
+
+    it('emoji_value generates only a string literal', function () {
+      const block = Blockly.serialization.blocks.append(
+        { type: 'emoji_value', fields: { EMOJI: payload } },
+        workspace
+      );
+      const expression = soleExpression(generate(block));
+      expect(expression.type).to.equal('Literal');
+      expect(expression.value).to.equal(block.getFieldValue('EMOJI'));
+    });
+
+    it('microbit_show_image passes its pattern only as a string literal', function () {
+      const block = Blockly.serialization.blocks.append(
+        { type: 'microbit_show_image', fields: { IMAGE: payload } },
+        workspace
+      );
+      const call = soleExpression(generate(block));
+      expect(call.type).to.equal('CallExpression');
+      expect(call.callee.name).to.equal('microbitShowImage');
+      for (const argument of call.arguments) expect(argument.type).to.equal('Literal');
+      expect(call.arguments[1].value).to.equal(block.getFieldValue('IMAGE'));
+    });
 
     it('stringifies text field', function () {
       const block = Blockly.serialization.blocks.append(

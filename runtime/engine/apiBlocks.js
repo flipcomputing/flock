@@ -1,5 +1,6 @@
 import { evaluate, node, sequence, statement } from './compiler.js';
 import { arg, apiValue, callApi, compileValue } from './specs.js';
+import { optionValue } from './data.js';
 import {
   SIDE_OPTIONS,
   TRANSFORM_HERE,
@@ -35,7 +36,7 @@ const animationOptions = () => [
 ];
 
 function sideEntry(block) {
-  const side = SIDE_OPTIONS[block.getFieldValue('SIDE')];
+  const side = optionValue(SIDE_OPTIONS, block.getFieldValue('SIDE'));
   return side ? ['side', constant(side)] : null;
 }
 
@@ -516,7 +517,7 @@ export function registerApiExecutors(map) {
       guitar: ['sawtooth', { attack: 0.1, decay: 0.2, sustain: 0.6, release: 0.9 }],
       violin: ['triangle', { attack: 0.15, decay: 0.5, sustain: 0.8, release: 1.2 }],
     };
-    const preset = presets[block.getFieldValue('INSTRUMENT_TYPE')];
+    const preset = optionValue(presets, block.getFieldValue('INSTRUMENT_TYPE'));
     return apiValue(
       block,
       c,
@@ -615,19 +616,25 @@ export function registerApiExecutors(map) {
     () => ({ awaitResult: true, assign: 'CAM_VAR' })
   );
   define('control_particle_system', (block, c) => {
-    const apiName = {
-      start: 'startParticleSystem',
-      stop: 'stopParticleSystem',
-      reset: 'resetParticleSystem',
-    }[block.getFieldValue('ACTION')];
+    const apiName = optionValue(
+      {
+        start: 'startParticleSystem',
+        stop: 'stopParticleSystem',
+        reset: 'resetParticleSystem',
+      },
+      block.getFieldValue('ACTION')
+    );
     return apiName ? callApi(block, c, apiName, [variable('SYSTEM_NAME')]) : node.empty;
   });
   define('control_animation_group', (block, c) => {
-    const apiName = {
-      play: 'playAnimationGroup',
-      pause: 'pauseAnimationGroup',
-      stop: 'stopAnimationGroup',
-    }[block.getFieldValue('ACTION')];
+    const apiName = optionValue(
+      {
+        play: 'playAnimationGroup',
+        pause: 'pauseAnimationGroup',
+        stop: 'stopAnimationGroup',
+      },
+      block.getFieldValue('ACTION')
+    );
     return apiName ? callApi(block, c, apiName, [variable('GROUP_NAME')]) : node.empty;
   });
   api('animate_from', 'animateFrom', () => [variable('GROUP_NAME'), input('TIME', undefined)]);
@@ -1188,7 +1195,10 @@ export function registerApiExecutors(map) {
     input('VALUE', ''),
   ]);
   define('table_get_row', (block, c) => {
-    const pick = { FIRST: 'first', LAST: 'last', RANDOM: 'random' }[block.getFieldValue('MODE')];
+    const pick = optionValue(
+      { FIRST: 'first', LAST: 'last', RANDOM: 'random' },
+      block.getFieldValue('MODE')
+    );
     return pick
       ? apiValue(block, c, 'pickTableRow', [table, constant(pick)])
       : apiValue(block, c, 'getTableRow', [table, input('ROW', 1)]);

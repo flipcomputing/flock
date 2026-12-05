@@ -1,6 +1,7 @@
 import * as Blockly from 'blockly';
 import { javascriptGenerator } from 'blockly/javascript';
 import { meshMap, meshBlockIdMap } from './mesh-state.js';
+import { optionValue } from '../runtime/engine/data.js';
 
 // ---------------------------------
 //  Utility functions for generators
@@ -37,7 +38,7 @@ const SIDE_OPTIONS = {
 };
 
 export function getSideValue(block) {
-  return SIDE_OPTIONS[block.getFieldValue('SIDE')] ?? null;
+  return optionValue(SIDE_OPTIONS, block.getFieldValue('SIDE')) ?? null;
 }
 
 export function getSideOption(block) {
@@ -157,4 +158,17 @@ export function toLineComment(text) {
       .map((line) => `// ${line.replace(/(?!\t)\p{Cc}/gu, '')}`)
       .join('\n') + '\n'
   );
+}
+
+// Blockly's own generators look their dropdown value up in a plain object, so a value
+// that isn't one of the options could reach an inherited built-in.
+export function requireKnownOption(generator, type, fieldName) {
+  const original = generator.forBlock[type];
+  generator.forBlock[type] = function (block, ...rest) {
+    const field = block.getField(fieldName);
+    const value = field?.getValue();
+    const known = field?.getOptions(false).some((option) => option[1] === value);
+    if (!known) return block.outputConnection ? ['undefined', generator.ORDER_ATOMIC] : '';
+    return original.call(this, block, ...rest);
+  };
 }

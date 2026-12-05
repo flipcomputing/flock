@@ -4,6 +4,7 @@ import { runDropdownInjectionTests } from './dropdown-injection.test.js';
 import { runGeneratedCodeCheckTests } from './generated-code-check.test.js';
 import { runAuthoredContentTests } from './authored-content.test.js';
 import { runAssetRequestTests } from './asset-requests.test.js';
+import { runEngineDropdownLookupTests } from './engine-dropdown-lookups.test.js';
 
 export function runSecurityTests(flock) {
   runColorValidationTests();
@@ -12,4 +13,5 @@ export function runSecurityTests(flock) {
   runGeneratedCodeCheckTests();
   runAuthoredContentTests();
   runAssetRequestTests(flock);
+  runEngineDropdownLookupTests();
 }

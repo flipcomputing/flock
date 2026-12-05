@@ -8,6 +8,7 @@ import {
   maybeParentToGroup,
   getThenCallback,
   getInitialTransformParams,
+  requireKnownOption,
 } from './generators-utilities.js';
 
 function alignOptions(block) {
@@ -18,6 +19,8 @@ function alignOptions(block) {
 
 export function registerTextGenerators(javascriptGenerator) {
   textMultiline.installBlock({ javascript: javascriptGenerator });
+  requireKnownOption(javascriptGenerator, 'text_changeCase', 'CASE');
+  requireKnownOption(javascriptGenerator, 'text_trim', 'MODE');
 
   // Drop the plugin's default pilcrow icon.
   Blockly.Blocks['text_multiline'] = {

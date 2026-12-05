@@ -1,4 +1,5 @@
 import { getFieldValue } from './generators-utilities.js';
+import { optionValue } from '../runtime/engine/data.js';
 
 export function registerMathGenerators(javascriptGenerator) {
   // -------------------------------
@@ -84,7 +85,7 @@ export function registerMathGenerators(javascriptGenerator) {
   // Min and max of a list: spread instead of Blockly's `.apply`, which the sandbox refuses
   const blocklyOnList = javascriptGenerator.forBlock['math_on_list'];
   javascriptGenerator.forBlock['math_on_list'] = function (block, generator) {
-    const fn = { MIN: 'Math.min', MAX: 'Math.max' }[block.getFieldValue('OP')];
+    const fn = optionValue({ MIN: 'Math.min', MAX: 'Math.max' }, block.getFieldValue('OP'));
     if (!fn) return blocklyOnList.call(this, block, generator);
     const list = generator.valueToCode(block, 'LIST', generator.ORDER_COMMA) || '[]';
     return [`${fn}(...${list})`, generator.ORDER_FUNCTION_CALL];

@@ -1,6 +1,7 @@
 import * as Blockly from 'blockly';
 import { SECTION_NAME_TYPE, findOwningSection } from '../blocks/sectionContainment.js';
 import { getVariableInfo } from './generators-utilities.js';
+import { optionValue } from '../runtime/engine/data.js';
 import { localVariableIds } from '../blocks/variableScope.js';
 
 export function budgetYield(generator, label) {
@@ -102,7 +103,7 @@ export function registerControlGenerators(javascriptGenerator) {
     // queueing would deadlock against that same in-progress load.
     const nested = !!owner;
     const table = nested ? SECTION_ACTION_CODE : SECTION_ACTION_CODE_QUEUED;
-    let code = (table[action] || table.LOAD)(fnName);
+    let code = (optionValue(table, action) || table.LOAD)(fnName);
 
     // A nested self-unload or switch-away unloads this block's own section -
     // stop its body here, or what runs next gets tagged with a swept owner.

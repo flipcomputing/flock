@@ -1,5 +1,6 @@
 import { BREAK, RETURN, Scope, evaluate, node, sequence, statement } from './compiler.js';
 import { loopBudget } from './coreBlocks.js';
+import { optionValue } from './data.js';
 import { startColumns, startData, startRows } from '../../blocks/tableData.js';
 import { meshBlockIdMap, meshMap } from '../../generators/mesh-state.js';
 
@@ -713,7 +714,7 @@ export function registerFlockExecutors(map) {
   });
 
   define('math_on_list', (block, c) => {
-    const fn = LIST_MATHS[block.getFieldValue('OP')];
+    const fn = optionValue(LIST_MATHS, block.getFieldValue('OP'));
     const hasList = c.hasValue(block, 'LIST');
     return evaluate([c.value(block, 'LIST', undefined)], ([value]) => fn(hasList ? value : []));
   });
@@ -804,7 +805,7 @@ export function registerFlockExecutors(map) {
   });
 
   define('follow', (block, c) => {
-    const position = SIDE_OPTIONS[block.getFieldValue('SIDE')] ?? 'at';
+    const position = optionValue(SIDE_OPTIONS, block.getFieldValue('SIDE')) ?? 'at';
     return c.api(
       'makeFollow',
       [
