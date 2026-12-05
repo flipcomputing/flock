@@ -60,6 +60,10 @@ const TESTED_TEXT_FIELDS = [
   'section.NAME',
   'section.COMMENT',
   'text_multiline.TEXT',
+  'date_value.DATE',
+  'time_value.TIME',
+  'datetime_value.DATETIME',
+  'money_value.AMOUNT',
 ];
 
 const payload = '"; alert(1); //';
@@ -325,6 +329,36 @@ export function runTextFieldValidationTests() {
         workspace
       );
       expect(generate(block)).not.to.include(payload);
+    });
+
+    for (const [type, field] of [
+      ['date_value', 'DATE'],
+      ['time_value', 'TIME'],
+      ['datetime_value', 'DATETIME'],
+    ]) {
+      it(`${type} generates only a string literal`, function () {
+        const block = Blockly.serialization.blocks.append({ type, fields: { [field]: payload } }, workspace);
+        const expression = soleExpression(generate(block));
+        expect(expression.type).to.equal('Literal');
+        expect(expression.value).to.equal(block.getFieldValue(field));
+      });
+    }
+
+    it('money_value generates only a number', function () {
+      for (const amount of [payload, '-12.5', '1e999']) {
+        const block = Blockly.serialization.blocks.append(
+          { type: 'money_value', fields: { AMOUNT: amount } },
+          workspace
+        );
+        let expression = soleExpression(generate(block));
+        if (expression.type === 'UnaryExpression') {
+          expect(expression.operator).to.equal('-');
+          expression = expression.argument;
+        }
+        expect(expression.type).to.equal('Literal');
+        expect(expression.value).to.be.a('number');
+        expect(Number.isFinite(expression.value)).to.equal(true);
+      }
     });
 
     it('an unresolved keyword block does not stop the blocks below it', function () {

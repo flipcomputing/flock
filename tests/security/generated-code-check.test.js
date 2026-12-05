@@ -88,8 +88,8 @@ export function runGeneratedCodeCheckTests() {
       try {
         code = generateWorkspaceCode(workspace, javascriptGenerator);
         parse(code, { ecmaVersion: 'latest', allowAwaitOutsideFunction: true });
-      } catch {
-        return;
+      } catch (error) {
+        return error;
       }
       checked++;
       try {
@@ -177,12 +177,14 @@ export function runGeneratedCodeCheckTests() {
     }
 
     it('should accept every example project', async function () {
+      const unchecked = [];
       for (const path of examples) {
         load(await (await fetch(new URL(path, import.meta.url))).json());
-        check(path);
+        const error = check(path);
+        if (error) unchecked.push(`${path}: ${error.message}`);
       }
       expect(failures).to.deep.equal([]);
-      expect(checked).to.equal(examples.length);
+      expect(unchecked.join('\n')).to.equal('');
     });
   });
 }

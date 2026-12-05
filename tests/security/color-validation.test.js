@@ -50,6 +50,16 @@ export function runColorValidationTests() {
         workspace
       );
       expect(generate(block)).to.equal('"#ff0000"');
+      block = Blockly.serialization.blocks.append(
+        { type: 'colour_from_string', fields: { COLOR: 'F000' } },
+        workspace
+      );
+      expect(generate(block)).to.equal('"#ff000000"');
+      block = Blockly.serialization.blocks.append(
+        { type: 'colour_from_string', fields: { COLOR: 'F000F0F0' } },
+        workspace
+      );
+      expect(generate(block)).to.equal('"#F000F0F0"');
     });
 
     it("doesn't generate a hash-prefixed colour string from a bare hex value that is an invalid length", function () {
@@ -65,11 +75,6 @@ export function runColorValidationTests() {
       expect(generate(block)).to.equal('"#000000"');
       block = Blockly.serialization.blocks.append(
         { type: 'colour_from_string', fields: { COLOR: 'F0' } },
-        workspace
-      );
-      expect(generate(block)).to.equal('"#000000"');
-      block = Blockly.serialization.blocks.append(
-        { type: 'colour_from_string', fields: { COLOR: 'F000' } },
         workspace
       );
       expect(generate(block)).to.equal('"#000000"');
