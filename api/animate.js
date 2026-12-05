@@ -1,4 +1,5 @@
 import { blockNames, modelAnimationNames } from '../config.js';
+import { assetName } from './assets.js';
 import { driveBody, isBodyAlive, releaseShape, teleportBodyToMesh } from './physics.js';
 import { isVector } from './math.js';
 
@@ -1630,7 +1631,7 @@ export const flockAnimate = {
         try {
           animImport = await flock.BABYLON.SceneLoader.LoadAssetContainerAsync(
             flock.animationPath,
-            animationFile + '.glb',
+            assetName(animationFile + '.glb'),
             flock.scene,
             undefined,
             undefined,

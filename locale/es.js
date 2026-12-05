@@ -1777,6 +1777,7 @@ export default {
   table_editor_checkbox_unticked: '%1, fila %2, sin marcar', // ai
   animation_group_not_found: 'No se encontró ninguna animación llamada {group}.', // ai
   sound_load_failed: 'No se pudo cargar el sonido {sound}.', // ai
+  model_load_failed: 'No se pudo cargar el modelo {model}.', // ai
   text_creation_failed:
     'No se pudo crear el texto 3D. Prueba con otro texto o con otra fuente.', // ai
   csg_empty_result:

@@ -1,4 +1,5 @@
 import { clampToRange, TEXTURE_TILE_SIZE } from '../config.js';
+import { assetUrl } from './assets.js';
 
 let flock;
 
@@ -1337,6 +1338,7 @@ export const flockMaterial = {
     if (sleevesColor != null) flock.applyColorToMaterial(mesh, 'Shoes', sleevesColor);
   },
   changeMaterial(meshName, materialName, color) {
+    const texturePath = assetUrl(flock.texturePath, materialName);
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, (mesh) => {
         if (!flock.requireMesh(mesh, { api: 'changeMaterial', name: meshName })) {
@@ -1345,7 +1347,6 @@ export const flockMaterial = {
         }
         if (flock.materialsDebug)
           console.log(`Changing material of ${meshName} to ${materialName}`);
-        const texturePath = flock.texturePath + materialName;
         flock._applyLinked(mesh, 'material', (target) =>
           flock.changeMaterialMesh(target, materialName, texturePath, color)
         );
@@ -1546,7 +1547,7 @@ export const flockMaterial = {
     const rotation = ((Number(angle) || 0) * Math.PI) / 180;
     if (flock?.materialsDebug) console.log(`Create material: ${materialName}`);
     let material;
-    const texturePath = flock.texturePath + materialName;
+    const texturePath = materialName == null ? null : assetUrl(flock.texturePath, materialName);
 
     // Normalize single-element array to plain value
     if (Array.isArray(color) && color.length === 1) color = color[0];
@@ -1569,7 +1570,7 @@ export const flockMaterial = {
     };
 
     if (Array.isArray(color) && color.length >= 2) {
-      const textured = materialName !== 'none.png';
+      const textured = texturePath !== null && materialName !== 'none.png';
       if (!textured || isGradientDirection(direction)) {
         material = flock.createGradientMaterial(
           materialName,

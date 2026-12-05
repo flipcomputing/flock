@@ -1,5 +1,6 @@
 import { hideFromInspector } from '../ui/inspectorVisibility.js';
 import { clampToRange } from '../config.js';
+import { isAssetName } from './assets.js';
 
 let flock;
 
@@ -98,6 +99,10 @@ export const flockModels = {
 
     // --- sanitize ONLY modelName + BASE (NOT the blockKey) ---
     modelName = modelName.replace(/[^a-zA-Z0-9._-]/g, '');
+    if (!isAssetName(modelName)) {
+      console.warn('createCharacter: invalid modelName');
+      return 'error_' + flock.scene.getUniqueId();
+    }
     // Capture the original base name before sanitization so we can register it as
     // an alias in modelReadyPromises. This lets whenModelReady("dimnnd monkey", ...)
     // resolve correctly even though the actual mesh name is "dimnndmonkey".
@@ -209,6 +214,11 @@ export const flockModels = {
           return;
         }
 
+        if (!container.meshes.length) {
+          container.dispose();
+          throw new Error(`The model file ${modelName} has no meshes`);
+        }
+
         container.addAllToScene();
 
         const mesh = container.meshes[0];
@@ -300,7 +310,14 @@ export const flockModels = {
         releaseContainer(container);
       })
       .catch((error) => {
-        console.log('❌ Error loading character:', error);
+        if (!signal?.aborted) {
+          flock.reportBlockError({
+            key: 'model_load_failed',
+            api: 'createCharacter',
+            values: { model: modelName },
+            error,
+          });
+        }
         rejectReady(error);
         flock._releaseName(meshName);
         flock.modelReadyPromises.delete(meshName);
@@ -553,6 +570,10 @@ export const flockModels = {
       let [desiredBase, bKey] = flock._splitBlockKey(modelId);
       modelName = modelName.replace(/[^a-zA-Z0-9._-]/g, '');
       desiredBase = desiredBase.replace(/[^a-zA-Z0-9._-]/g, '');
+      if (!isAssetName(modelName)) {
+        console.warn('createObject: invalid modelName');
+        return 'error_' + flock.scene.getUniqueId();
+      }
 
       const meshName = flock._reserveName(desiredBase);
       const groupName = desiredBase;
@@ -561,11 +582,27 @@ export const flockModels = {
         color = flock.objectColours?.[modelName] || ['#FFFFFF', '#FFFFFF'];
       }
 
-      let resolveReady;
-      const readyPromise = new Promise((res) => {
+      let resolveReady, rejectReady;
+      const readyPromise = new Promise((res, rej) => {
         resolveReady = res;
+        rejectReady = rej;
       });
+      readyPromise.catch(() => {});
       flock.modelReadyPromises.set(meshName, readyPromise);
+      const failLoad = (error) => {
+        rejectReady(error);
+        if (flock.modelReadyPromises.get(meshName) === readyPromise) {
+          flock.modelReadyPromises.delete(meshName);
+        }
+        flock._releaseName?.(meshName);
+        if (flock.abortController?.signal?.aborted || !flock.scene || flock.scene.isDisposed) return;
+        flock.reportBlockError({
+          key: 'model_load_failed',
+          api: 'createObject',
+          values: { model: modelName },
+          error,
+        });
+      };
 
       if (flock.modelCache[modelName]) {
         flock._recycleOldestByKey(modelName);
@@ -584,7 +621,7 @@ export const flockModels = {
           flock._registerInstance(modelName, meshName, mesh);
           finalizeMesh(mesh, meshName, groupName, bKey, template);
           resolveReady(mesh);
-        });
+        }, failLoad);
         return meshName;
       }
 
@@ -592,10 +629,14 @@ export const flockModels = {
         flock.modelPath,
         modelName,
         flock.scene
-      );
+      ).then((container) => {
+        if (!container.meshes.length) {
+          container.dispose();
+          throw new Error(`The model file ${modelName} has no meshes`);
+        }
+        return container;
+      });
       flock.modelsBeingLoaded[modelName] = loadPromise;
-
-      // ... inside the loadPromise.then block ...
 
       loadPromise.then((container) => {
         // Scene disposed while the container was loading: drop it.
@@ -644,6 +685,9 @@ export const flockModels = {
         resolveReady(mesh);
         releaseContainer(container);
         delete flock.modelsBeingLoaded[modelName];
+      }, (error) => {
+        delete flock.modelsBeingLoaded[modelName];
+        failLoad(error);
       });
 
       return meshName;

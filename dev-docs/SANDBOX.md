@@ -99,6 +99,11 @@ string key, such as a dictionary, should go through an API helper backed by a `M
   `observable.add((data) => handler(data))`.
 - An API that takes a property name or path checks it against a fixed list (see
   `ANIMATABLE_PROPERTIES`), so a string can't reach other properties of a host object.
+- An API that loads a file builds its URL with `assetUrl(folder, name)` or `assetName(name)` from
+  `api/assets.js`, never by joining a value from the project onto a path. These accept only a plain file
+  name (letters, digits, `_`, `-` and `.`, not starting with `.`), so a project can only make requests
+  for files directly in Flock's own asset folders, never to another site or another folder. The
+  `Asset requests` cases in `npm run test:api security` pass hostile names to each loader.
 - Don't hand host objects to generated code. If a block needs to react to a control, take a callback
   option (see `UISlider`'s `onChange`).
 

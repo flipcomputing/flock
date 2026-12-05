@@ -258,6 +258,52 @@ export function runCreateObjectTests(flock) {
       }
     });
 
+    describe('when a model file cannot be loaded', function () {
+      let reported;
+      let unhandled;
+      let originalReport;
+      const onRejection = (event) => unhandled.push(event.reason);
+
+      beforeEach(function () {
+        reported = [];
+        unhandled = [];
+        originalReport = flock.reportBlockError;
+        flock.reportBlockError = (report) => reported.push(report);
+        window.addEventListener('unhandledrejection', onRejection);
+      });
+
+      afterEach(function () {
+        flock.reportBlockError = originalReport;
+        window.removeEventListener('unhandledrejection', onRejection);
+      });
+
+      for (const modelName of ['missing_model.glb', 'missing_model.png']) {
+        it(`settles waiters and reports a missing ${modelName}`, async function () {
+          const ids = [
+            flock.createObject({ modelName, modelId: 'missing__a' }),
+            flock.createObject({ modelName, modelId: 'missing__b' }),
+            flock.createCharacter({ modelName, modelId: 'missingchar__c' }),
+          ];
+          const waited = await Promise.race([
+            Promise.all(ids.map((id) => flock.whenModelReady(id, () => {}))),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('waiters hung')), 4000)),
+          ]);
+          await new Promise((resolve) => setTimeout(resolve, 50));
+
+          expect(waited).to.deep.equal([null, null, null]);
+          expect(flock.modelsBeingLoaded[modelName]).to.equal(undefined);
+          expect(reported.map(({ key, api }) => `${key}|${api}`)).to.include.members([
+            'model_load_failed|createObject',
+            'model_load_failed|createCharacter',
+          ]);
+          expect(reported.map(({ error }) => error?.message)).to.not.include(
+            "Cannot set properties of undefined (setting 'scaling')"
+          );
+          expect(unhandled).to.deep.equal([]);
+        });
+      }
+    });
+
     it('should handle invalid object creation parameters', function () {
       // Test with valid parameters - should work normally
       const result1 = flock.createObject({

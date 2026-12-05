@@ -15,6 +15,7 @@ import {
 } from './linegeometry.js';
 import { releaseShape } from './physics.js';
 import { clampToRange } from '../config.js';
+import { isAssetName } from './assets.js';
 
 let flock;
 let manifoldModule = null;
@@ -561,10 +562,19 @@ async function createManifoldTextMesh(text, fontUrl, options = {}) {
 // `size`. Horizontal text is turned to lie face-up with its base at y = 0.
 // Built on a throwaway mesh so the caller can set up its real mesh in one
 // synchronous step once the font work is done.
+const FONT_PATH = /^(\.?\/)?fonts\/(.*)$/;
+
+function fontAssetUrl(font) {
+  const match = typeof font === 'string' ? FONT_PATH.exec(font) : null;
+  return match && isAssetName(match[2]) ? `${match[1] ?? ''}fonts/${match[2]}` : null;
+}
+
 async function buildTextVertexData(
   meshId,
-  { text, font, size, depth, spacing, horizontal, useManifold }
+  { text, font: requestedFont, size, depth, spacing, horizontal, useManifold }
 ) {
+  const font = fontAssetUrl(requestedFont);
+  if (!font) throw new TypeError('Flock: 3D text font must be a file in fonts/');
   let mesh;
   let fontReferenceHeight = null;
   let letterIndex = null;
@@ -573,7 +583,7 @@ async function buildTextVertexData(
     try {
       let fontUrl = font;
       if (font.endsWith('.json')) {
-        fontUrl = 'fonts/FreeSansBold.ttf';
+        fontUrl = font.replace(/[^/]+$/, 'FreeSansBold.ttf');
       }
 
       const meshData = await createManifoldTextMesh(text, fontUrl, {
@@ -636,7 +646,9 @@ async function buildTextVertexData(
   if (!useManifold) {
     // MeshBuilder.CreateText needs a Babylon font JSON, not a raw .ttf.
     // If a .ttf was supplied, fall back to the bundled JSON font.
-    const fontDataUrl = font.toLowerCase().endsWith('.ttf') ? '/fonts/FreeSans_Bold.json' : font;
+    const fontDataUrl = font.toLowerCase().endsWith('.ttf')
+      ? font.replace(/[^/]+$/, 'FreeSans_Bold.json')
+      : font;
     const fontData = await (await fetch(fontDataUrl)).json();
     mesh = flock.BABYLON.MeshBuilder.CreateText(
       meshId,
@@ -1742,7 +1754,7 @@ export const flockShapes = {
       console.warn('create3DText: invalid text');
       return null;
     }
-    if (!font || typeof font !== 'string') {
+    if (!fontAssetUrl(font)) {
       console.warn('create3DText: invalid font');
       return null;
     }

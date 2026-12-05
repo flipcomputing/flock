@@ -1881,6 +1881,7 @@ export default {
   table_editor_checkbox_unticked: '%1, row %2, not ticked',
   animation_group_not_found: "Couldn't find an animation called {group}.",
   sound_load_failed: "The sound {sound} couldn't be loaded.",
+  model_load_failed: "The model {model} couldn't be loaded.",
   text_creation_failed: "The 3D text couldn't be made. Try different text or another font.",
   csg_empty_result:
     "Subtracting these shapes didn't work. 3D text and merged shapes often can't be cut.",

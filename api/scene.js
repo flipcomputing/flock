@@ -1,4 +1,5 @@
 import { TEXTURE_TILE_SIZE } from '../config.js';
+import { assetUrl } from './assets.js';
 import { isHeightDirection } from './material.js';
 import { tableContents } from './tables.js';
 import { terrainGrid, terrainHeightAt, terrainKey, terrainLayout } from './terrain.js';
@@ -978,6 +979,8 @@ export const flockScene = {
       return;
     }
 
+    const heightMapUrl = grid || image === 'NONE' ? null : assetUrl(flock.texturePath, image);
+
     if (flock.ground) {
       flock.disposeMesh(flock.ground);
     }
@@ -1082,7 +1085,7 @@ export const flockScene = {
     } else {
       ground = flock.BABYLON.MeshBuilder.CreateGroundFromHeightMap(
         'ground',
-        flock.texturePath + image,
+        heightMapUrl,
         {
           width: 100,
           height: 100,

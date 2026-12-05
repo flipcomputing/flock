@@ -1,4 +1,5 @@
 import { clampToRange } from '../config.js';
+import { assetUrl } from './assets.js';
 
 let flock;
 
@@ -15,11 +16,9 @@ function applyParticleOptions(
   { emitRate, colors, alphas, sizes, lifetime, shape, gravity, direction, rotation }
 ) {
   if (shape && particleSystem.metadata?.shape !== shape) {
+    const url = assetUrl(flock.texturePath, shape);
     particleSystem.particleTexture?.dispose();
-    particleSystem.particleTexture = new flock.BABYLON.Texture(
-      flock.texturePath + shape,
-      flock.scene
-    );
+    particleSystem.particleTexture = new flock.BABYLON.Texture(url, flock.scene);
     particleSystem.metadata = { ...particleSystem.metadata, shape };
   }
 

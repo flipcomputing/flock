@@ -1,6 +1,7 @@
 import { showBanner, dismissBanner } from '../ui/notifications.js';
 import { translate } from '../main/translation.js';
 import { clampToRange } from '../config.js';
+import { assetUrl } from './assets.js';
 
 let flock;
 
@@ -375,9 +376,10 @@ export const flockSound = {
     await safeResume(context);
     if (context.state === 'closed') return;
 
-    const soundUrl = flock.soundPath + soundName;
+    let soundUrl;
     let buffer;
     try {
+      soundUrl = assetUrl(flock.soundPath, soundName);
       buffer = await loadAudioBuffer(soundUrl, context);
     } catch (err) {
       flock.reportBlockError({

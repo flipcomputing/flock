@@ -158,7 +158,10 @@ These analytics scripts run with full access to the editor page. That's an accep
 - `'wasm-unsafe-eval'` in `script-src`: the Havok physics and Manifold WebAssembly modules.
 - `'unsafe-inline'` in `style-src`: Blockly and Babylon.js add inline styles.
 - `https:` in `connect-src`: Flock can load a project file from any `https://` address the user approves
-  (`?project=`). Project code itself has no `fetch`, and the sandbox iframe's own policy blocks connections.
+  (`?project=`). This does not let projects reach other sites. A project can only make requests through
+  the API, and the API builds every asset URL from a fixed Flock folder and a checked file name (see
+  "Rules for API code" in `dev-docs/SANDBOX.md`). This holds for both engines: the block engine runs
+  projects in the editor page, and under SES, API calls also run in the editor page.
 
 ## Regression check before merge
 
