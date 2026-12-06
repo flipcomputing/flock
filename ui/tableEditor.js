@@ -151,13 +151,14 @@ const warningIcon = () =>
     ]
   );
 
-const isPercent = (spec) => spec?.type === 'number' && spec.format === 'percent';
+const hasSuffix = (spec) => spec?.type === 'number' && (spec.format === 'percent' || !!spec.unit);
 
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
 function typeLabel(spec) {
   if (isTally(spec)) return translate('table_column_type_tally');
   if (spec?.format === 'percent') return translate('table_column_type_percent');
+  if (spec?.unit) return translate('table_column_type_unit').replace('%1', spec.unit);
   if (spec?.type !== 'money') return baseTypeName(spec?.type ?? '');
   const symbol = currencyOptions().find(([, code]) => code === spec.currency)?.[0];
   return translate('table_column_type_money_in').replace('%1', symbol ?? spec.currency);
@@ -1092,16 +1093,16 @@ class TableEditor {
       input.setAttribute('list', 'tableEditorValues');
       parts.push(list);
     }
-    const percentText =
-      isPercent(spec) && typeof original === 'number'
-        ? numberText({ format: 'percent' }, original)
+    const suffixText =
+      hasSuffix(spec) && typeof original === 'number'
+        ? numberText({ format: spec.format, unit: spec.unit }, original)
         : null;
     if (picker) {
       input.value = picker[1](original) ?? '';
     } else {
-      input.value = initial ?? percentText ?? String(original);
+      input.value = initial ?? suffixText ?? String(original);
     }
-    const shown = picker ? input.value : (percentText ?? String(original));
+    const shown = picker ? input.value : (suffixText ?? String(original));
     cell.classList.add('table-editor-cell-editing');
     cell.append(...parts);
     this.editing = {
@@ -1207,6 +1208,14 @@ class TableEditor {
       )
     );
     placesSelect.value = spec.places ?? '';
+    const unitInput = control('input', translate('table_editor_field_unit'), {
+      type: 'text',
+      autocomplete: 'off',
+      spellcheck: 'false',
+      maxlength: '12',
+      placeholder: translate('table_editor_unit_placeholder'),
+    });
+    unitInput.value = spec.unit ?? '';
 
     const valuesLabel = h(
       'span',
@@ -1238,6 +1247,7 @@ class TableEditor {
         currency: currencySelect.value,
         format: formatSelect.value || undefined,
         places: placesSelect.value === '' ? undefined : Number(placesSelect.value),
+        unit: unitInput.value.trim() || undefined,
         values,
         renames,
       });
@@ -1304,6 +1314,7 @@ class TableEditor {
       currencySelect.hidden = typeSelect.value !== 'MONEY';
       formatSelect.hidden = typeSelect.value !== 'NUMBER';
       placesSelect.hidden = typeSelect.value !== 'NUMBER' || formatSelect.value === 'tally';
+      unitInput.hidden = typeSelect.value !== 'NUMBER' || formatSelect.value !== '';
       valuesField.hidden = typeSelect.value !== 'CATEGORY';
       if (typeSelect.value === 'CATEGORY' && !valueList.children.length) {
         for (const value of distinctValues(this.rows.map((row) => row[column]))) {
@@ -1321,6 +1332,7 @@ class TableEditor {
       save();
     });
     placesSelect.addEventListener('change', save);
+    unitInput.addEventListener('change', save);
     nameInput.addEventListener('change', save);
 
     const config = h(
@@ -1330,6 +1342,7 @@ class TableEditor {
       currencySelect,
       formatSelect,
       placesSelect,
+      unitInput,
       valuesField
     );
     const owns = (node) => node === nameInput || config.contains(node);

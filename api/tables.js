@@ -185,6 +185,7 @@ export const COLUMN_TYPES = [
 
 export const NUMBER_FORMATS = ['percent', 'tally'];
 export const DECIMAL_PLACES = [0, 1, 2, 3];
+const UNIT_LENGTH = 12;
 
 export function columnSpec(column) {
   if (column === null || typeof column !== 'object' || Array.isArray(column)) {
@@ -206,6 +207,10 @@ export function columnSpec(column) {
     if (spec.format !== 'tally' && DECIMAL_PLACES.includes(column.places)) {
       spec.places = column.places;
     }
+    const unit = String(column.unit ?? '')
+      .trim()
+      .slice(0, UNIT_LENGTH);
+    if (!spec.format && unit) spec.unit = unit;
     return spec;
   }
   return { name, type };
@@ -254,9 +259,17 @@ export function parseNumberText(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-function parseNumberCell(value, percent) {
-  const sign = percent && typeof value === 'string' && /^(.*?)\s*%$/.exec(value.trim());
-  return parseNumberText(sign ? sign[1] : value);
+function numberSuffix(spec) {
+  return spec?.format === 'percent' ? '%' : (spec?.unit ?? '');
+}
+
+function parseNumberCell(value, suffix) {
+  const whole = parseNumberText(value);
+  if (whole !== null || !suffix || typeof value !== 'string') return whole;
+  const text = value.trim();
+  const end = text.length - suffix.length;
+  const marked = end >= 0 && text.slice(end).toLowerCase() === suffix.toLowerCase();
+  return parseNumberText(marked ? text.slice(0, end) : value);
 }
 
 function fixedText(number, places) {
@@ -270,7 +283,9 @@ function fixedText(number, places) {
 
 export function numberText(spec, value) {
   const text = spec?.places == null ? String(value) : fixedText(value, spec.places);
-  return spec?.format === 'percent' ? `${text}%` : text;
+  const suffix = numberSuffix(spec);
+  if (!suffix) return text;
+  return suffix === '%' || suffix === '°' ? `${text}${suffix}` : `${text} ${suffix}`;
 }
 
 export function currencyDigits(currency) {
@@ -327,7 +342,7 @@ export function typedCell(spec, value) {
   if (!type || cell === '') return { value: cell, ok: true };
   if (type === 'text') return { value: String(cell), ok: true };
   const checks = {
-    number: (v) => parseNumberCell(v, spec.format === 'percent'),
+    number: (v) => parseNumberCell(v, numberSuffix(spec)),
     money: (v) => normaliseMoney(v, spec.currency),
     date: normaliseDate,
     time: normaliseTime,

@@ -209,6 +209,20 @@
                     "rows": [],
                     "types": [
                       [
+                        "Milliseconds",
+                        {
+                          "type": "number",
+                          "unit": "ms"
+                        }
+                      ],
+                      [
+                        "Seconds",
+                        {
+                          "type": "number",
+                          "unit": "s"
+                        }
+                      ],
+                      [
                         "Colour",
                         {
                           "type": "color"
@@ -1641,7 +1655,7 @@
                                                                                 "shadow": {
                                                                                   "type": "text_multiline",
                                                                                   "fields": {
-                                                                                    "TEXT": "Add the average as the first row."
+                                                                                    "TEXT": "Add the average as the last row."
                                                                                   }
                                                                                 }
                                                                               }
@@ -1709,7 +1723,7 @@
                                                                                           "TABLE": {
                                                                                             "id": "tbl-Reactions-0001"
                                                                                           },
-                                                                                          "POSITION": "ROW"
+                                                                                          "POSITION": "END"
                                                                                         },
                                                                                         "inputs": {
                                                                                           "ROW": {
@@ -1793,7 +1807,7 @@
                                                                                                 "block": {
                                                                                                   "type": "table_get_row",
                                                                                                   "fields": {
-                                                                                                    "MODE": "FIRST",
+                                                                                                    "MODE": "LAST",
                                                                                                     "TABLE": {
                                                                                                       "id": "tbl-Reactions-0001"
                                                                                                     }

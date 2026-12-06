@@ -439,11 +439,13 @@ export function configureStartColumn(block, index, settings) {
   const currency = settings.currency ?? before.currency ?? translate('table_default_currency');
   const format = 'format' in settings ? settings.format : before.format;
   const places = 'places' in settings ? settings.places : before.places;
+  const unit = 'unit' in settings ? settings.unit : before.unit;
   const after = {
     type,
     currency: type === 'money' ? currency : undefined,
     format: type === 'number' ? format : undefined,
     places: type === 'number' ? places : undefined,
+    unit: type === 'number' ? unit : undefined,
     values,
   };
   const typeChanged = !sameType(before, after) || renames.size > 0;

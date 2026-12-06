@@ -1098,10 +1098,11 @@ export function runTablesTests(flock) {
         const res = await fetch('/examples/reaction_time.flock');
         const code = compileFlockProject(await res.json());
         expect(code).to.include(
-          `Reactions = createTable("Reactions", ['Try', 'Milliseconds', 'Seconds', 'Rating', 'Colour'], [], [["Colour",{"type":"color"}]]);`
+          `Reactions = createTable("Reactions", ['Try', 'Milliseconds', 'Seconds', 'Rating', 'Colour'], [], [["Milliseconds",{"type":"number","unit":"ms"}],["Seconds",{"type":"number","unit":"s"}],["Colour",{"type":"color"}]]);`
         );
         expect(code).to.match(/addTableRow\(Reactions, \[\w+, \w+, \w+, \w+, \w+\]\)/);
-        expect(code).to.match(/insertTableRow\(Reactions, 1, \['Average', \w+, \w+, \w+, \w+\]\)/);
+        expect(code).to.match(/addTableRow\(Reactions, \['Average', \w+, \w+, \w+, \w+\]\)/);
+        expect(code).not.to.match(/insertTableRow\(Reactions/);
         expect(code).to.match(/getTableColumn\(Reactions, 'Milliseconds'\)/);
         expect(EXAMPLES.map((ex) => ex.i18nKey)).to.include('reaction_time');
         expect(() => flock.prepareUserCode(code)).not.to.throw();
@@ -3035,6 +3036,60 @@ export function runTablesTests(flock) {
         expect(typedCell(spec, '%%').ok).to.equal(false);
         expect(typedCell(spec, 'abc%').ok).to.equal(false);
         expect(typedCell({ name: 'N', type: 'number' }, '25%').ok).to.equal(false);
+      });
+
+      it('keeps a unit on plain number columns only', function () {
+        const creator = load(['Time'], { columns: ['Time'], rows: [[352]] });
+        configureStartColumn(creator, 0, { type: 'number', unit: '  ms  ', places: 1 });
+        expect(startColumnSpecs(creator)[0]).to.deep.equal({
+          name: 'Time',
+          type: 'number',
+          places: 1,
+          unit: 'ms',
+        });
+        configureStartColumn(creator, 0, { type: 'number', format: 'percent' });
+        expect(startColumnSpecs(creator)[0]).to.deep.equal({
+          name: 'Time',
+          type: 'number',
+          format: 'percent',
+          places: 1,
+        });
+        configureStartColumn(creator, 0, {
+          type: 'number',
+          format: undefined,
+          unit: 'x'.repeat(20),
+        });
+        expect(startColumnSpecs(creator)[0].unit).to.equal('x'.repeat(12));
+        configureStartColumn(creator, 0, { type: 'text' });
+        expect(startColumnSpecs(creator)[0]).to.deep.equal({ name: 'Time', type: 'text' });
+      });
+
+      it('reads number cells typed with their unit', function () {
+        const spec = { name: 'Time', type: 'number', unit: 'ms' };
+        expect(typedCell(spec, '352 ms')).to.deep.equal({ value: 352, ok: true });
+        expect(typedCell(spec, '352MS')).to.deep.equal({ value: 352, ok: true });
+        expect(typedCell(spec, '352')).to.deep.equal({ value: 352, ok: true });
+        expect(typedCell(spec, '352 s').ok).to.equal(false);
+        expect(typedCell(spec, 'ms').ok).to.equal(false);
+        expect(typedCell({ name: 'T', type: 'number', unit: '°C' }, '21.5°C').value).to.equal(21.5);
+        const digitUnit = { name: 'N', type: 'number', unit: '2' };
+        expect(typedCell(digitUnit, '12')).to.deep.equal({ value: 12, ok: true });
+        expect(typedCell(digitUnit, '12 2')).to.deep.equal({ value: 122, ok: true });
+        const exponentUnit = { name: 'N', type: 'number', unit: 'e5' };
+        expect(typedCell(exponentUnit, '1e5')).to.deep.equal({ value: 100000, ok: true });
+        const byteUnit = { name: 'N', type: 'number', unit: 'B' };
+        expect(typedCell(byteUnit, '12 B')).to.deep.equal({ value: 12, ok: true });
+        expect(typedCell(byteUnit, '12B')).to.deep.equal({ value: 12, ok: true });
+      });
+
+      it('shows numbers with their unit', function () {
+        const number = (settings) => ({ name: 'N', type: 'number', ...settings });
+        expect(numberText(number({ unit: 'ms' }), 352)).to.equal('352 ms');
+        expect(numberText(number({ unit: 's', places: 2 }), 0.3524)).to.equal('0.35 s');
+        expect(numberText(number({ unit: '°C' }), 21.5)).to.equal('21.5 °C');
+        expect(numberText(number({ unit: '°' }), 90)).to.equal('90°');
+        expect(cellText(number({ unit: 'cm' }), 12)).to.equal('12 cm');
+        expect(cellText(number({ unit: 'cm' }), '')).to.equal('');
       });
 
       it('shows numbers with their decimal places and percent format', function () {
