@@ -246,5 +246,38 @@ export function runMathTests(flock) {
         expect(flock.convertRange('50', '0', '100', '0', '10')).to.equal(5);
       });
     });
+
+    describe('roundTo', function () {
+      it('should round to decimal places without floating point leftovers', function () {
+        expect(flock.roundTo(3.14159, 2)).to.equal(3.14);
+        expect(flock.roundTo(1.005, 2)).to.equal(1.01);
+        expect(flock.roundTo(0.1 + 0.2, 1)).to.equal(0.3);
+        expect(flock.roundTo(2.675, 2)).to.equal(2.68);
+        expect(flock.roundTo(1e-7, 2)).to.equal(0);
+        expect(flock.roundTo(1.23e21, 1)).to.equal(1.23e21);
+        expect(flock.roundTo(9007199254740991, 1)).to.equal(9007199254740991);
+        expect(flock.roundTo(1e308, 2)).to.equal(1e308);
+        expect(flock.roundTo(-1.7976931348623157e308, 3, 'ROUNDDOWN')).to.equal(
+          -1.7976931348623157e308
+        );
+        expect(flock.roundTo('abc', 2)).to.be.NaN;
+        expect(flock.roundTo(1000000000000000.1, 1, 'ROUNDUP')).to.equal(1000000000000000.1);
+        expect(flock.roundTo(1.5e-7, 2, 'ROUNDUP')).to.equal(0.01);
+      });
+
+      it('should round up and down to decimal places', function () {
+        expect(flock.roundTo(1.1, 1, 'ROUNDUP')).to.equal(1.1);
+        expect(flock.roundTo(1.11, 1, 'ROUNDUP')).to.equal(1.2);
+        expect(flock.roundTo(1.19, 1, 'ROUNDDOWN')).to.equal(1.1);
+        expect(flock.roundTo(-1.15, 1, 'ROUNDDOWN')).to.equal(-1.2);
+      });
+
+      it('should match whole number rounding when places is zero', function () {
+        expect(flock.roundTo(2.5, 0)).to.equal(3);
+        expect(flock.roundTo(-2.5, 0)).to.equal(-2);
+        expect(flock.roundTo(2.1, 0, 'ROUNDUP')).to.equal(3);
+        expect(flock.roundTo('2.46', 1)).to.equal(2.5);
+      });
+    });
   });
 }

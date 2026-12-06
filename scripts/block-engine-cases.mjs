@@ -398,6 +398,8 @@ export const cases = {
         print(textOp('math_modulo', {}, { DIVIDEND: get('n'), DIVISOR: num(5) })),
         print(textOp('math_constrain', {}, { VALUE: get('n'), LOW: num(0), HIGH: num(10) })),
         print(textOp('math_round', { OP: 'ROUNDUP' }, { NUM: num(2.1) })),
+        print(textOp('math_round', { OP: 'ROUND', PLACES: '2' }, { NUM: num(1.005) })),
+        print(textOp('math_round', { OP: 'ROUNDDOWN', PLACES: '1' }, { NUM: num(2.19) })),
         print(textOp('math_single', { OP: 'ABS' }, { NUM: num(-4) })),
         print(textOp('math_constant', { CONSTANT: 'PI' })),
         set(

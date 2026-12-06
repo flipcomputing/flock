@@ -116,6 +116,8 @@ if (!fieldColourPrototype[flockAriaPatchKey]) {
 // *is* a list of colours, or a list of numbers, not a generic list.
 const flockListCreateWithStylePatchKey = Symbol.for('flock.listCreateWithStylePatch');
 const listCreateWithBlockType = Blockly.Blocks['lists_create_with'];
+const stockRound = Blockly.Blocks['math_round'];
+const ROUND_PLACES = ['0', '1', '2', '3'];
 if (listCreateWithBlockType && !listCreateWithBlockType[flockListCreateWithStylePatchKey]) {
   const stylesByOutputCheck = [
     { check: 'Colour', style: 'materials_blocks' },
@@ -2061,6 +2063,22 @@ export function defineBlocks() {
       const input = this.getInput('VALUE');
       if (!minus && this.pairCount_ > 1) input.insertFieldAt(1, createMinusField(), 'MINUS');
       else if (minus && this.pairCount_ <= 1) input.removeField('MINUS');
+    },
+  };
+
+  Blockly.Blocks['math_round'] = {
+    ...stockRound,
+    init: function () {
+      stockRound.init.call(this);
+      this.appendDummyInput('PLACES_ROW')
+        .appendField(translate('math_round_to'))
+        .appendField(
+          new Blockly.FieldDropdown(
+            ROUND_PLACES.map((places) => [translate(`table_number_places_${places}`), places])
+          ),
+          'PLACES'
+        );
+      this.setInputsInline(true);
     },
   };
 

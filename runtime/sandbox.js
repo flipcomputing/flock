@@ -666,6 +666,7 @@ export const flockSandbox = {
       meshExists: this.meshExists?.bind(this),
       seededRandom: this.seededRandom?.bind(this),
       convertRange: this.convertRange?.bind(this),
+      roundTo: this.roundTo?.bind(this),
       toNumber: this.toNumber?.bind(this),
       convertUsing: this.convertUsing?.bind(this),
       randomColour: this.randomColour?.bind(this),

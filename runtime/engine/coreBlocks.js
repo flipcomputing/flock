@@ -194,7 +194,13 @@ export function registerCoreExecutors(map) {
     binary(c, block, 'A', 'B', 0, optionValue(ARITHMETIC, block.getFieldValue('OP')), block.getFieldValue('OP'))
   );
   define('math_single', (block, c) => unary(c, block, 'NUM', 0, optionValue(SINGLE, block.getFieldValue('OP'))));
-  define('math_round', (block, c) => unary(c, block, 'NUM', 0, optionValue(ROUND, block.getFieldValue('OP'))));
+  define('math_round', (block, c) => {
+    const op = block.getFieldValue('OP');
+    const places = Number(block.getFieldValue('PLACES')) || 0;
+    if (places === 0) return unary(c, block, 'NUM', 0, optionValue(ROUND, op));
+    const mode = optionValue(ROUND, op) ? op : 'ROUND';
+    return c.apiValue('roundTo', [c.value(block, 'NUM', 0), node.constant(places), node.constant(mode)]);
+  });
   define('math_modulo', (block, c) =>
     binary(c, block, 'DIVIDEND', 'DIVISOR', 0, (a, b) => a % b, 'MODULO')
   );

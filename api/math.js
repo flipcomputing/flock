@@ -69,7 +69,31 @@ export function isVector(value) {
   return value != null && typeof value === 'object' && 'x' in value && 'y' in value && 'z' in value;
 }
 
+const ROUNDING = { ROUND: Math.round, ROUNDUP: Math.ceil, ROUNDDOWN: Math.floor };
+
+function shiftPoint(number, places) {
+  const [digits, exponent = '0'] = String(number).split('e');
+  return Number(`${digits}e${Number(exponent) + places}`);
+}
+
+function decimalPlaces(number) {
+  const [digits, exponent = '0'] = String(number).split('e');
+  return Math.max(0, (digits.split('.')[1] ?? '').length - Number(exponent));
+}
+
+export function roundToPlaces(value, places = 0, mode = 'ROUND') {
+  const round = Object.hasOwn(ROUNDING, mode) ? ROUNDING[mode] : Math.round;
+  const number = Number(value);
+  const digits = Math.trunc(Number(places)) || 0;
+  if (digits <= 0 || !Number.isFinite(number)) return round(number);
+  if (decimalPlaces(number) <= digits) return number;
+  return shiftPoint(round(shiftPoint(number, digits)), -digits);
+}
+
 export const flockMath = {
+  roundTo(value, places, mode) {
+    return roundToPlaces(value, places, mode);
+  },
   /* 
 		  Category: Math
   */

@@ -82,6 +82,19 @@ export function registerMathGenerators(javascriptGenerator) {
     return [`convertRange(${args.join(', ')})`, javascriptGenerator.ORDER_FUNCTION_CALL];
   };
 
+  const blocklyRound = javascriptGenerator.forBlock['math_round'];
+  javascriptGenerator.forBlock['math_round'] = function (block, generator) {
+    const places = Number(block.getFieldValue('PLACES')) || 0;
+    if (places === 0) return blocklyRound.call(this, block, generator);
+    const op =
+      optionValue(
+        { ROUND: 'ROUND', ROUNDUP: 'ROUNDUP', ROUNDDOWN: 'ROUNDDOWN' },
+        block.getFieldValue('OP')
+      ) ?? 'ROUND';
+    const number = generator.valueToCode(block, 'NUM', generator.ORDER_NONE) || '0';
+    return [`roundTo(${number}, ${places}, '${op}')`, generator.ORDER_FUNCTION_CALL];
+  };
+
   // Min and max of a list: spread instead of Blockly's `.apply`, which the sandbox refuses
   const blocklyOnList = javascriptGenerator.forBlock['math_on_list'];
   javascriptGenerator.forBlock['math_on_list'] = function (block, generator) {
@@ -95,7 +108,6 @@ export function registerMathGenerators(javascriptGenerator) {
 
   // Constants e.g. Pi
   // Test even, odd, prime etc
-  // Round
   // Absolute
   // Trig functions
   // Sum, average and the rest of the list maths
