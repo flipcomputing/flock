@@ -272,9 +272,12 @@ export function runMathTests(flock) {
         expect(flock.roundTo(-1.15, 1, 'ROUNDDOWN')).to.equal(-1.2);
       });
 
-      it('should match whole number rounding when places is zero', function () {
+      it('should round halves away from zero like school maths', function () {
         expect(flock.roundTo(2.5, 0)).to.equal(3);
-        expect(flock.roundTo(-2.5, 0)).to.equal(-2);
+        expect(flock.roundTo(-2.5, 0)).to.equal(-3);
+        expect(flock.roundTo(-0.25, 1)).to.equal(-0.3);
+        expect(Object.is(flock.roundTo(-0.4, 0), 0)).to.equal(true);
+        expect(flock.roundTo('abc', 0)).to.be.NaN;
         expect(flock.roundTo(2.1, 0, 'ROUNDUP')).to.equal(3);
         expect(flock.roundTo('2.46', 1)).to.equal(2.5);
       });

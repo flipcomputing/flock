@@ -85,12 +85,12 @@ export function registerMathGenerators(javascriptGenerator) {
   const blocklyRound = javascriptGenerator.forBlock['math_round'];
   javascriptGenerator.forBlock['math_round'] = function (block, generator) {
     const places = Number(block.getFieldValue('PLACES')) || 0;
-    if (places === 0) return blocklyRound.call(this, block, generator);
     const op =
       optionValue(
         { ROUND: 'ROUND', ROUNDUP: 'ROUNDUP', ROUNDDOWN: 'ROUNDDOWN' },
         block.getFieldValue('OP')
       ) ?? 'ROUND';
+    if (places === 0 && op !== 'ROUND') return blocklyRound.call(this, block, generator);
     const number = generator.valueToCode(block, 'NUM', generator.ORDER_NONE) || '0';
     return [`roundTo(${number}, ${places}, '${op}')`, generator.ORDER_FUNCTION_CALL];
   };

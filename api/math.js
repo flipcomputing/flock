@@ -69,7 +69,8 @@ export function isVector(value) {
   return value != null && typeof value === 'object' && 'x' in value && 'y' in value && 'z' in value;
 }
 
-const ROUNDING = { ROUND: Math.round, ROUNDUP: Math.ceil, ROUNDDOWN: Math.floor };
+const roundHalfAway = (x) => (x < 0 ? -Math.round(-x) : Math.round(x)) + 0;
+const ROUNDING = { ROUND: roundHalfAway, ROUNDUP: Math.ceil, ROUNDDOWN: Math.floor };
 
 function shiftPoint(number, places) {
   const [digits, exponent = '0'] = String(number).split('e');
@@ -82,7 +83,7 @@ function decimalPlaces(number) {
 }
 
 export function roundToPlaces(value, places = 0, mode = 'ROUND') {
-  const round = Object.hasOwn(ROUNDING, mode) ? ROUNDING[mode] : Math.round;
+  const round = Object.hasOwn(ROUNDING, mode) ? ROUNDING[mode] : roundHalfAway;
   const number = Number(value);
   const digits = Math.trunc(Number(places)) || 0;
   if (digits <= 0 || !Number.isFinite(number)) return round(number);

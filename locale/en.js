@@ -548,6 +548,7 @@ export default {
   convert_using_otherwise: 'otherwise',
   convert_range: 'convert %1 from low %2 high %3 to low %4 high %5',
   math_round_to: 'to',
+  math_round_tooltip: 'Round a number to a whole number or to decimal places.',
   vector: 'vector x: %1 y: %2 z: %3',
 
   // Custom block translations - Transform blocks

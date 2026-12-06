@@ -197,8 +197,8 @@ export function registerCoreExecutors(map) {
   define('math_round', (block, c) => {
     const op = block.getFieldValue('OP');
     const places = Number(block.getFieldValue('PLACES')) || 0;
-    if (places === 0) return unary(c, block, 'NUM', 0, optionValue(ROUND, op));
     const mode = optionValue(ROUND, op) ? op : 'ROUND';
+    if (places === 0 && mode !== 'ROUND') return unary(c, block, 'NUM', 0, ROUND[mode]);
     return c.apiValue('roundTo', [c.value(block, 'NUM', 0), node.constant(places), node.constant(mode)]);
   });
   define('math_modulo', (block, c) =>

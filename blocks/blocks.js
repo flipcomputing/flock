@@ -2079,6 +2079,7 @@ export function defineBlocks() {
           'PLACES'
         );
       this.setInputsInline(true);
+      this.setTooltip(getTooltip('math_round'));
     },
   };
 

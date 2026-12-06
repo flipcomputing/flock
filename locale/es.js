@@ -488,6 +488,7 @@ export default {
   convert_using_otherwise: 'si no', // ai
   convert_range: 'convertir %1 de mínimo %2 máximo %3 a mínimo %4 máximo %5', // ai
   math_round_to: 'a', // ai
+  math_round_tooltip: 'Redondea un número a un número entero o a decimales.', // ai
 
   // Custom block translations - Transform blocks
   move_by_xyz: 'cambiar posición de %1 por x: %2 y: %3 z: %4', // human
