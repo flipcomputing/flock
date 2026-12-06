@@ -151,8 +151,6 @@ const warningIcon = () =>
     ]
   );
 
-const hasSuffix = (spec) => spec?.type === 'number' && (spec.format === 'percent' || !!spec.unit);
-
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
 function typeLabel(spec) {
@@ -1093,16 +1091,16 @@ class TableEditor {
       input.setAttribute('list', 'tableEditorValues');
       parts.push(list);
     }
-    const suffixText =
-      hasSuffix(spec) && typeof original === 'number'
+    const numberEditText =
+      spec?.type === 'number' && typeof original === 'number'
         ? numberText({ format: spec.format, unit: spec.unit }, original)
         : null;
     if (picker) {
       input.value = picker[1](original) ?? '';
     } else {
-      input.value = initial ?? suffixText ?? String(original);
+      input.value = initial ?? numberEditText ?? String(original);
     }
-    const shown = picker ? input.value : (suffixText ?? String(original));
+    const shown = picker ? input.value : (numberEditText ?? String(original));
     cell.classList.add('table-editor-cell-editing');
     cell.append(...parts);
     this.editing = {
@@ -1110,10 +1108,15 @@ class TableEditor {
       column,
       input,
       shown,
+      stored: String(original),
+      typed: initial !== undefined,
       spec,
       stamp: this.dataStamp(),
       record: this.record(row),
     };
+    input.addEventListener('input', () => {
+      if (this.editing?.input === input) this.editing.typed = true;
+    });
     input.addEventListener('keydown', (event) => this.onInputKeydown(event));
     input.addEventListener('blur', () => this.finishEdit(true));
     input.focus();
@@ -1506,7 +1509,7 @@ class TableEditor {
   finishEdit(commit, move = null) {
     const editing = this.editing;
     if (!editing) return;
-    const { row, column, input, shown, spec, record } = editing;
+    const { row, column, input, shown, stored, typed, spec, record } = editing;
     if (input.tagName === 'SELECT' && input.selectedIndex === -1) commit = false;
     if (!this.sameRecord(row, record)) commit = false;
     if (commit && input.value === ADD_VALUE) {
@@ -1516,7 +1519,7 @@ class TableEditor {
       return;
     }
     const text = input.value;
-    const changed = commit && text !== shown;
+    const changed = commit && (text !== shown || (typed && text !== stored));
     if (changed && move && row >= 0 && spec?.type !== 'category') {
       const problem = typeProblem(this.tableName(), spec, text);
       if (problem) {

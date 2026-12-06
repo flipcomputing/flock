@@ -281,8 +281,13 @@ function fixedText(number, places) {
   return /^-0(\.0*)?$/.test(text) ? text.slice(1) : text;
 }
 
+function significantText(number) {
+  if (typeof number !== 'number' || Number.isInteger(number)) return String(number);
+  return String(Number(number.toPrecision(15)));
+}
+
 export function numberText(spec, value) {
-  const text = spec?.places == null ? String(value) : fixedText(value, spec.places);
+  const text = spec?.places == null ? significantText(value) : fixedText(value, spec.places);
   const suffix = numberSuffix(spec);
   if (!suffix) return text;
   return suffix === '%' || suffix === '°' ? `${text}${suffix}` : `${text} ${suffix}`;

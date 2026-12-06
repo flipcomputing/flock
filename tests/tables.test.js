@@ -3095,6 +3095,11 @@ export function runTablesTests(flock) {
       it('shows numbers with their decimal places and percent format', function () {
         const number = (settings) => ({ name: 'N', type: 'number', ...settings });
         expect(numberText(number({}), 2.5)).to.equal('2.5');
+        expect(numberText(number({}), 0.1 + 0.2)).to.equal('0.3');
+        expect(numberText(number({ unit: 's' }), 0.7 * 3)).to.equal('2.1 s');
+        expect(numberText(number({}), 1 / 3)).to.equal('0.333333333333333');
+        expect(numberText(number({}), 9007199254740991)).to.equal('9007199254740991');
+        expect(numberText(number({ format: 'percent' }), 0.1 + 0.2)).to.equal('0.3%');
         expect(numberText(number({ places: 2 }), 2.5)).to.equal('2.50');
         expect(numberText(number({ places: 0 }), 2.5)).to.equal('3');
         expect(numberText(number({ places: 2 }), 1.005)).to.equal('1.01');
