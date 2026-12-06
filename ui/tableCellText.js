@@ -1,4 +1,4 @@
-import { typedCell } from '../api/tables.js';
+import { numberText, typedCell } from '../api/tables.js';
 import { formatDateTime, formatTime } from '../blocks/fieldTimes.js';
 import { contrastRatio } from '../blocks/colourcontrast.js';
 import { formatMoney } from '../blocks/tableData.js';
@@ -33,6 +33,7 @@ export function cellText(spec, value) {
     return translate(value === true ? 'table_checkbox_ticked' : 'table_checkbox_unticked');
   }
   try {
+    if (spec?.type === 'number') return numberText(spec, typedCell(spec, value).value);
     if (spec?.type === 'money') return formatMoney(value, spec.currency);
     if (spec?.type === 'time') return formatTime(value);
     if (spec?.type === 'datetime') return formatDateTime(value);

@@ -183,7 +183,8 @@ export const COLUMN_TYPES = [
   'checkbox',
 ];
 
-export const NUMBER_FORMATS = ['tally'];
+export const NUMBER_FORMATS = ['percent', 'tally'];
+export const DECIMAL_PLACES = [0, 1, 2, 3];
 
 export function columnSpec(column) {
   if (column === null || typeof column !== 'object' || Array.isArray(column)) {
@@ -199,8 +200,13 @@ export function columnSpec(column) {
     const currency = String(column.currency ?? '').toUpperCase();
     return { name, type, currency: /^[A-Z]{3}$/.test(currency) ? currency : 'USD' };
   }
-  if (type === 'number' && NUMBER_FORMATS.includes(column.format)) {
-    return { name, type, format: column.format };
+  if (type === 'number') {
+    const spec = { name, type };
+    if (NUMBER_FORMATS.includes(column.format)) spec.format = column.format;
+    if (spec.format !== 'tally' && DECIMAL_PLACES.includes(column.places)) {
+      spec.places = column.places;
+    }
+    return spec;
   }
   return { name, type };
 }
@@ -246,6 +252,25 @@ export function parseNumberText(value) {
   if (stripped === '') return null;
   const number = Number(stripped);
   return Number.isFinite(number) ? number : null;
+}
+
+function parseNumberCell(value, percent) {
+  const sign = percent && typeof value === 'string' && /^(.*?)\s*%$/.exec(value.trim());
+  return parseNumberText(sign ? sign[1] : value);
+}
+
+function fixedText(number, places) {
+  const text = new Intl.NumberFormat('en', {
+    minimumFractionDigits: places,
+    maximumFractionDigits: places,
+    useGrouping: false,
+  }).format(number);
+  return /^-0(\.0*)?$/.test(text) ? text.slice(1) : text;
+}
+
+export function numberText(spec, value) {
+  const text = spec?.places == null ? String(value) : fixedText(value, spec.places);
+  return spec?.format === 'percent' ? `${text}%` : text;
 }
 
 export function currencyDigits(currency) {
@@ -302,7 +327,7 @@ export function typedCell(spec, value) {
   if (!type || cell === '') return { value: cell, ok: true };
   if (type === 'text') return { value: String(cell), ok: true };
   const checks = {
-    number: parseNumberText,
+    number: (v) => parseNumberCell(v, spec.format === 'percent'),
     money: (v) => normaliseMoney(v, spec.currency),
     date: normaliseDate,
     time: normaliseTime,

@@ -170,6 +170,15 @@
                         0.074,
                         "consonant"
                       ]
+                    ],
+                    "types": [
+                      [
+                        "Frequency",
+                        {
+                          "type": "number",
+                          "format": "percent"
+                        }
+                      ]
                     ]
                   }
                 }

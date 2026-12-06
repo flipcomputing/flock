@@ -2,7 +2,9 @@ import * as Blockly from 'blockly';
 import { translate } from '../main/translation.js';
 import { h, svgIcon } from './dom.js';
 import {
+  DECIMAL_PLACES,
   NUMBER_FORMATS,
+  numberText,
   liveTable,
   normaliseCheckbox,
   normaliseDate,
@@ -149,10 +151,13 @@ const warningIcon = () =>
     ]
   );
 
+const isPercent = (spec) => spec?.type === 'number' && spec.format === 'percent';
+
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
 function typeLabel(spec) {
   if (isTally(spec)) return translate('table_column_type_tally');
+  if (spec?.format === 'percent') return translate('table_column_type_percent');
   if (spec?.type !== 'money') return baseTypeName(spec?.type ?? '');
   const symbol = currencyOptions().find(([, code]) => code === spec.currency)?.[0];
   return translate('table_column_type_money_in').replace('%1', symbol ?? spec.currency);
@@ -1087,12 +1092,16 @@ class TableEditor {
       input.setAttribute('list', 'tableEditorValues');
       parts.push(list);
     }
+    const percentText =
+      isPercent(spec) && typeof original === 'number'
+        ? numberText({ format: 'percent' }, original)
+        : null;
     if (picker) {
       input.value = picker[1](original) ?? '';
     } else {
-      input.value = initial ?? String(original);
+      input.value = initial ?? percentText ?? String(original);
     }
-    const shown = picker ? input.value : String(original);
+    const shown = picker ? input.value : (percentText ?? String(original));
     cell.classList.add('table-editor-cell-editing');
     cell.append(...parts);
     this.editing = {
@@ -1185,6 +1194,19 @@ class TableEditor {
       )
     );
     formatSelect.value = spec.format ?? '';
+    const placesSelect = control(
+      'select',
+      translate('table_editor_field_places'),
+      {},
+      ['', ...DECIMAL_PLACES].map((places) =>
+        h(
+          'option',
+          { value: places },
+          translate(`table_number_places_${places === '' ? 'any' : places}`)
+        )
+      )
+    );
+    placesSelect.value = spec.places ?? '';
 
     const valuesLabel = h(
       'span',
@@ -1215,6 +1237,7 @@ class TableEditor {
         type: typeSelect.value.toLowerCase() || null,
         currency: currencySelect.value,
         format: formatSelect.value || undefined,
+        places: placesSelect.value === '' ? undefined : Number(placesSelect.value),
         values,
         renames,
       });
@@ -1280,6 +1303,7 @@ class TableEditor {
     const showFields = () => {
       currencySelect.hidden = typeSelect.value !== 'MONEY';
       formatSelect.hidden = typeSelect.value !== 'NUMBER';
+      placesSelect.hidden = typeSelect.value !== 'NUMBER' || formatSelect.value === 'tally';
       valuesField.hidden = typeSelect.value !== 'CATEGORY';
       if (typeSelect.value === 'CATEGORY' && !valueList.children.length) {
         for (const value of distinctValues(this.rows.map((row) => row[column]))) {
@@ -1292,7 +1316,11 @@ class TableEditor {
       save();
     });
     currencySelect.addEventListener('change', save);
-    formatSelect.addEventListener('change', save);
+    formatSelect.addEventListener('change', () => {
+      showFields();
+      save();
+    });
+    placesSelect.addEventListener('change', save);
     nameInput.addEventListener('change', save);
 
     const config = h(
@@ -1301,6 +1329,7 @@ class TableEditor {
       typeSelect,
       currencySelect,
       formatSelect,
+      placesSelect,
       valuesField
     );
     const owns = (node) => node === nameInput || config.contains(node);

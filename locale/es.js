@@ -450,6 +450,13 @@ export default {
   table_column_type_tally: 'número (marcas de conteo)', // ai
   table_number_format_plain: 'cifras', // ai
   table_number_format_tally: 'marcas de conteo', // ai
+  table_number_format_percent: 'porcentaje', // ai
+  table_column_type_percent: 'número (porcentaje)', // ai
+  table_number_places_any: 'todos los decimales', // ai
+  table_number_places_0: 'número entero', // ai
+  table_number_places_1: '1 decimal', // ai
+  table_number_places_2: '2 decimales', // ai
+  table_number_places_3: '3 decimales', // ai
   table_column_type_date: 'fecha', // ai
   table_column_type_time: 'hora', // ai
   table_column_type_datetime: 'fecha y hora', // ai
@@ -1766,6 +1773,7 @@ export default {
   table_editor_field_type: 'Tipo', // ai
   table_editor_field_currency: 'Moneda', // ai
   table_editor_field_format: 'Mostrar como', // ai
+  table_editor_field_places: 'Decimales', // ai
   table_editor_field_values: 'Valores', // ai
   table_editor_add_value: 'Añadir valor', // ai
   table_editor_add_value_option: 'Añadir…', // ai

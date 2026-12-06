@@ -3,7 +3,15 @@ import * as Blockly from 'blockly';
 import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { toolbox, tableFlyoutBlocks } from '../toolbox.js';
 import { EXAMPLES } from '../main/examples.js';
-import { observeTables, renameTable, resetTables, tableRowText } from '../api/tables.js';
+import {
+  numberText,
+  observeTables,
+  renameTable,
+  resetTables,
+  tableRowText,
+  typedCell,
+} from '../api/tables.js';
+import { cellText } from '../ui/tableCellText.js';
 import {
   defineTableBlocks,
   installTableColumnRenames,
@@ -1069,9 +1077,11 @@ export function runTablesTests(flock) {
         const res = await fetch('/examples/letter_frequency.flock');
         const code = compileFlockProject(await res.json());
         const line = code.split('\n').find((each) => each.includes('createTable("English letters"'));
-        const rows = JSON.parse(line.slice(line.indexOf('], [') + 3, line.lastIndexOf(')')));
+        const types = ', [["Frequency"';
+        const rows = JSON.parse(line.slice(line.indexOf('], [') + 3, line.indexOf(types)));
         expect(rows).to.have.length(26);
         expect(rows[0]).to.deep.equal(['A', 8.2, 'vowel']);
+        expect(line).to.include('[["Frequency",{"type":"number","format":"percent"}]]');
         expect(rows.every(([, frequency]) => typeof frequency === 'number')).to.equal(true);
         expect(
           rows.every(([letter, , type]) => type === ('AEIOU'.includes(letter) ? 'vowel' : 'consonant')),
@@ -2987,6 +2997,60 @@ export function runTablesTests(flock) {
         configureStartColumn(creator, 0, { type: 'text', format: 'tally' });
         expect(startColumnSpecs(creator)[0]).to.deep.equal({ name: 'Count', type: 'text' });
         expect(startRows(creator)).to.deep.equal([['3']]);
+      });
+
+      it('keeps percent and decimal places on number columns only', function () {
+        const creator = load(['Share'], { columns: ['Share'], rows: [[0.25]] });
+        configureStartColumn(creator, 0, { type: 'number', format: 'percent', places: 1 });
+        expect(startColumnSpecs(creator)[0]).to.deep.equal({
+          name: 'Share',
+          type: 'number',
+          format: 'percent',
+          places: 1,
+        });
+        configureStartColumn(creator, 0, { type: 'number', format: undefined });
+        expect(startColumnSpecs(creator)[0]).to.deep.equal({
+          name: 'Share',
+          type: 'number',
+          places: 1,
+        });
+        configureStartColumn(creator, 0, { type: 'number', format: 'tally' });
+        expect(startColumnSpecs(creator)[0]).to.deep.equal({
+          name: 'Share',
+          type: 'number',
+          format: 'tally',
+        });
+        configureStartColumn(creator, 0, { type: 'text', places: 2 });
+        expect(startColumnSpecs(creator)[0]).to.deep.equal({ name: 'Share', type: 'text' });
+        expect(startRows(creator)).to.deep.equal([['0.25']]);
+      });
+
+      it('reads percent cells as the number before the percent sign', function () {
+        const spec = { name: 'Share', type: 'number', format: 'percent' };
+        expect(typedCell(spec, '25%')).to.deep.equal({ value: 25, ok: true });
+        expect(typedCell(spec, ' 7.5 % ')).to.deep.equal({ value: 7.5, ok: true });
+        expect(typedCell(spec, '25')).to.deep.equal({ value: 25, ok: true });
+        expect(typedCell(spec, '25.%')).to.deep.equal({ value: 25, ok: true });
+        expect(typedCell(spec, '%').ok).to.equal(false);
+        expect(typedCell(spec, '%%').ok).to.equal(false);
+        expect(typedCell(spec, 'abc%').ok).to.equal(false);
+        expect(typedCell({ name: 'N', type: 'number' }, '25%').ok).to.equal(false);
+      });
+
+      it('shows numbers with their decimal places and percent format', function () {
+        const number = (settings) => ({ name: 'N', type: 'number', ...settings });
+        expect(numberText(number({}), 2.5)).to.equal('2.5');
+        expect(numberText(number({ places: 2 }), 2.5)).to.equal('2.50');
+        expect(numberText(number({ places: 0 }), 2.5)).to.equal('3');
+        expect(numberText(number({ places: 2 }), 1.005)).to.equal('1.01');
+        expect(numberText(number({ places: 1 }), -0.04)).to.equal('0.0');
+        expect(numberText(number({ places: 0 }), 1234567)).to.equal('1234567');
+        expect(numberText(number({ format: 'percent' }), 8.167)).to.equal('8.167%');
+        expect(numberText(number({ format: 'percent', places: 1 }), 100 / 3)).to.equal('33.3%');
+        expect(numberText(number({ format: 'percent', places: 0 }), 150)).to.equal('150%');
+        expect(cellText(number({ format: 'percent' }), 25)).to.equal('25%');
+        expect(cellText(number({ places: 2 }), '')).to.equal('');
+        expect(cellText(number({ places: 2 }), 'tall')).to.equal('tall');
       });
 
       it('forgets the type of a deleted column', function () {
