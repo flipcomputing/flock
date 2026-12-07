@@ -24,6 +24,7 @@ import {
 } from '../blocks/tables.js';
 import {
   cellFromText,
+  clearStartCells,
   columnTypeChoice,
   columnTypeChoices,
   configureStartColumn,
@@ -2309,6 +2310,40 @@ export function runTablesTests(flock) {
         await undo();
         expect(columnTexts(creator)).to.deep.equal(['Name', 'Height']);
         expect(startRows(creator)).to.deep.equal([['Burj', 828]]);
+      });
+
+      it('clears a block of cells and deletes several rows or columns, each in one undo step', async function () {
+        const creator = load(
+          {
+            columns: ['A', 'B', 'C'],
+            rows: [
+              ['1', '2', '3'],
+              ['4', '5', '6'],
+              ['7', '8', '9'],
+            ],
+          },
+          'A',
+          'B',
+          'C'
+        );
+        const original = startRows(creator);
+        clearStartCells(creator, { top: 0, bottom: 1, left: 1, right: 2 });
+        expect(startRows(creator)).to.deep.equal([
+          ['1', '', ''],
+          ['4', '', ''],
+          ['7', '8', '9'],
+        ]);
+        await undo();
+        expect(startRows(creator)).to.deep.equal(original);
+        deleteStartRow(creator, 0, 2);
+        expect(startRows(creator)).to.deep.equal([['7', '8', '9']]);
+        await undo();
+        expect(startRows(creator)).to.deep.equal(original);
+        expect(deleteStartColumn(creator, 0, 2)).to.equal('A, B');
+        expect(columnTexts(creator)).to.deep.equal(['C']);
+        await undo();
+        expect(columnTexts(creator)).to.deep.equal(['A', 'B', 'C']);
+        expect(startRows(creator)).to.deep.equal(original);
       });
 
       it('renames only the pasted columns and keeps names unique', function () {

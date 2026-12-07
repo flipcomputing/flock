@@ -391,11 +391,15 @@ export function setStartCell(block, row, column, text) {
   return added ? { added } : {};
 }
 
-export function clearStartCells(block) {
+export function clearStartCells(block, range = null) {
   const current = editable(block);
   if (!current) return false;
   const blanks = startColumnSpecs(block).map(blankCell);
-  const rows = current.rows.map((row) => row.map((_, c) => blanks[c] ?? ''));
+  const inside = (r, c) =>
+    !range || (r >= range.top && r <= range.bottom && c >= range.left && c <= range.right);
+  const rows = current.rows.map((row, r) =>
+    row.map((cell, c) => (inside(r, c) ? (blanks[c] ?? '') : cell))
+  );
   inGroup(() => writeStartData(block, current.columns, rows));
   return true;
 }
@@ -411,10 +415,10 @@ export function insertStartRow(block, index) {
   inGroup(() => writeStartData(block, current.columns, current.rows));
 }
 
-export function deleteStartRow(block, index) {
+export function deleteStartRow(block, index, count = 1) {
   const current = editable(block);
   if (!current?.rows[index]) return;
-  current.rows.splice(index, 1);
+  current.rows.splice(index, count);
   inGroup(() => writeStartData(block, current.columns, current.rows));
 }
 
@@ -455,15 +459,15 @@ export function insertStartColumn(block, index) {
   return name;
 }
 
-export function deleteStartColumn(block, index) {
+export function deleteStartColumn(block, index, count = 1) {
   const { columns, rows } = editable(block);
   if (index < 0 || index >= columns.length) return null;
-  const [name] = columns.splice(index, 1);
-  for (const row of rows) row.splice(index, 1);
+  const names = columns.splice(index, count);
+  for (const row of rows) row.splice(index, count);
   const types = { ...startData(block).types };
-  delete types[name];
+  for (const name of names) delete types[name];
   inGroup(() => writeStartData(block, columns, rows, types));
-  return name;
+  return names.join(', ');
 }
 
 export function moveStartColumn(block, index, to) {

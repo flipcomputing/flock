@@ -1735,9 +1735,12 @@ export default {
   table_editor_resize: 'Cambiar tamaño. Usa las flechas para hacer el editor más grande o más pequeño.', // ai
   table_editor_add_row: 'Añadir fila debajo', // ai
   table_editor_delete_row: 'Borrar fila', // ai
+  table_editor_delete_rows: 'Borrar filas', // ai
   table_editor_add_column: 'Añadir columna a la derecha', // ai
   table_editor_delete_column: 'Borrar columna', // ai
+  table_editor_delete_columns: 'Borrar columnas', // ai
   table_editor_clear_cell: 'Vaciar celda', // ai
+  table_editor_clear_cells: 'Vaciar celdas', // ai
   table_editor_select_all: 'Seleccionar todo', // ai
   table_editor_clear_all: 'Vaciar todas las celdas', // ai
   table_editor_row_header: 'Fila 0: nombres de columnas', // ai
@@ -1749,10 +1752,13 @@ export default {
   table_editor_no_columns: 'Esta tabla aún no tiene columnas. Añade una columna para empezar.', // ai
   table_editor_row_added: 'Fila %1 añadida', // ai
   table_editor_row_deleted: 'Fila %1 borrada', // ai
+  table_editor_rows_deleted: 'Filas %1 a %2 borradas', // ai
   table_editor_row_moved: 'Fila movida a la fila %1', // ai
   table_editor_column_added: 'Columna %1 añadida', // ai
   table_editor_column_deleted: 'Columna %1 borrada', // ai
+  table_editor_columns_deleted: 'Columnas borradas: %1', // ai
   table_editor_cell_cleared: 'Celda vaciada', // ai
+  table_editor_cells_cleared: 'Celdas vaciadas', // ai
   table_editor_all_cleared: 'Todas las celdas vaciadas', // ai
   table_editor_column_moved: 'Columna %1 movida', // ai
   table_editor_export_csv: 'Guardar como archivo CSV', // ai

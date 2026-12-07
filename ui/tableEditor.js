@@ -93,6 +93,14 @@ const ADD_VALUE = '\u0000add';
 const LETTER_ROW = -2;
 const NAME_ROW = -1;
 
+function selectionKind(row, column) {
+  if (row >= 0) return column >= 0 ? 'cells' : 'rows';
+  if (row === NAME_ROW) return 'cells';
+  return row === LETTER_ROW && column >= 0 ? 'columns' : null;
+}
+
+const span = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
 function columnLetter(index) {
   let letters = '';
   for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
@@ -182,6 +190,7 @@ class TableEditor {
     this.specs = [];
     this.rows = [];
     this.active = { row: 0, column: 0 };
+    this.anchor = null;
     this.editing = null;
     this.panel = null;
     this.size = null;
@@ -353,7 +362,10 @@ class TableEditor {
       this.stopLive?.();
       this.stopLive = null;
     }
-    if (!reopening) this.active = { row: 0, column: 0 };
+    if (!reopening) {
+      this.active = { row: 0, column: 0 };
+      this.anchor = null;
+    }
     if (this.container.hidden) {
       window.visualViewport?.addEventListener('resize', this.onViewportChange);
       window.visualViewport?.addEventListener('scroll', this.onViewportChange);
@@ -461,6 +473,18 @@ class TableEditor {
       column: clamp(this.active.column, -1, Math.max(0, this.columns.length - 1)),
     };
     if (this.active.row === NAME_ROW && this.active.column < 0) this.active.column = 0;
+    if (this.anchor) {
+      const anchor = {
+        row: clamp(this.anchor.row, LETTER_ROW, lastRow),
+        column: clamp(this.anchor.column, -1, Math.max(0, this.columns.length - 1)),
+      };
+      const kind = selectionKind(anchor.row, anchor.column);
+      const same = anchor.row === this.active.row && anchor.column === this.active.column;
+      this.anchor =
+        kind && !same && kind === selectionKind(this.active.row, this.active.column)
+          ? anchor
+          : null;
+    }
 
     if (this.panel && JSON.stringify(this.specs[this.panel.column]) !== this.panel.signature) {
       this.panel = null;
@@ -630,14 +654,23 @@ class TableEditor {
       element.classList.remove('table-editor-selected');
     }
     const { row, column } = this.active;
+    const { kind, top, bottom, left, right } = this.selection();
+    const bodyRow = (r) =>
+      r === NAME_ROW ? this.grid.tHead?.rows[1] : this.grid.tBodies[0]?.rows[r];
     const selected =
       row === LETTER_ROW && column < 0
         ? this.grid.querySelectorAll('tbody td[data-row]')
         : column < 0
-          ? [this.grid.querySelector(`tbody tr[aria-rowindex="${row + this.headerRows() + 1}"]`)]
+          ? span(top, bottom).map(bodyRow)
           : row === LETTER_ROW
-            ? this.grid.querySelectorAll(`[data-column="${column}"]`)
-            : [];
+            ? span(left, right).flatMap((c) => [
+                ...this.grid.querySelectorAll(`[data-column="${c}"]`),
+              ])
+            : kind === 'cells'
+              ? span(top, bottom).flatMap((r) =>
+                  span(left, right).map((c) => bodyRow(r)?.cells[c + 1])
+                )
+              : [];
     for (const element of selected) {
       element?.setAttribute('aria-selected', 'true');
       element?.classList.add('table-editor-selected');
@@ -658,7 +691,7 @@ class TableEditor {
     const disabled = {
       addRow: !hasColumns || importing,
       addColumn: importing,
-      delete: !hasColumns || row === NAME_ROW || importing,
+      delete: !hasColumns || this.selection().bottom === NAME_ROW || importing,
       importCsv: importing,
       exportCsv: !hasColumns || importing,
     };
@@ -666,15 +699,41 @@ class TableEditor {
     for (const name of ['addRow', 'addColumn', 'delete', 'importCsv']) {
       this.buttons[name].hidden = this.view;
     }
+    const many = this.anchor ? 's' : '';
     this.label(
       'delete',
       row === LETTER_ROW && column < 0
         ? 'table_editor_clear_all'
         : column < 0
-          ? 'table_editor_delete_row'
-          : row < 0
-            ? 'table_editor_delete_column'
-            : 'table_editor_clear_cell'
+          ? `table_editor_delete_row${many}`
+          : row === LETTER_ROW
+            ? `table_editor_delete_column${many}`
+            : `table_editor_clear_cell${many}`
+    );
+  }
+
+  selection() {
+    const { row, column } = this.active;
+    const anchor = this.anchor ?? this.active;
+    return {
+      kind: this.anchor ? selectionKind(row, column) : null,
+      top: Math.min(anchor.row, row),
+      bottom: Math.max(anchor.row, row),
+      left: Math.min(anchor.column, column),
+      right: Math.max(anchor.column, column),
+    };
+  }
+
+  extendTo(row, column) {
+    const anchor = this.anchor ?? this.active;
+    const kind = selectionKind(anchor.row, anchor.column);
+    if (!kind) return;
+    this.setActive(
+      kind === 'columns'
+        ? LETTER_ROW
+        : clamp(row, kind === 'cells' ? NAME_ROW : 0, this.rows.length - 1),
+      kind === 'rows' ? -1 : clamp(column, 0, this.columns.length - 1),
+      { anchor }
     );
   }
 
@@ -694,9 +753,11 @@ class TableEditor {
     }
   }
 
-  setActive(row, column) {
+  setActive(row, column, { anchor = null } = {}) {
     this.cellAt(this.active.row, this.active.column)?.setAttribute('tabindex', '-1');
     this.active = { row, column: row === NAME_ROW ? Math.max(0, column) : column };
+    const same = anchor?.row === this.active.row && anchor?.column === this.active.column;
+    this.anchor = anchor && !same ? { ...anchor } : null;
     this.cellAt(this.active.row, this.active.column)?.setAttribute('tabindex', '0');
     this.showSelection();
     this.updateButtons();
@@ -942,14 +1003,16 @@ class TableEditor {
         indexes.map((c) => this.specs[c]),
         { delimiter: '\t', header }
       );
-    const all = this.columns.map((_, i) => i);
+    const { top, bottom, left, right } = this.selection();
+    const all = span(0, this.columns.length - 1);
     if (row === LETTER_ROW && column < 0) return pick(all, this.rows, true);
-    if (row === LETTER_ROW) return pick([column], this.rows, true);
-    if (row === NAME_ROW) return pick([column], [], true).replace(/\r\n$/, '');
-    if (!this.rows[row]) return null;
-    if (column < 0) return pick(all, [this.rows[row]], false);
-    const cell = pick([column], [this.rows[row]], false);
-    return cell === '\r\n' ? cell : cell.replace(/\r\n$/, '');
+    if (row === LETTER_ROW) return pick(span(left, right), this.rows, true);
+    if (bottom === NAME_ROW) return pick(span(left, right), [], true).replace(/\r\n$/, '');
+    const rows = this.rows.slice(Math.max(top, 0), bottom + 1);
+    if (!rows.length) return null;
+    if (column < 0) return pick(all, rows, false);
+    const text = pick(span(left, right), rows, top === NAME_ROW);
+    return this.anchor || text === '\r\n' ? text : text.replace(/\r\n$/, '');
   }
 
   onCopy(event, cut = false) {
@@ -988,12 +1051,17 @@ class TableEditor {
       this.startImport('', parsed, { pasted: true });
       return;
     }
-    const startRow = Math.max(row, 0);
-    const startColumn = Math.max(column, 0);
-    let [head, ...lines] = row === NAME_ROW ? parsed.lines : [null, ...parsed.lines];
+    const { kind, top, bottom, left, right } = this.selection();
+    const startRow = Math.max(top, 0);
+    const startColumn = Math.max(left, 0);
+    let [head, ...lines] = top === NAME_ROW ? parsed.lines : [null, ...parsed.lines];
     const names = this.columns.slice(startColumn);
     if (!head && lines.length > 1 && isHeaderLine(lines[0], names, this.specs.slice(startColumn))) {
       lines = lines.slice(1);
+    }
+    if (kind === 'cells' && top >= 0 && lines.length === 1 && lines[0].length === 1) {
+      const [[value]] = lines;
+      lines = span(top, bottom).map(() => span(left, right).map(() => value));
     }
     const maxColumns = Math.max(this.columns.length, CSV_LIMITS.columns) - startColumn;
     const maxRows = Math.max(this.rows.length, CSV_LIMITS.rows) - startRow;
@@ -1019,8 +1087,15 @@ class TableEditor {
       found: table.types,
     });
     if (!result) return;
+    const anchor = this.anchor;
     this.render();
-    this.setActive(row, column);
+    if (selectionKind(row, column) === 'cells') {
+      this.setActive(head ? NAME_ROW : startRow, startColumn, {
+        anchor: { row: startRow + result.rows - 1, column: startColumn + result.columns - 1 },
+      });
+    } else {
+      this.setActive(row, column, { anchor });
+    }
     this.announce(
       translate('table_editor_pasted')
         .replace('%1', String(result.rows))
@@ -1060,9 +1135,13 @@ class TableEditor {
       PageUp: [row - PAGE_ROWS, column],
       PageDown: [row + PAGE_ROWS, column],
     };
-    if (Object.hasOwn(moves, event.key) && !event.altKey && !event.shiftKey) {
+    if (Object.hasOwn(moves, event.key) && !event.altKey) {
       event.preventDefault();
       const [r, c] = moves[event.key];
+      if (event.shiftKey) {
+        this.extendTo(r, c);
+        return;
+      }
       let nextRow = clamp(r, LETTER_ROW, lastRow);
       if (nextRow === NAME_ROW && c < 0) nextRow = r < row || lastRow < 0 ? LETTER_ROW : 0;
       this.setActive(nextRow, clamp(c, nextRow === NAME_ROW ? 0 : -1, lastColumn));
@@ -1101,15 +1180,87 @@ class TableEditor {
     const column = Number(cell.dataset.column);
     const again =
       !this.editing &&
+      !this.anchor &&
       row === this.active.row &&
       column === this.active.column &&
       document.activeElement === cell;
     if (this.editing) this.finishEdit(true);
+    this.pressed = null;
+    const from = this.anchor ?? this.active;
+    if (event.shiftKey && selectionKind(row, column) === selectionKind(from.row, from.column)) {
+      this.extendTo(row, column);
+      return;
+    }
     this.setActive(row, column);
-    this.pressed = this.opensOnClick(row, column) ? { row, column } : null;
+    const opens = this.opensOnClick(row, column);
+    const mouse = event.pointerType === 'mouse';
+    this.pressed = opens || (again && mouse) ? { row, column } : null;
     if (row === LETTER_ROW && column < 0) return;
     if (row === LETTER_ROW || column < 0) this.startDrag(event);
-    else if (again && !this.opensOnClick(row, column)) this.startEdit();
+    else if (mouse) this.startSelect(event);
+    else if (again && !opens) this.startEdit();
+  }
+
+  startSelect(event) {
+    const handle = this.cellAt(this.active.row, this.active.column);
+    const anchor = { ...this.active };
+    const { pointerId, clientX: startX, clientY: startY } = event;
+    let x = startX;
+    let y = startY;
+    let frame = 0;
+    const track = () => {
+      const { scroller } = this;
+      const box = scroller.getBoundingClientRect();
+      const grid = this.grid.getBoundingClientRect();
+      const innerTop = box.top + scroller.clientTop;
+      const innerLeft = box.left + scroller.clientLeft;
+      const rowHeader = this.grid.tBodies[0]?.rows[0]?.cells[0];
+      const top = Math.max(innerTop, this.grid.tHead.rows[0].getBoundingClientRect().bottom);
+      const left = Math.max(innerLeft, rowHeader?.getBoundingClientRect().right ?? grid.left);
+      const bottom = Math.min(innerTop + scroller.clientHeight, grid.bottom);
+      const right = Math.min(innerLeft + scroller.clientWidth, grid.right);
+      const target = document
+        .elementFromPoint(clamp(x, left + 1, right - 1), clamp(y, top + 1, bottom - 1))
+        ?.closest?.('td[data-row], .table-editor-names th[data-row]');
+      if (!target || !this.grid.contains(target)) return;
+      const row = Number(target.dataset.row);
+      const column = Number(target.dataset.column);
+      if (row !== this.active.row || column !== this.active.column) {
+        this.setActive(row, column, { anchor });
+      }
+    };
+    const scroll = () => {
+      const scrolledRows = this.autoScroll('row', y);
+      const scrolledColumns = this.autoScroll('column', x);
+      if (scrolledRows || scrolledColumns) track();
+      frame = requestAnimationFrame(scroll);
+    };
+    const onMove = (moveEvent) => {
+      if (moveEvent.pointerId !== pointerId) return;
+      x = moveEvent.clientX;
+      y = moveEvent.clientY;
+      if (!frame && Math.hypot(x - startX, y - startY) >= 5) {
+        this.pressed = null;
+        frame = requestAnimationFrame(scroll);
+      }
+      if (frame) track();
+    };
+    const finish = () => {
+      this.drag = null;
+      cancelAnimationFrame(frame);
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onEnd);
+      handle.removeEventListener('pointercancel', onEnd);
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+    };
+    const onEnd = (endEvent) => {
+      if (endEvent.pointerId === pointerId) finish();
+    };
+    this.drag = { cancel: finish };
+    handle.setPointerCapture(pointerId);
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onEnd);
+    handle.addEventListener('pointercancel', onEnd);
   }
 
   opensOnClick(row, column) {
@@ -1139,7 +1290,7 @@ class TableEditor {
     this.pressed = null;
     if (!pressed || event.button !== 0 || this.drag) return;
     setTimeout(() => {
-      if (this.editing || this.panel || this.container.hidden) return;
+      if (this.editing || this.panel || this.container.hidden || this.anchor) return;
       if (pressed.row !== this.active.row || pressed.column !== this.active.column) return;
       this.startEdit();
     });
@@ -1150,6 +1301,11 @@ class TableEditor {
     const { row, column } = this.active;
     const cell = this.cellAt(row, column);
     if (!cell || column < 0) return;
+    if (this.anchor) {
+      this.anchor = null;
+      this.showSelection();
+      this.updateButtons();
+    }
     if (row < 0) {
       this.openColumnPanel(column, row === NAME_ROW ? initial : undefined);
       return;
@@ -1682,7 +1838,7 @@ class TableEditor {
     if (row === LETTER_ROW && column < 0) this.clearAll();
     else if (column < 0) this.deleteRow();
     else if (row === LETTER_ROW) this.deleteColumn();
-    else if (row >= 0) this.clearCell();
+    else if (this.selection().bottom >= 0) this.clearCell();
   }
 
   clearAll() {
@@ -1694,19 +1850,28 @@ class TableEditor {
 
   clearCell() {
     const { row, column } = this.active;
-    setStartCell(this.liveBlock(), row, column, '');
+    const anchor = this.anchor;
+    if (anchor) clearStartCells(this.liveBlock(), this.selection());
+    else setStartCell(this.liveBlock(), row, column, '');
     this.render();
-    this.setActive(row, column);
-    this.announce(translate('table_editor_cell_cleared'));
+    this.setActive(row, column, { anchor });
+    this.announce(translate(anchor ? 'table_editor_cells_cleared' : 'table_editor_cell_cleared'));
   }
 
   deleteRow() {
     const { row, column } = this.active;
     if (row < 0) return;
-    deleteStartRow(this.liveBlock(), row);
+    const { top, bottom } = this.selection();
+    deleteStartRow(this.liveBlock(), top, bottom - top + 1);
     this.render();
-    this.setActive(Math.min(row, this.rows.length - 1), column);
-    this.announce(translate('table_editor_row_deleted').replace('%1', String(row + 1)));
+    this.setActive(Math.min(top, this.rows.length - 1), column);
+    this.announce(
+      top === bottom
+        ? translate('table_editor_row_deleted').replace('%1', String(top + 1))
+        : translate('table_editor_rows_deleted')
+            .replace('%1', String(top + 1))
+            .replace('%2', String(bottom + 1))
+    );
   }
 
   addColumn() {
@@ -1722,12 +1887,14 @@ class TableEditor {
 
   deleteColumn() {
     this.closeColumnPanel(false);
-    const { row, column } = this.active;
-    const name = deleteStartColumn(this.liveBlock(), column);
+    const { row } = this.active;
+    const { left, right } = this.selection();
+    const name = deleteStartColumn(this.liveBlock(), left, right - left + 1);
     if (name === null) return;
     this.render();
-    this.setActive(row, Math.max(0, column - 1));
-    this.announce(translate('table_editor_column_deleted').replace('%1', name));
+    this.setActive(row, Math.max(0, left - 1));
+    const key = left === right ? 'table_editor_column_deleted' : 'table_editor_columns_deleted';
+    this.announce(translate(key).replace('%1', name));
   }
 
   moveRow(from, to) {
