@@ -252,7 +252,7 @@ export function runTablesTests(flock) {
           '250 ms',
           '1.50',
           '☑',
-          String(0.1 + 0.2),
+          '0.3',
         ]);
         expect(flock.getTableText('Stats', 2, 'Done')).to.equal('☐');
         expect(flock.getTableText('Stats', 3, 'Done')).to.equal('');
@@ -2588,6 +2588,30 @@ export function runTablesTests(flock) {
         }
       });
 
+      it('shows and edits untyped numbers without floating point leftovers', function () {
+        const creator = load({ columns: ['Sum'], rows: [[0.1 + 0.2], [0.1 + 0.2]] }, 'Sum');
+        openTableEditor(creator);
+        const panel = document.querySelector('.table-editor');
+        try {
+          const key = (target, keyName) =>
+            target.dispatchEvent(new KeyboardEvent('keydown', { key: keyName, bubbles: true }));
+          expect(document.activeElement.textContent).to.equal('0.3');
+          key(document.activeElement, 'Enter');
+          const input = panel.querySelector('.table-editor-input');
+          expect(input.value).to.equal('0.3');
+          key(input, 'Enter');
+          expect(startRows(creator)).to.deep.equal([[0.1 + 0.2], [0.1 + 0.2]]);
+          key(document.activeElement, 'Enter');
+          const second = panel.querySelector('.table-editor-input');
+          second.value = '0.3';
+          second.dispatchEvent(new Event('input', { bubbles: true }));
+          key(second, 'Enter');
+          expect(startRows(creator)[1]).to.deep.equal([0.3]);
+        } finally {
+          panel.hidden = true;
+        }
+      });
+
       it('selects everything from the corner cell and clears the cells in one undo step', async function () {
         const creator = load(
           { columns: ['Name', 'Height'], rows: [['Burj', 828], ['Shard', 310]] },
@@ -3348,6 +3372,11 @@ export function runTablesTests(flock) {
         expect(numberText(number({ format: 'percent', places: 1 }), 100 / 3)).to.equal('33.3%');
         expect(numberText(number({ format: 'percent', places: 0 }), 150)).to.equal('150%');
         expect(cellText(number({ format: 'percent' }), 25)).to.equal('25%');
+        expect(cellText({ name: 'N', type: null }, 0.1 + 0.2)).to.equal('0.3');
+        expect(cellText(null, 9007199254740991)).to.equal('9007199254740991');
+        expect(cellText({ name: 'N', type: null }, '0.30000000000000004')).to.equal(
+          '0.30000000000000004'
+        );
         expect(cellText(number({ places: 2 }), '')).to.equal('');
         expect(cellText(number({ places: 2 }), 'tall')).to.equal('tall');
       });

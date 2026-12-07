@@ -1080,8 +1080,8 @@ class TableEditor {
       parts.push(list);
     }
     const numberEditText =
-      spec?.type === 'number' && typeof original === 'number'
-        ? numberText({ format: spec.format, unit: spec.unit }, original)
+      (spec?.type === 'number' || !spec?.type) && typeof original === 'number'
+        ? numberText({ format: spec?.format, unit: spec?.unit }, original)
         : null;
     if (picker) {
       input.value = picker[1](original) ?? '';

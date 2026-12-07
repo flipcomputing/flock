@@ -29,6 +29,7 @@ export function cellText(spec, value) {
   if (!typedCell(spec, value).ok || (value === '' && spec?.type !== 'checkbox')) {
     return String(value);
   }
+  if (!spec?.type && typeof value === 'number') return numberText(null, value);
   if (spec?.type === 'checkbox') {
     return translate(value === true ? 'table_checkbox_ticked' : 'table_checkbox_unticked');
   }
