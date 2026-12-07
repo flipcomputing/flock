@@ -1327,6 +1327,7 @@ export default {
   hut_builder_ui: 'Constructor de cabañas', // ai
   tally_counting_ui: 'Contar con palotes', // ai
   treasure_trail_ui: 'Ruta del tesoro', // ai
+  phone_storage_ui: 'Almacenamiento del móvil', // ai
   candy_dash_ui: 'Carrera de Dulces', // human
   flockenspiel_ui: 'Flockenspiel', // human
   pendant_ui: 'Colgante imprimible en 3D', // human

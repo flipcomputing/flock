@@ -1433,6 +1433,7 @@ export default {
   hut_builder_ui: 'Hut builder',
   tally_counting_ui: 'Tally counting',
   treasure_trail_ui: 'Treasure trail',
+  phone_storage_ui: 'Phone storage',
   candy_dash_ui: 'Candy dash',
   flockenspiel_ui: 'Flockenspiel',
   pendant_ui: '3D-printable pendant',

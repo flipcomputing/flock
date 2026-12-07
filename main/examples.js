@@ -135,6 +135,13 @@ const ALL_EXAMPLES = [
     feature: 'dataScience',
     thumbnailSettleMs: 8000,
   },
+  {
+    i18nKey: 'phone_storage',
+    file: 'examples/phone_storage.flock',
+    category: 'data',
+    feature: 'dataScience',
+    thumbnailSettleMs: 6000,
+  },
   { i18nKey: 'pendant', file: 'examples/pendant.flock', category: 'xr' },
   {
     i18nKey: 'flockxr_keyring',
