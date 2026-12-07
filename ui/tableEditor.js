@@ -712,9 +712,9 @@ class TableEditor {
     if (this.editing) this.finishEdit(true);
     const block = this.liveBlock();
     if (!block) return;
-    const { columns, rows } = this.data();
+    const { columns, specs, rows } = this.data();
     if (!columns?.length) return;
-    const blob = new Blob([BOM, tableToCsv(columns, rows)], {
+    const blob = new Blob([BOM, tableToCsv(columns, rows, specs)], {
       type: 'text/csv',
     });
     const stillOpen = () => this.block === block && !this.container.hidden;
@@ -809,7 +809,8 @@ class TableEditor {
 
     const header = h('input', { type: 'checkbox', id: 'tableEditorCsvHeader' });
     header.checked = guessHeader(parsed.lines, startColumns(block));
-    const shape = () => csvTable(parsed.lines, header.checked, defaultName);
+    const shape = () =>
+      csvTable(parsed.lines, header.checked, defaultName, CSV_LIMITS.rows, startColumnSpecs(block));
     const notes = h('ul', { class: 'table-editor-import-notes' });
     const textButton = (key) =>
       h('button', { type: 'button', class: 'table-editor-text-button' }, translate(key));
@@ -839,7 +840,7 @@ class TableEditor {
       if (!target) return;
       quietly(() => {
         restoreStartDataSnapshot(target, snapshot);
-        replaceStartData(target, table.columns, table.rows);
+        replaceStartData(target, table.columns, table.rows, table.types);
       });
       this.active = { row: 0, column: 0 };
       this.render();
@@ -867,7 +868,8 @@ class TableEditor {
       quietly(() => restoreStartDataSnapshot(target, snapshot));
       const table = accept ? shape() : null;
       const result =
-        table && inEventGroup(group, () => replaceStartData(target, table.columns, table.rows));
+        table &&
+        inEventGroup(group, () => replaceStartData(target, table.columns, table.rows, table.types));
       if (!result && onCancel) {
         if (restoreFocus) this.close();
         onCancel({ restoreFocus });

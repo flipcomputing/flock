@@ -1,4 +1,12 @@
-import { normaliseDate, normaliseDateTime, normaliseTime } from '../api/tables.js';
+import {
+  normaliseColour,
+  normaliseDate,
+  normaliseDateTime,
+  normaliseMoney,
+  normaliseTime,
+  parseNumberText,
+} from '../api/tables.js';
+import { CURRENCY_SYMBOLS, formatMoney } from '../blocks/tableData.js';
 
 export const BOM = String.fromCharCode(0xfeff);
 
@@ -7,20 +15,32 @@ export const CSV_LIMITS = { bytes: 1024 * 1024, rows: 1000, columns: 20, cell: 1
 const FORMULA_START = /^[=+\-@\t\r\n]/;
 const needsGuard = (text) => FORMULA_START.test(text.replace(/^'*/, ''));
 
-function csvField(value) {
+function typedText(spec, value) {
+  if (!Number.isFinite(value)) return String(value);
+  if (spec?.type === 'money') return formatMoney(value, spec.currency);
+  if (spec?.type === 'number' && spec.format === 'percent') return `${value}%`;
+  return String(value);
+}
+
+function csvField(value, spec) {
   if (value === null || value === undefined) return '';
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
-  let text = String(value);
+  let text = typeof value === 'number' ? typedText(spec, value) : String(value);
   if (typeof value === 'string' && needsGuard(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-export function tableToCsv(columns, rows) {
-  const field = (value) => {
-    const text = csvField(value);
+const headerText = (name, spec) =>
+  spec?.type === 'number' && spec.unit ? `${name} (${spec.unit})` : name;
+
+export function tableToCsv(columns, rows, specs = []) {
+  const field = (value, spec) => {
+    const text = csvField(value, spec);
     return columns.length === 1 && text === '' ? '""' : text;
   };
-  const lines = [columns, ...rows].map((row) => columns.map((_, i) => field(row[i])).join(','));
+  const header = columns.map((name, i) => field(headerText(name, specs[i])));
+  const body = rows.map((row) => columns.map((_, i) => field(row[i], specs[i])));
+  const lines = [header.join(','), ...body.map((cells) => cells.join(','))];
   return `${lines.join('\r\n')}\r\n`;
 }
 
@@ -118,16 +138,47 @@ export function parseCsv(text, limits = CSV_LIMITS) {
 
 const unguard = (text) => (text.startsWith("'") && needsGuard(text) ? text.slice(1) : text);
 
+const plainNumber = (text) => text !== '' && Number.isFinite(Number(text));
+
+const SYMBOL_CURRENCY = Object.fromEntries(
+  Object.entries(CURRENCY_SYMBOLS).map(([code, symbol]) => [symbol, code])
+);
+
+function moneyCurrency(text) {
+  const match = /^-?(\$|£|€|[A-Z]{3} ?)-?[\d,]*\.?\d+$/.exec(text);
+  if (!match) return null;
+  const currency = SYMBOL_CURRENCY[match[1]] ?? match[1].trim();
+  return normaliseMoney(text, currency) === null ? null : currency;
+}
+
+const isPercent = (text) => /\d%$/.test(text) && parseNumberText(text.slice(0, -1)) !== null;
+
+const VALUE_KINDS = [
+  { test: (text) => /^(true|false)$/i.test(text), spec: () => ({ type: 'checkbox' }) },
+  { test: isPercent, spec: () => ({ type: 'number', format: 'percent', unit: undefined }) },
+  { test: (text) => normaliseDate(text) !== null, spec: () => ({ type: 'date' }) },
+  { test: (text) => normaliseDateTime(text) !== null, spec: () => ({ type: 'datetime' }) },
+  { test: (text) => normaliseTime(text) !== null, spec: () => ({ type: 'time' }) },
+  {
+    test: (text) => /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(text) && normaliseColour(text) !== null,
+    spec: () => ({ type: 'color' }),
+  },
+];
+
+function valuesSpec(texts) {
+  if (!texts.length) return null;
+  const currencies = new Set(texts.map(moneyCurrency));
+  if (currencies.size === 1 && !currencies.has(null)) {
+    return { type: 'money', currency: [...currencies][0] };
+  }
+  const kind = VALUE_KINDS.find(({ test }) => texts.every(test));
+  return kind ? kind.spec() : null;
+}
+
 const looksLikeValue = (text) => {
   const trimmed = text.trim();
   if (trimmed === '') return false;
-  return (
-    Number.isFinite(Number(trimmed)) ||
-    normaliseDate(trimmed) !== null ||
-    normaliseTime(trimmed) !== null ||
-    normaliseDateTime(trimmed) !== null ||
-    /^#[0-9a-f]{6}$/i.test(trimmed)
-  );
+  return plainNumber(trimmed) || valuesSpec([trimmed]) !== null;
 };
 
 export function guessHeader(lines, existingColumns = []) {
@@ -148,13 +199,36 @@ const columnName = (text) =>
     .replace(/[\r\n\t]+/g, ' ')
     .trim();
 
-export function csvTable(lines, header, defaultName, maxRows = CSV_LIMITS.rows) {
+const UNIT_HEADER = /^(.*\S)\s*\(([^()]{1,12})\)$/;
+
+function columnType(name, texts, existing) {
+  const filled = texts.map((text) => text.trim()).filter((text) => text !== '');
+  const [, base, unitText = ''] = UNIT_HEADER.exec(name) ?? [];
+  const unit = unitText.trim();
+  const known = existing.some(
+    (spec) => spec?.type === 'number' && spec.name === base && spec.unit === unit
+  );
+  if (unit && (known || filled.every(plainNumber))) {
+    return { name: base, spec: { type: 'number', format: undefined, unit } };
+  }
+  return { name, spec: valuesSpec(filled) };
+}
+
+export function csvTable(lines, header, defaultName, maxRows = CSV_LIMITS.rows, existing = []) {
   const width = Math.max(0, ...lines.map((line) => line.length));
   const head = header ? (lines[0] ?? []) : [];
   const body = header ? lines.slice(1) : lines;
-  const columns = Array.from({ length: width }, (_, i) => columnName(head[i]) || defaultName(i));
   const rows = body
     .slice(0, maxRows)
     .map((line) => Array.from({ length: width }, (_, i) => unguard(line[i] ?? '')));
-  return { columns, rows, moreRows: body.length > maxRows };
+  const found = Array.from({ length: width }, (_, i) =>
+    columnType(
+      columnName(head[i]),
+      rows.map((row) => row[i]),
+      existing
+    )
+  );
+  const columns = found.map(({ name }, i) => name || defaultName(i));
+  const types = found.map(({ spec }) => spec);
+  return { columns, rows, types, moreRows: body.length > maxRows };
 }

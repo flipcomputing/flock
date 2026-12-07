@@ -396,13 +396,25 @@ export function restoreStartDataSnapshot(block, snapshot) {
   block.updateSummary_?.();
 }
 
-export function replaceStartData(block, names, textRows) {
+function importedType(before, found, texts) {
+  if (!found) return before;
+  if (!before) return found;
+  if (before.type === found.type) return { ...before, ...found };
+  const spec = columnSpec({ ...before, name: '' });
+  return texts.every((text) => typedCell(spec, text).ok) ? before : found;
+}
+
+export function replaceStartData(block, names, textRows, found = []) {
   const columns = uniqueColumnNames(names);
   const old = startData(block).types;
   const types = {};
-  for (const name of columns) {
-    if (Object.hasOwn(old, name)) setOwn(types, name, structuredClone(old[name]));
-  }
+  columns.forEach((name, i) => {
+    const before = Object.hasOwn(old, name) ? structuredClone(old[name]) : null;
+    const texts = textRows.map((row) => String(row[i] ?? ''));
+    const type = importedType(before, found[i] ?? null, texts);
+    const kept = type && typeState(type);
+    if (kept) setOwn(types, name, kept);
+  });
   const specs = columns.map((name) => columnSpec({ ...typeOf(types, name), name }));
   const rows = textRows.map((row) => columns.map((_, i) => cellFromText(row[i] ?? '', specs[i])));
   specs.forEach((spec, i) => {

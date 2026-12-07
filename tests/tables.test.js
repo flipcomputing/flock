@@ -4,6 +4,7 @@ import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { toolbox, tableFlyoutBlocks } from '../toolbox.js';
 import { EXAMPLES } from '../main/examples.js';
 import {
+  columnSpec,
   numberText,
   observeTables,
   renameTable,
@@ -2119,6 +2120,77 @@ export function runTablesTests(flock) {
         expect(startColumnSpecs(creator)[0].values).to.deep.equal(['big', 'small']);
       });
 
+      it('imports a CSV that Flock exported with the same values and types', function () {
+        const types = [
+          ['Share', { type: 'number', format: 'percent' }],
+          ['Price', { type: 'money', currency: 'EUR' }],
+          ['Time', { type: 'number', unit: 'ms' }],
+          ['Done', { type: 'checkbox' }],
+          ['Day', { type: 'date' }],
+          ['At', { type: 'time' }],
+          ['When', { type: 'datetime' }],
+          ['Colour', { type: 'color' }],
+        ];
+        const columns = ['Name', ...types.map(([name]) => name)];
+        const rows = [
+          ['Ann', 8.2, 1234.5, 250, true, '2026-12-06', '09:30', '2026-12-06 09:30', '#ff0000'],
+          ['Bo', 0.25, -2, 0.5, false, '', '', '', ''],
+        ];
+        const source = load({ columns, rows, types }, ...columns);
+        const csv = tableToCsv(columns, startRows(source), startColumnSpecs(source));
+        const fresh = load({ columns: [], rows: [] });
+        const table = csvTable(parseCsv(csv).lines, true, (i) => `Column ${i + 1}`);
+        replaceStartData(fresh, table.columns, table.rows, table.types);
+        expect(startColumns(fresh)).to.deep.equal(columns);
+        expect(startRows(fresh)).to.deep.equal(rows);
+        expect(startColumnSpecs(fresh)).to.deep.equal(startColumnSpecs(source));
+      });
+
+      it('keeps the table column settings when a CSV is imported back into it', function () {
+        const types = [
+          ['Share', { type: 'number', format: 'percent', places: 1 }],
+          ['Time', { type: 'number', unit: 'ms', places: 2 }],
+          ['Votes', { type: 'number', format: 'tally' }],
+          ['Kind', { type: 'category', values: ['big', 'small'] }],
+        ];
+        const columns = types.map(([name]) => name);
+        const creator = load({ columns, rows: [[8.2, 250, 3, 'big']], types }, ...columns);
+        const before = startColumnSpecs(creator);
+        const csv = tableToCsv(columns, startRows(creator), before);
+        const table = csvTable(parseCsv(csv).lines, true, (i) => `Column ${i + 1}`);
+        replaceStartData(creator, table.columns, table.rows, table.types);
+        expect(startColumnSpecs(creator)).to.deep.equal(before);
+        expect(startRows(creator)).to.deep.equal([[8.2, 250, 3, 'big']]);
+      });
+
+      it('keeps a unit column when a CSV with a wrong value is imported back into it', function () {
+        const types = [['Time', { type: 'number', unit: 'ms', places: 2 }]];
+        const creator = load({ columns: ['Time'], rows: [[250], ['slow']], types }, 'Time');
+        const before = startColumnSpecs(creator);
+        const csv = tableToCsv(['Time'], startRows(creator), before);
+        expect(csv).to.equal('Time (ms)\r\n250\r\nslow\r\n');
+        const name = (i) => `Column ${i + 1}`;
+        const table = csvTable(parseCsv(csv).lines, true, name, undefined, before);
+        replaceStartData(creator, table.columns, table.rows, table.types);
+        expect(startColumnSpecs(creator)).to.deep.equal(before);
+        expect(startRows(creator)).to.deep.equal([[250], ['slow']]);
+        expect(csvTable(parseCsv(csv).lines, true, name).columns).to.deep.equal(['Time (ms)']);
+      });
+
+      it('uses the type found in the CSV when the old type does not fit its values', function () {
+        const creator = load(
+          { columns: ['Price'], rows: [], types: [['Price', { type: 'date' }]] },
+          'Price'
+        );
+        replaceStartData(creator, ['Price'], [['£2.50']], [{ type: 'money', currency: 'GBP' }]);
+        expect(startColumnSpecs(creator)[0]).to.deep.equal({
+          name: 'Price',
+          type: 'money',
+          currency: 'GBP',
+        });
+        expect(startRows(creator)).to.deep.equal([[2.5]]);
+      });
+
       it('imports a CSV file straight away and keeps or undoes it from the dialog', async function () {
         const creator = load({ columns: ['Name'], rows: [['Old']] }, 'Name');
         const original = Object.getOwnPropertyDescriptor(window, 'showOpenFilePicker');
@@ -3518,6 +3590,27 @@ export function runTablesTests(flock) {
         );
       });
 
+      it('writes percent, money and unit columns the way spreadsheets read them', function () {
+        const specs = [
+          { type: 'number', format: 'percent' },
+          { type: 'money', currency: 'GBP' },
+          { type: 'money', currency: 'CHF' },
+          { type: 'number', unit: 'ms' },
+          { type: 'number', places: 2 },
+        ];
+        const csv = tableToCsv(
+          ['Share', 'Price', 'Fee', 'Time', 'Size'],
+          [
+            [8.2, 1234.5, -2, 250, 1.5],
+            ['', 'free', '', 'slow', ''],
+          ],
+          specs
+        );
+        expect(csv).to.equal(
+          'Share,Price,Fee,Time (ms),Size\r\n8.2%,"£1,234.50",-CHF 2.00,250,1.5\r\n,free,,slow,\r\n'
+        );
+      });
+
       it('writes checkbox values as TRUE and FALSE', function () {
         expect(tableToCsv(['Done'], [[true], [false]])).to.equal('Done\r\nTRUE\r\nFALSE\r\n');
       });
@@ -3589,16 +3682,60 @@ export function runTablesTests(flock) {
             ['1', '', ''],
             ['-x', 'y', 'z'],
           ],
+          types: [null, null, null],
           moreRows: false,
         });
         expect(csvTable([['a', 'b']], false, columnName)).to.deep.equal({
           columns: ['Column 1', 'Column 2'],
           rows: [['a', 'b']],
+          types: [null, null],
           moreRows: false,
         });
         expect(csvTable([['a'], ['1'], ['2']], true, columnName, 1)).to.include({
           moreRows: true,
         });
+      });
+
+      it('works out column types from the values and unit headers', function () {
+        const lines = [
+          ['Share', 'Price', 'Fee', 'Time (ms)', 'Done', 'Day', 'At', 'When', 'Colour', 'Note (x)'],
+          ['8.2%', '£1,234.50', 'CHF 2.00', '250', 'TRUE', '2026-12-06', '09:30', '2026-12-06 09:30', '#ff0000', 'hi'],
+          ['', '-£2.00', '', '', 'false', '', '', '', '#00FF0080', ''],
+        ];
+        const { columns, types } = csvTable(lines, true, columnName);
+        expect(columns).to.deep.equal([
+          'Share',
+          'Price',
+          'Fee',
+          'Time',
+          'Done',
+          'Day',
+          'At',
+          'When',
+          'Colour',
+          'Note (x)',
+        ]);
+        expect(types.map((spec) => spec && columnSpec({ ...spec, name: '' }))).to.deep.equal([
+          { name: '', type: 'number', format: 'percent' },
+          { name: '', type: 'money', currency: 'GBP' },
+          { name: '', type: 'money', currency: 'CHF' },
+          { name: '', type: 'number', unit: 'ms' },
+          { name: '', type: 'checkbox' },
+          { name: '', type: 'date' },
+          { name: '', type: 'time' },
+          { name: '', type: 'datetime' },
+          { name: '', type: 'color' },
+          null,
+        ]);
+      });
+
+      it('leaves columns with mixed or plain values without a type', function () {
+        const lines = [['A', 'B', 'C', 'D'], ['1', '8%', '$1', ''], ['2', 'x', '£1', '']];
+        expect(csvTable(lines, true, columnName).types).to.deep.equal([null, null, null, null]);
+      });
+
+      it('does not take a row of typed values for column names', function () {
+        expect(guessHeader([['8.2%', '$1.50', 'TRUE'], ['1%', '$2', 'FALSE']])).to.equal(false);
       });
 
       it('reads back what export writes', function () {
