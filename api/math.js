@@ -1,15 +1,8 @@
-import { columnSpec, isTableRow, parseNumberText, tableRowText, typedCell } from './tables.js';
+import { isTableRow, parseNumberText, tableRowText } from './tables.js';
 
 let _flock;
 
 const RADIX = { BINARY: 2, HEX: 16 };
-const COLUMN_TYPE = {
-  MONEY: 'money',
-  DATE: 'date',
-  TIME: 'time',
-  DATETIME: 'datetime',
-  COLOUR: 'color',
-};
 
 function valueText(value) {
   if (value == null) return '';
@@ -122,10 +115,6 @@ export const flockMath = {
   toNumber(value, type) {
     if (type === 'TEXT') return valueText(value);
     if (type === 'BOOLEAN') return toBoolean(value);
-    if (COLUMN_TYPE[type]) {
-      const cell = typedCell(columnSpec({ name: '', type: COLUMN_TYPE[type] }), value);
-      return cell.ok ? cell.value : '';
-    }
     const number = typeof value === 'boolean' ? Number(value) : parseNumberText(value);
     if (number === null) return '';
     if (RADIX[type]) {

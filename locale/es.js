@@ -486,7 +486,7 @@ export default {
 
   // Custom block translations - Math blocks
   random_seeded_int: 'numero entero aleatorio de %1 a %2 semilla: %3', // human
-  to_number: 'convertir %1 a %2', // human
+  to_number: 'convertir %1 a %2 %3 %4 %5 %6', // human
   convert_using_convert: 'convertir', // ai
   convert_using_using: 'usando', // ai
   convert_using_otherwise: 'si no', // ai

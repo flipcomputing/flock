@@ -546,7 +546,7 @@ export default {
 
   // Custom block translations - Math blocks
   random_seeded_int: 'random integer from %1 to %2 seed: %3',
-  to_number: 'convert %1 to %2',
+  to_number: 'convert %1 to %2 %3 %4 %5 %6',
   convert_using_convert: 'convert',
   convert_using_using: 'using',
   convert_using_otherwise: 'otherwise',

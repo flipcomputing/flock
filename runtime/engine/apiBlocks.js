@@ -18,7 +18,7 @@ import { normaliseColourInput } from '../../blocks/colourvalidation.js';
 import { CUBE_FACES } from '../../api/freeformgeometry.js';
 import { lineBlockOptions } from '../../blocks/lineOptions.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../../blocks/boardPlacementOptions.js';
-import { addedColumnType } from '../../blocks/tableData.js';
+import { addedColumnType, convertBlockCall } from '../../blocks/tableData.js';
 import {
   PIE_COUNT_ROWS,
   PIE_DEFAULT_COLOURS,
@@ -409,21 +409,9 @@ export function registerApiExecutors(map) {
   value('convert_range', 'convertRange', () =>
     ['VALUE', 'FROM_LOW', 'FROM_HIGH', 'TO_LOW', 'TO_HIGH'].map((inputName) => input(inputName, 0))
   );
-  value('to_number', 'toNumber', (block) => {
-    const types = [
-      'INT',
-      'TEXT',
-      'BOOLEAN',
-      'BINARY',
-      'HEX',
-      'MONEY',
-      'DATE',
-      'TIME',
-      'DATETIME',
-      'COLOUR',
-    ];
-    const type = block.getFieldValue('TYPE');
-    return [input('STRING', ''), constant(types.includes(type) ? type : 'FLOAT')];
+  define('to_number', (block, c) => {
+    const [apiName, args] = convertBlockCall(block);
+    return apiValue(block, c, apiName, [input('STRING', ''), ...args.map(constant)]);
   });
   value('convert_using', 'convertUsing', (block) => {
     const pairs = Array.from({ length: block.pairCount_ ?? 0 }, (_, i) =>

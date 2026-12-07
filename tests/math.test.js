@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { convertCall } from '../blocks/tableData.js';
 
 export function runMathTests(flock) {
   describe('Math API @math', function () {
@@ -128,14 +129,55 @@ export function runMathTests(flock) {
       });
 
       it('should convert to table column types the way table cells do', function () {
-        expect(flock.toNumber('$12.499', 'MONEY')).to.equal(12.5);
-        expect(flock.toNumber('2026-1-5', 'DATE')).to.equal('2026-01-05');
-        expect(flock.toNumber('2026-02-30', 'DATE')).to.equal('');
-        expect(flock.toNumber('2:30 pm', 'TIME')).to.equal('14:30');
-        expect(flock.toNumber('2026-11-28 9:05', 'DATETIME')).to.equal('2026-11-28 09:05');
-        expect(flock.toNumber('red', 'COLOUR')).to.equal('red');
-        expect(flock.toNumber('#FF0000', 'COLOUR')).to.equal('#ff0000');
-        expect(flock.toNumber('not a colour', 'COLOUR')).to.equal('');
+        const money = { type: 'money', currency: 'USD' };
+        expect(flock.convertTo('$12.499', money, false)).to.equal(12.5);
+        expect(flock.convertTo('2026-1-5', { type: 'date' }, false)).to.equal('2026-01-05');
+        expect(flock.convertTo('2026-02-30', { type: 'date' }, false)).to.equal('');
+        expect(flock.convertTo('2:30 pm', { type: 'time' }, false)).to.equal('14:30');
+        expect(flock.convertTo('2026-11-28 9:05', { type: 'datetime' }, false)).to.equal(
+          '2026-11-28 09:05'
+        );
+        expect(flock.convertTo('red', { type: 'color' }, false)).to.equal('red');
+        expect(flock.convertTo('#FF0000', { type: 'color' }, false)).to.equal('#ff0000');
+        expect(flock.convertTo('not a colour', { type: 'color' }, false)).to.equal('');
+      });
+
+      it('should convert to the text a table column of that type shows', function () {
+        const gbp = { type: 'money', currency: 'GBP' };
+        expect(flock.convertTo(1.5, gbp, true)).to.equal('£1.50');
+        expect(flock.convertTo('-2', gbp, true)).to.equal('-£2.00');
+        expect(flock.convertTo(3.5, { type: 'number', places: 2 }, true)).to.equal('3.50');
+        expect(flock.convertTo(12.34, { type: 'number', places: 1, unit: 's' }, true)).to.equal(
+          '12.3 s'
+        );
+        expect(flock.convertTo(0.1 + 0.2, { type: 'number' }, true)).to.equal('0.3');
+        expect(flock.convertTo(8.2, { type: 'number', format: 'percent' }, true)).to.equal('8.2%');
+        expect(flock.convertTo(-0.04, { type: 'number', places: 1 }, true)).to.equal('0.0');
+        expect(flock.convertTo('abc', { type: 'number', places: 2 }, true)).to.equal('');
+        expect(flock.convertTo('', gbp, true)).to.equal('');
+        expect(flock.convertTo(1.5, null, true)).to.equal('');
+      });
+
+      it('should pick the conversion from the convert block settings', function () {
+        expect(convertCall('INT', 'VALUE', 'ANY', '')).to.deep.equal(['toNumber', ['INT']]);
+        expect(convertCall('FLOAT', 'VALUE', '2', 's')).to.deep.equal(['toNumber', ['FLOAT']]);
+        expect(convertCall('FLOAT', 'TEXT', '2', 's')).to.deep.equal([
+          'convertTo',
+          [{ type: 'number', places: 2, unit: 's' }, true],
+        ]);
+        expect(convertCall('MONEY_GBP', 'TEXT', '2', 's')).to.deep.equal([
+          'convertTo',
+          [{ type: 'money', currency: 'GBP' }, true],
+        ]);
+        expect(convertCall('NUMBER_PERCENT', 'VALUE', '2', '')).to.deep.equal([
+          'convertTo',
+          [{ type: 'number', format: 'percent' }, false],
+        ]);
+        expect(convertCall('NUMBER_PERCENT', 'TEXT', '1', 's')).to.deep.equal([
+          'convertTo',
+          [{ type: 'number', format: 'percent', places: 1 }, true],
+        ]);
+        expect(convertCall('ODD', 'TEXT', 'ANY', '')).to.deep.equal(['toNumber', ['FLOAT']]);
       });
 
       it('should accept numbers and convert to text', function () {

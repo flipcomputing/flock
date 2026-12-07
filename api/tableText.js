@@ -1,4 +1,4 @@
-import { findTableCell, flockTables, liveTable, typedCell } from './tables.js';
+import { columnSpec, findTableCell, flockTables, liveTable, typedCell } from './tables.js';
 import { cellText } from '../ui/tableCellText.js';
 
 function specFor(tableName, column) {
@@ -24,6 +24,13 @@ export const flockTableText = {
   getRowText(row, column) {
     const value = flockTables.getRowValue(row, column);
     return shown(row?.table === undefined ? null : specFor(row.table, column), value);
+  },
+  convertTo(value, type, asText) {
+    const spec = columnSpec({ ...type, name: '' });
+    if (!spec.type || value === '' || value == null) return '';
+    const cell = typedCell(spec, value);
+    if (!cell.ok) return '';
+    return asText ? shown(spec, cell.value) : cell.value;
   },
   getRowTexts(row) {
     const values = flockTables.getRowValues(row);

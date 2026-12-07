@@ -5,6 +5,8 @@ import { ScrollBlockDragger, ScrollMetricsManager } from '@blockly/plugin-scroll
 import { toolbox, categoryColours } from '../toolbox.js';
 import { translate, getTooltip, getDropdownOption, getOption } from '../main/translation.js';
 import { isFeatureEnabled } from '../main/features.js';
+import { UNIT_LENGTH } from '../api/tables.js';
+import { convertDataChoices, placesChoices } from './tableData.js';
 import { createPlusField } from '@blockly/block-plus-minus/src/field_plus.js';
 import { createMinusField } from '@blockly/block-plus-minus/src/field_minus.js';
 import { flock } from '../flock.js';
@@ -353,22 +355,12 @@ export function placementOptions(first, centerLabel = 'PLACE_CENTER') {
 }
 
 const CONVERT_TYPES = ['INT', 'FLOAT', 'TEXT', 'BOOLEAN', 'BINARY', 'HEX'];
-const CONVERT_DATA_TYPES = [
-  ['money', 'MONEY'],
-  ['date', 'DATE'],
-  ['time', 'TIME'],
-  ['datetime', 'DATETIME'],
-  ['color', 'COLOUR'],
-];
 
 function convertTypeOptions(current) {
-  const data = CONVERT_DATA_TYPES.filter(
+  const data = convertDataChoices().filter(
     ([, value]) => isFeatureEnabled('dataScience') || value === current
   );
-  return [
-    ...CONVERT_TYPES.map(getDropdownOption),
-    ...data.map(([key, value]) => [translate(`table_column_type_${key}`), value]),
-  ];
+  return [...CONVERT_TYPES.map(getDropdownOption), ...data];
 }
 
 class FieldConvertType extends Blockly.FieldDropdown {
@@ -1980,6 +1972,17 @@ export function defineBlocks() {
             type: 'field_convert_type',
             name: 'TYPE',
           },
+          {
+            type: 'field_dropdown',
+            name: 'AS',
+            options: [
+              [translate('table_cell_value_option'), 'VALUE'],
+              [translate('table_cell_text_option'), 'TEXT'],
+            ],
+          },
+          { type: 'field_dropdown', name: 'PLACES', options: placesChoices },
+          { type: 'field_label', name: 'UNIT_LABEL', text: translate('table_add_column_unit') },
+          { type: 'field_input', name: 'UNIT', text: '' },
         ],
         inputsInline: true,
         output: null,
@@ -1987,6 +1990,25 @@ export function defineBlocks() {
       });
       this.setHelpUrl(getHelpUrlFor(this.type));
       this.setStyle('variable_blocks');
+      const showFormat = (type, as) => {
+        const typed = type === 'FLOAT' || !CONVERT_TYPES.includes(type);
+        const text = typed && as === 'TEXT';
+        this.getField('AS').setVisible(typed);
+        this.getField('PLACES').setVisible(text && ['FLOAT', 'NUMBER_PERCENT'].includes(type));
+        this.getField('UNIT_LABEL').setVisible(text && type === 'FLOAT');
+        this.getField('UNIT').setVisible(text && type === 'FLOAT');
+        if (this.rendered) this.queueRender();
+      };
+      this.getField('TYPE').setValidator((type) => {
+        showFormat(type, this.getFieldValue('AS'));
+        return type;
+      });
+      this.getField('AS').setValidator((as) => {
+        showFormat(this.getFieldValue('TYPE'), as);
+        return as;
+      });
+      this.getField('UNIT').setValidator((unit) => unit.trim().slice(0, UNIT_LENGTH));
+      showFormat(this.getFieldValue('TYPE'), this.getFieldValue('AS'));
     },
   };
 

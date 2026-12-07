@@ -1,5 +1,6 @@
 import { getFieldValue } from './generators-utilities.js';
 import { optionValue } from '../runtime/engine/data.js';
+import { convertBlockCall } from '../blocks/tableData.js';
 
 export function registerMathGenerators(javascriptGenerator) {
   // -------------------------------
@@ -43,21 +44,9 @@ export function registerMathGenerators(javascriptGenerator) {
   javascriptGenerator.forBlock['to_number'] = function (block) {
     const string =
       javascriptGenerator.valueToCode(block, 'STRING', javascriptGenerator.ORDER_NONE) || "''";
-    const field = block.getFieldValue('TYPE');
-    const types = [
-      'INT',
-      'TEXT',
-      'BOOLEAN',
-      'BINARY',
-      'HEX',
-      'MONEY',
-      'DATE',
-      'TIME',
-      'DATETIME',
-      'COLOUR',
-    ];
-    const type = types.includes(field) ? field : 'FLOAT';
-    return [`toNumber(${string}, '${type}')`, javascriptGenerator.ORDER_FUNCTION_CALL];
+    const [api, args] = convertBlockCall(block);
+    const rest = args.map((arg) => JSON.stringify(arg)).join(', ');
+    return [`${api}(${string}, ${rest})`, javascriptGenerator.ORDER_FUNCTION_CALL];
   };
 
   javascriptGenerator.forBlock['convert_using'] = function (block) {

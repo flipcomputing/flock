@@ -401,6 +401,12 @@ export const cases = {
         print(textOp('math_round', { OP: 'ROUND', PLACES: '2' }, { NUM: num(1.005) })),
         print(textOp('math_round', { OP: 'ROUNDDOWN', PLACES: '1' }, { NUM: num(2.19) })),
         print(textOp('math_round', { OP: 'ROUND' }, { NUM: num(-2.5) })),
+        print(textOp('to_number', { TYPE: 'INT' }, { STRING: num(3.7) })),
+        print(textOp('to_number', { TYPE: 'MONEY_GBP', AS: 'TEXT' }, { STRING: num(1.5) })),
+        print(
+          textOp('to_number', { TYPE: 'FLOAT', AS: 'TEXT', PLACES: '1', UNIT: 's' }, { STRING: num(12.34) })
+        ),
+        print(textOp('to_number', { TYPE: 'DATE', AS: 'VALUE' }, { STRING: num(5) })),
         print(textOp('math_single', { OP: 'ABS' }, { NUM: num(-4) })),
         print(textOp('math_constant', { CONSTANT: 'PI' })),
         set(

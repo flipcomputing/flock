@@ -751,6 +751,7 @@ export const flockSandbox = {
       getRowText: this.getRowText?.bind(this),
       getRowValues: this.getRowValues?.bind(this),
       getRowTexts: this.getRowTexts?.bind(this),
+      convertTo: this.convertTo?.bind(this),
       getTableRowCount: this.getTableRowCount?.bind(this),
     };
 

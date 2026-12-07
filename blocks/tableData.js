@@ -67,6 +67,30 @@ export function columnTypeChoice(choice, places = PLACES_ANY, unit = '') {
   return !detail && COLUMN_TYPES.includes(name) ? { type: name } : null;
 }
 
+const PLAIN_CONVERSIONS = ['INT', 'FLOAT', 'TEXT', 'BOOLEAN', 'BINARY', 'HEX'];
+const NOT_CONVERTED = new Set(['ANY', 'TEXT', 'NUMBER', 'CATEGORY', 'CHECKBOX', 'NUMBER_TALLY']);
+
+export const convertDataChoices = () =>
+  columnTypeChoices().filter(([, value]) => !NOT_CONVERTED.has(value));
+
+export function convertCall(type, as, places, unit) {
+  const text = as === 'TEXT';
+  if (type === 'FLOAT' && text) {
+    return ['convertTo', [columnTypeChoice('NUMBER', places, unit), true]];
+  }
+  if (PLAIN_CONVERSIONS.includes(type)) return ['toNumber', [type]];
+  const spec = columnTypeChoice(type, text ? places : PLACES_ANY, text ? unit : '');
+  return spec ? ['convertTo', [spec, text]] : ['toNumber', ['FLOAT']];
+}
+
+export const convertBlockCall = (block) =>
+  convertCall(
+    block.getFieldValue('TYPE'),
+    block.getFieldValue('AS'),
+    block.getFieldValue('PLACES'),
+    block.getFieldValue('UNIT')
+  );
+
 export const addedColumnType = (block) =>
   columnTypeChoice(
     block.getFieldValue('TYPE'),
