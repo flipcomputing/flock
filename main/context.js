@@ -23,8 +23,9 @@ export const ContextManager = {
     // An open Blockly field editor owns the keyboard, whether it is a text widget or a
     // dropdown menu. Menus are not inputs, so nothing else here recognises them.
     const isBlocklyTyping = Blockly.WidgetDiv.isVisible() || Blockly.DropDownDiv.isVisible();
+    const inTableEditor = !!activeEl?.closest?.('.table-editor, .table-editor-import-dialog');
 
-    if (isInput || isBlocklyTyping) return 'TYPING';
+    if (isInput || isBlocklyTyping || inTableEditor) return 'TYPING';
 
     // OVERLAY: are they currently in an overlay?
     const overlaySelectors = '#area-menu-overlay';
