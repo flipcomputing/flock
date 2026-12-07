@@ -1339,7 +1339,7 @@
                                                         "id": "A+eT5n@}-C_-XE%K|gWX",
                                                         "inline": true,
                                                         "extraState": {
-                                                          "itemCount": 4
+                                                          "itemCount": 3
                                                         },
                                                         "inputs": {
                                                           "ADD0": {
@@ -1404,15 +1404,9 @@
                                                                     }
                                                                   }
                                                                 }
-                                                              }
-                                                            }
-                                                          },
-                                                          "ADD3": {
-                                                            "shadow": {
-                                                              "type": "text",
-                                                              "id": "eljgwG-j/DH0X5]Z3OcX",
+                                                              },
                                                               "fields": {
-                                                                "TEXT": "%"
+                                                                "AS": "TEXT"
                                                               }
                                                             }
                                                           }

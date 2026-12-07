@@ -1221,6 +1221,8 @@ export function runTablesTests(flock) {
         expect(line.slice(0, line.indexOf('], ['))).to.include('Type');
         expect(code).to.include('Letters = copyTable("Letters", "English letters");');
         expect(code).to.match(/addTableColumn\(Letters, ['"]Colour['"]\)/);
+        expect(code).to.match(/getRowText\(\w+, 'Frequency'\)/);
+        expect(code).not.to.include("'%'");
         expect(() => flock.prepareUserCode(code)).not.to.throw();
       });
     });
@@ -1236,6 +1238,9 @@ export function runTablesTests(flock) {
         expect(code).to.match(/addTableRow\(Reactions, \['Average', \w+, \w+, \w+, \w+\]\)/);
         expect(code).not.to.match(/insertTableRow\(Reactions/);
         expect(code).to.match(/getTableColumn\(Reactions, 'Milliseconds'\)/);
+        expect(code).to.match(/getTableText\(Reactions, \w+, 'Seconds'\)/);
+        expect(code).to.match(/getRowText\(\w+, 'Seconds'\)/);
+        expect(code).not.to.include("' seconds, '");
         expect(EXAMPLES.map((ex) => ex.i18nKey)).to.include('reaction_time');
         expect(() => flock.prepareUserCode(code)).not.to.throw();
       });

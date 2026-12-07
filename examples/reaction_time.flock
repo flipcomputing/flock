@@ -1446,7 +1446,8 @@
                                                                                                                                     "fields": {
                                                                                                                                       "TABLE": {
                                                                                                                                         "id": "tbl-Reactions-0001"
-                                                                                                                                      }
+                                                                                                                                      },
+                                                                                                                                      "AS": "TEXT"
                                                                                                                                     },
                                                                                                                                     "inputs": {
                                                                                                                                       "ROW": {
@@ -1475,7 +1476,7 @@
                                                                                                                                   "shadow": {
                                                                                                                                     "type": "text",
                                                                                                                                     "fields": {
-                                                                                                                                      "TEXT": " seconds, "
+                                                                                                                                      "TEXT": ", "
                                                                                                                                     }
                                                                                                                                   }
                                                                                                                                 },
@@ -1999,7 +2000,9 @@
                                                                                                             "ADD1": {
                                                                                                               "block": {
                                                                                                                 "type": "table_row_value",
-                                                                                                                "fields": {},
+                                                                                                                "fields": {
+                                                                                                                  "AS": "TEXT"
+                                                                                                                },
                                                                                                                 "inputs": {
                                                                                                                   "COLUMN": {
                                                                                                                     "shadow": {
@@ -2027,7 +2030,7 @@
                                                                                                               "shadow": {
                                                                                                                 "type": "text",
                                                                                                                 "fields": {
-                                                                                                                  "TEXT": " seconds, "
+                                                                                                                  "TEXT": ", "
                                                                                                                 }
                                                                                                               }
                                                                                                             },
