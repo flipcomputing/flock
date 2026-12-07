@@ -115,7 +115,8 @@ export function registerTablesGenerators(javascriptGenerator) {
   javascriptGenerator.forBlock['table_get_value'] = function (block) {
     const row = value(block, 'ROW', '1');
     const column = value(block, 'COLUMN', '""');
-    return call(`getTableValue(${tableVar(block)}, ${row}, ${column})`);
+    const api = block.getFieldValue('AS') === 'TEXT' ? 'getTableText' : 'getTableValue';
+    return call(`${api}(${tableVar(block)}, ${row}, ${column})`);
   };
 
   javascriptGenerator.forBlock['table_set_value'] = function (block) {
@@ -233,10 +234,12 @@ export function registerTablesGenerators(javascriptGenerator) {
 
   javascriptGenerator.forBlock['table_row_value'] = function (block) {
     const column = value(block, 'COLUMN', '""');
-    return call(`getRowValue(${value(block, 'ROW', '""')}, ${column})`);
+    const api = block.getFieldValue('AS') === 'TEXT' ? 'getRowText' : 'getRowValue';
+    return call(`${api}(${value(block, 'ROW', '""')}, ${column})`);
   };
 
   javascriptGenerator.forBlock['table_row_values'] = function (block) {
-    return call(`getRowValues(${value(block, 'ROW', '""')})`);
+    const api = block.getFieldValue('AS') === 'TEXT' ? 'getRowTexts' : 'getRowValues';
+    return call(`${api}(${value(block, 'ROW', '""')})`);
   };
 }

@@ -226,6 +226,57 @@ export function runTablesTests(flock) {
         expect(reported).to.deep.equal([]);
       });
 
+      it('gives a cell as the text the table shows', function () {
+        flock.createTable(
+          'Stats',
+          ['Name', 'Share', 'Cost', 'Time', 'Size', 'Done', 'Note'],
+          [
+            ['Ann', 8.2, 1234.5, 250, 1.5, true, 0.1 + 0.2],
+            ['Bo', '', '', '', '', false, ''],
+          ],
+          {
+            Share: { type: 'number', format: 'percent' },
+            Cost: { type: 'money', currency: 'GBP' },
+            Time: { type: 'number', unit: 'ms' },
+            Size: { type: 'number', places: 2 },
+            Done: { type: 'checkbox' },
+          }
+        );
+        const texts = ['Name', 'Share', 'Cost', 'Time', 'Size', 'Done', 'Note'].map((column) =>
+          flock.getTableText('Stats', 1, column)
+        );
+        expect(texts).to.deep.equal([
+          'Ann',
+          '8.2%',
+          '£1,234.50',
+          '250 ms',
+          '1.50',
+          '☑',
+          String(0.1 + 0.2),
+        ]);
+        expect(flock.getTableText('Stats', 2, 'Done')).to.equal('☐');
+        expect(flock.getTableText('Stats', 3, 'Done')).to.equal('');
+        expect(keys()).to.deep.equal(['table_row_out_of_range']);
+        reported.length = 0;
+        expect(flock.getTableText('Stats', 2, 'Share')).to.equal('');
+        const row = flock.getTableRow('Stats', 1);
+        expect(flock.getRowText(row, 'Done')).to.equal('☑');
+        expect(flock.getRowText(row, 'Share')).to.equal('8.2%');
+        expect(flock.getRowText(row, 'Cost')).to.equal('£1,234.50');
+        expect(flock.getRowTexts(row)).to.deep.equal(texts);
+        expect(flock.getRowTexts('')).to.deep.equal([]);
+        expect(flock.getTableValue('Stats', 1, 'Share')).to.equal(8.2);
+        expect(reported).to.deep.equal([]);
+      });
+
+      it('reports a missing cell when asked for its text', function () {
+        makeShop();
+        expect(flock.getTableText('Shop', 1, 'Colour')).to.equal('');
+        expect(flock.getRowText('', 'Name')).to.equal('');
+        expect(flock.getRowText(flock.getTableRow('Shop', 1), 'Colour')).to.equal('');
+        expect(keys()).to.deep.equal(['table_column_not_found', 'table_column_not_found']);
+      });
+
       it('gives copies of columns and rows', function () {
         makeShop();
         flock.getTableColumn('Shop', 'Name').push('Plum');
@@ -787,6 +838,26 @@ export function runTablesTests(flock) {
         expect(code, code).to.include("sortTable(Buildings, 'Name', 'ASCENDING');");
         expect(code, code).to.include('shuffleTable(Buildings);');
         expect(code, code).not.to.include('Floors');
+        expect(() => flock.prepareUserCode(code)).not.to.throw();
+      });
+
+      it('generates reading a cell as text', function () {
+        const code = compileFlockProject(
+          project(
+            chain(
+              ...createBuildings(),
+              print(
+                value(
+                  block('table_get_value', {
+                    fields: { AS: 'TEXT', TABLE: table('Buildings') },
+                    inputs: { ROW: num(1), COLUMN: text('Height') },
+                  })
+                )
+              )
+            )
+          )
+        );
+        expect(code, code).to.include("getTableText(Buildings, 1, 'Height')");
         expect(() => flock.prepareUserCode(code)).not.to.throw();
       });
 

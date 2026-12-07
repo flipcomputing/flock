@@ -1188,7 +1188,13 @@ export function registerApiExecutors(map) {
     const values = c.hasValue(block, 'VALUES') || type ? [input('VALUES', undefined)] : [];
     return [table, input('NAME', ''), ...values, ...(type ? [constant(type)] : [])];
   });
-  value('table_get_value', 'getTableValue', () => [table, input('ROW', 1), input('COLUMN', '')]);
+  define('table_get_value', (block, c) =>
+    apiValue(block, c, block.getFieldValue('AS') === 'TEXT' ? 'getTableText' : 'getTableValue', [
+      table,
+      input('ROW', 1),
+      input('COLUMN', ''),
+    ])
+  );
   api('table_set_value', 'setTableValue', () => [
     table,
     input('ROW', 1),
@@ -1233,7 +1239,11 @@ export function registerApiExecutors(map) {
   ]);
   value('table_column_names', 'getTableColumnNames', () => [table]);
   value('table_row_count', 'getTableRowCount', () => [table]);
-  value('table_row_values', 'getRowValues', () => [input('ROW', '')]);
+  define('table_row_values', (block, c) =>
+    apiValue(block, c, block.getFieldValue('AS') === 'TEXT' ? 'getRowTexts' : 'getRowValues', [
+      input('ROW', ''),
+    ])
+  );
   define('table_get', (block, c) => node.sync(c.variable(block.getFieldValue('TABLE')).get));
 
   // Prefabs

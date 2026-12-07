@@ -736,6 +736,7 @@ export const flockSandbox = {
       deleteTableRow: this.deleteTableRow?.bind(this),
       deleteAllTableRows: this.deleteAllTableRows?.bind(this),
       getTableValue: this.getTableValue?.bind(this),
+      getTableText: this.getTableText?.bind(this),
       setTableValue: this.setTableValue?.bind(this),
       setTableRow: this.setTableRow?.bind(this),
       setTableColumn: this.setTableColumn?.bind(this),
@@ -747,7 +748,9 @@ export const flockSandbox = {
       sortTable: this.sortTable?.bind(this),
       shuffleTable: this.shuffleTable?.bind(this),
       getRowValue: this.getRowValue?.bind(this),
+      getRowText: this.getRowText?.bind(this),
       getRowValues: this.getRowValues?.bind(this),
+      getRowTexts: this.getRowTexts?.bind(this),
       getTableRowCount: this.getTableRowCount?.bind(this),
     };
 

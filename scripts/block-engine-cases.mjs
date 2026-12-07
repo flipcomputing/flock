@@ -505,7 +505,43 @@ export const cases = {
             type: 'table_add_row',
             fields: { TABLE: { id: 'v_Top' }, POSITION: 'END' },
             inputs: { VALUES: list(txt('Bo'), num(9), num(2)) },
-          }
+          },
+          print({
+            block: {
+              type: 'table_get_value',
+              fields: { AS: 'TEXT', TABLE: { id: 'v_Top' } },
+              inputs: { ROW: num(2), COLUMN: txt('Rank') },
+            },
+          }),
+          print({
+            block: {
+              type: 'table_row_value',
+              fields: { AS: 'TEXT' },
+              inputs: {
+                COLUMN: txt('Points'),
+                ROW: {
+                  block: {
+                    type: 'table_get_row',
+                    fields: { MODE: 'FIRST', TABLE: { id: 'v_Scores' } },
+                  },
+                },
+              },
+            },
+          }),
+          print({
+            block: {
+              type: 'table_row_values',
+              fields: { AS: 'TEXT' },
+              inputs: {
+                ROW: {
+                  block: {
+                    type: 'table_get_row',
+                    fields: { MODE: 'LAST', TABLE: { id: 'v_Top' } },
+                  },
+                },
+              },
+            },
+          })
         ),
       ]
     ),

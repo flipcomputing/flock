@@ -752,7 +752,10 @@ export function registerFlockExecutors(map) {
     c.apiValue('getTableColumn', [modelVar(block, c, 'TABLE'), c.value(block, 'COLUMN', '')])
   );
   define('table_row_value', (block, c) =>
-    c.apiValue('getRowValue', [c.value(block, 'ROW', ''), c.value(block, 'COLUMN', '')])
+    c.apiValue(block.getFieldValue('AS') === 'TEXT' ? 'getRowText' : 'getRowValue', [
+      c.value(block, 'ROW', ''),
+      c.value(block, 'COLUMN', ''),
+    ])
   );
 
   define('table_for_each_row', (block, c) => {

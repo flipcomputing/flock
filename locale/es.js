@@ -416,7 +416,10 @@ export default {
   table_delete_row: 'borrar %1 %2 %3 de %4', // ai
   table_delete_row_option: 'fila', // ai
   table_delete_all_rows_option: 'todas las filas', // ai
-  table_get_value: 'valor en %1 fila %2 columna %3', // ai
+  table_get_value: '%1 de %2 fila %3 columna %4', // ai
+  table_cell_value_option: 'valor', // ai
+  table_cell_text_option: 'texto', // ai
+  table_cell_values_option: 'valores', // ai
   table_set_value: 'poner en %1 fila %2 columna %3 el valor %4', // ai
   table_set_row: 'poner en %1 fila %2 los valores %3', // ai
   table_set_column: 'poner en %1 columna %2 los valores %3', // ai
@@ -437,8 +440,8 @@ export default {
   table_row_count: 'número de filas en %1', // ai
   table_get: '%1', // ai
   table_for_each_row: 'para cada fila %1 número %2 en %3', // ai
-  table_row_value: '%1 de %2', // ai
-  table_row_values: 'lista de %1', // ai
+  table_row_value: '%1 de %2 columna %3', // ai
+  table_row_values: '%1 de %2', // ai
   date_value: 'fecha %1', // ai
   time_value: 'hora %1', // ai
   datetime_value: 'fecha y hora %1', // ai

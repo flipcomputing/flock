@@ -39,6 +39,7 @@ import * as microbitManager from './microbit/manager.js';
 import * as math from './api/math';
 import * as sensing from './api/sensing';
 import * as tables from './api/tables';
+import * as tableText from './api/tableText';
 import * as boards from './api/boards.js';
 import * as monitors from './api/monitors.js';
 import * as charts from './api/charts.js';
@@ -228,6 +229,7 @@ export const flock = {
   ...sensing.flockSensing,
   ...math.flockMath,
   ...tables.flockTables,
+  ...tableText.flockTableText,
   ...boards.flockBoards,
   ...monitors.flockMonitors,
   ...charts.flockCharts,

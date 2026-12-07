@@ -894,8 +894,18 @@ export function defineTableBlocks() {
     }
   );
 
+  const cellAs = (valueLabel = 'table_cell_value_option') => ({
+    type: 'field_dropdown',
+    name: 'AS',
+    options: [
+      [translate(valueLabel), 'VALUE'],
+      [translate('table_cell_text_option'), 'TEXT'],
+    ],
+  });
+
   defineTableBlock('table_get_value', () => ({
     args0: [
+      cellAs(),
       tableField(),
       { type: 'input_value', name: 'ROW', check: 'Number' },
       { type: 'input_value', name: 'COLUMN', check: 'String' },
@@ -1125,14 +1135,15 @@ export function defineTableBlocks() {
 
   defineTableBlock('table_row_value', () => ({
     args0: [
-      { type: 'input_value', name: 'COLUMN', check: 'String' },
+      cellAs(),
       { type: 'input_value', name: 'ROW' },
+      { type: 'input_value', name: 'COLUMN', check: 'String' },
     ],
     output: null,
   }));
 
   defineTableBlock('table_row_values', () => ({
-    args0: [{ type: 'input_value', name: 'ROW' }],
+    args0: [cellAs('table_cell_values_option'), { type: 'input_value', name: 'ROW' }],
     output: 'Array',
   }));
 }

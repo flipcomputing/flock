@@ -143,6 +143,14 @@ function findRow(api, table, name, row) {
   return -1;
 }
 
+export function findTableCell(api, name, row, column) {
+  const table = findTable(api, name);
+  if (!table) return null;
+  const r = findRow(api, table, name, row);
+  const c = findColumn(api, table, name, column);
+  return r === -1 || c === -1 ? null : { value: table.rows[r][c], spec: table.specs[c] };
+}
+
 function rowOf(name, table, r) {
   return Object.freeze(
     Object.assign(Object.create(null), {
@@ -547,11 +555,8 @@ export const flockTables = {
     if (table) table.rows = [];
   },
   getTableValue(name, row, column) {
-    const table = findTable('getTableValue', name);
-    if (!table) return '';
-    const r = findRow('getTableValue', table, name, row);
-    const c = findColumn('getTableValue', table, name, column);
-    return r === -1 || c === -1 ? '' : table.rows[r][c];
+    const cell = findTableCell('getTableValue', name, row, column);
+    return cell ? cell.value : '';
   },
   setTableValue(name, row, column, value) {
     const table = findTable('setTableValue', name);
