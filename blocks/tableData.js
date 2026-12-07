@@ -1,6 +1,8 @@
 import * as Blockly from 'blockly';
 import {
   COLUMN_TYPES,
+  DECIMAL_PLACES,
+  NUMBER_FORMATS,
   blankCell,
   columnSpec,
   typedCell,
@@ -24,19 +26,53 @@ export const moneyTypeName = (currency) =>
   translate('table_column_type_money_in').replace('%1', CURRENCY_SYMBOLS[currency] ?? currency);
 
 export function columnTypeChoices() {
-  return BASE_TYPES.flatMap((type) =>
-    type === 'MONEY'
-      ? CURRENCIES.map((code) => [moneyTypeName(code), `MONEY_${code}`])
-      : [[baseTypeName(type), type || 'ANY']]
-  );
+  return BASE_TYPES.flatMap((type) => {
+    if (type === 'MONEY') {
+      return CURRENCIES.map((code) => [moneyTypeName(code), `MONEY_${code}`]);
+    }
+    if (type === 'NUMBER') {
+      return [
+        [baseTypeName(type), type],
+        ...NUMBER_FORMATS.map((format) => [
+          translate(`table_column_type_${format}`),
+          `NUMBER_${format.toUpperCase()}`,
+        ]),
+      ];
+    }
+    return [[baseTypeName(type), type || 'ANY']];
+  });
 }
 
-export function columnTypeChoice(choice) {
-  const [type, currency] = String(choice ?? '').split('_');
-  if (type === 'MONEY' && CURRENCIES.includes(currency)) return { type: 'money', currency };
-  const name = type.toLowerCase();
-  return !currency && COLUMN_TYPES.includes(name) ? { type: name } : null;
+export const PLACES_ANY = 'ANY';
+
+export function placesChoices() {
+  return [
+    [translate('table_number_places_any'), PLACES_ANY],
+    ...DECIMAL_PLACES.map((n) => [translate(`table_number_places_${n}`), String(n)]),
+  ];
 }
+
+export function columnTypeChoice(choice, places = PLACES_ANY, unit = '') {
+  const [type, detail] = String(choice ?? '').split('_');
+  if (type === 'MONEY' && CURRENCIES.includes(detail)) return { type: 'money', currency: detail };
+  const name = type.toLowerCase();
+  if (name === 'number') {
+    const format = detail?.toLowerCase();
+    if (detail && !NUMBER_FORMATS.includes(format)) return null;
+    const given = places === PLACES_ANY || places == null ? undefined : Number(places);
+    const spec = columnSpec({ name: '', type: name, format, places: given, unit: unit ?? '' });
+    delete spec.name;
+    return spec;
+  }
+  return !detail && COLUMN_TYPES.includes(name) ? { type: name } : null;
+}
+
+export const addedColumnType = (block) =>
+  columnTypeChoice(
+    block.getFieldValue('TYPE'),
+    block.getFieldValue('PLACES'),
+    block.getFieldValue('UNIT')
+  );
 
 export function formatMoney(amount, currency) {
   const symbol = CURRENCY_SYMBOLS[currency] ?? `${currency} `;

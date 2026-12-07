@@ -13,13 +13,14 @@ import { addInitialTransformRows } from './initialTransformRows.js';
 import { addBoardPlacement, addPlacementOption, handleBoardBlockEvent } from './boardPlacement.js';
 import { nextVariableName } from './variableNames.js';
 import { translate, getTooltip } from '../main/translation.js';
-import { columnSpec, normaliseDate, normaliseMoney } from '../api/tables.js';
+import { UNIT_LENGTH, columnSpec, normaliseDate, normaliseMoney } from '../api/tables.js';
 import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, pieColumnDefaults } from '../api/piegeometry.js';
 import { isProjectLoading } from '../main/projectLoading.js';
 import {
   CURRENCIES,
-  columnTypeChoice,
+  addedColumnType,
   columnTypeChoices,
+  placesChoices,
   columnTypeFor,
   currencyOptions,
   loadStartData,
@@ -195,7 +196,7 @@ export function tableColumnInfo(
       complete = false;
       continue;
     }
-    const spec = columnSpec({ ...columnTypeChoice(adder.getFieldValue('TYPE')), name });
+    const spec = columnSpec({ ...addedColumnType(adder), name });
     if (columns.includes(name)) {
       const differs = JSON.stringify(specs.get(name)) !== JSON.stringify(spec);
       if (added.has(name) && differs) specs.set(name, { name, type: null });
@@ -818,16 +819,36 @@ export function defineTableBlocks() {
     }
   );
 
-  defineTableBlock(TABLE_ADD_COLUMN, () => ({
-    args0: [
-      { type: 'input_value', name: 'NAME', check: 'String' },
-      { type: 'field_dropdown', name: 'TYPE', options: columnTypeChoices },
-      tableField(),
-      { type: 'input_value', name: 'VALUES', check: 'Array' },
-    ],
-    previousStatement: null,
-    nextStatement: null,
-  }));
+  defineTableBlock(
+    TABLE_ADD_COLUMN,
+    () => ({
+      args0: [
+        { type: 'input_value', name: 'NAME', check: 'String' },
+        { type: 'field_dropdown', name: 'TYPE', options: columnTypeChoices },
+        { type: 'field_dropdown', name: 'PLACES', options: placesChoices },
+        { type: 'field_label', name: 'UNIT_LABEL', text: translate('table_add_column_unit') },
+        { type: 'field_input', name: 'UNIT', text: '' },
+        tableField(),
+        { type: 'input_value', name: 'VALUES', check: 'Array' },
+      ],
+      previousStatement: null,
+      nextStatement: null,
+    }),
+    function () {
+      const showFormat = (type) => {
+        this.getField('PLACES').setVisible(type === 'NUMBER' || type === 'NUMBER_PERCENT');
+        this.getField('UNIT_LABEL').setVisible(type === 'NUMBER');
+        this.getField('UNIT').setVisible(type === 'NUMBER');
+        if (this.rendered) this.queueRender();
+      };
+      this.getField('TYPE').setValidator((type) => {
+        showFormat(type);
+        return type;
+      });
+      this.getField('UNIT').setValidator((unit) => unit.trim().slice(0, UNIT_LENGTH));
+      showFormat(this.getFieldValue('TYPE'));
+    }
+  );
 
   defineTableBlock('table_delete_column', () => ({
     args0: [{ type: 'input_value', name: 'COLUMN', check: 'String' }, tableField()],

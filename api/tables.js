@@ -193,7 +193,7 @@ export const COLUMN_TYPES = [
 
 export const NUMBER_FORMATS = ['percent', 'tally'];
 export const DECIMAL_PLACES = [0, 1, 2, 3];
-const UNIT_LENGTH = 12;
+export const UNIT_LENGTH = 12;
 
 export function columnSpec(column) {
   if (column === null || typeof column !== 'object' || Array.isArray(column)) {

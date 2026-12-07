@@ -5,6 +5,7 @@ import { toolbox, tableFlyoutBlocks } from '../toolbox.js';
 import { EXAMPLES } from '../main/examples.js';
 import {
   COLUMN_TYPES,
+  NUMBER_FORMATS,
   columnSpec,
   numberText,
   observeTables,
@@ -873,9 +874,16 @@ export function runTablesTests(flock) {
               block('table_add_column', {
                 fields: { TABLE: table('Buildings'), TYPE: 'MONEY_GBP' },
                 inputs: { NAME: text('Cost') },
+              }),
+              block('table_add_column', {
+                fields: { TABLE: table('Buildings'), TYPE: 'NUMBER', PLACES: '1', UNIT: 'm' },
+                inputs: { NAME: text('Width') },
               })
             )
           )
+        );
+        expect(code, code).to.include(
+          `addTableColumn(Buildings, 'Width', undefined, {"type":"number","places":1,"unit":"m"});`
         );
         expect(code, code).to.include(
           `addTableColumn(Buildings, 'Floors', [163, 118], {"type":"number"});`
@@ -888,20 +896,46 @@ export function runTablesTests(flock) {
 
       it('offers the same column types in the add column block as the table editor', function () {
         const values = columnTypeChoices().map(([, value]) => value);
+        const formats = NUMBER_FORMATS.map((format) => `NUMBER_${format.toUpperCase()}`);
         expect(values).to.deep.equal([
           'ANY',
-          ...COLUMN_TYPES.flatMap((type) =>
-            type === 'money' ? ['MONEY_USD', 'MONEY_GBP', 'MONEY_EUR'] : [type.toUpperCase()]
-          ),
+          ...COLUMN_TYPES.flatMap((type) => {
+            if (type === 'money') return ['MONEY_USD', 'MONEY_GBP', 'MONEY_EUR'];
+            return type === 'number' ? ['NUMBER', ...formats] : [type.toUpperCase()];
+          }),
         ]);
-        expect(values.map(columnTypeChoice)).to.deep.equal([
+        expect(values.map((value) => columnTypeChoice(value))).to.deep.equal([
           null,
-          ...COLUMN_TYPES.flatMap((type) =>
-            type === 'money'
-              ? ['USD', 'GBP', 'EUR'].map((currency) => ({ type, currency }))
-              : [{ type }]
-          ),
+          ...COLUMN_TYPES.flatMap((type) => {
+            if (type === 'money') {
+              return ['USD', 'GBP', 'EUR'].map((currency) => ({ type, currency }));
+            }
+            if (type === 'number') {
+              return [{ type }, ...NUMBER_FORMATS.map((format) => ({ type, format }))];
+            }
+            return [{ type }];
+          }),
         ]);
+      });
+
+      it('builds number columns with decimal places and units from the add column block', function () {
+        expect(columnTypeChoice('NUMBER', '2', ' ms ')).to.deep.equal({
+          type: 'number',
+          places: 2,
+          unit: 'ms',
+        });
+        expect(columnTypeChoice('NUMBER_PERCENT', '1', 'ms')).to.deep.equal({
+          type: 'number',
+          format: 'percent',
+          places: 1,
+        });
+        expect(columnTypeChoice('NUMBER_TALLY', '2', 'ms')).to.deep.equal({
+          type: 'number',
+          format: 'tally',
+        });
+        expect(columnTypeChoice('NUMBER', 'ANY', '')).to.deep.equal({ type: 'number' });
+        expect(columnTypeChoice('DATE', '2', 'ms')).to.deep.equal({ type: 'date' });
+        expect(columnTypeChoice('NUMBER_ODD')).to.equal(null);
       });
 
       it('generates adding a column with and without values and reading column names', function () {

@@ -3,6 +3,7 @@ import { translate } from '../main/translation.js';
 import { h, svgIcon } from './dom.js';
 import {
   DECIMAL_PLACES,
+  UNIT_LENGTH,
   NUMBER_FORMATS,
   numberText,
   liveTable,
@@ -1203,7 +1204,7 @@ class TableEditor {
       type: 'text',
       autocomplete: 'off',
       spellcheck: 'false',
-      maxlength: '12',
+      maxlength: String(UNIT_LENGTH),
       placeholder: translate('table_editor_unit_placeholder'),
     });
     unitInput.value = spec.unit ?? '';

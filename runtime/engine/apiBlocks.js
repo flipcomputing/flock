@@ -18,7 +18,7 @@ import { normaliseColourInput } from '../../blocks/colourvalidation.js';
 import { CUBE_FACES } from '../../api/freeformgeometry.js';
 import { lineBlockOptions } from '../../blocks/lineOptions.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../../blocks/boardPlacementOptions.js';
-import { columnTypeChoice } from '../../blocks/tableData.js';
+import { addedColumnType } from '../../blocks/tableData.js';
 import {
   PIE_COUNT_ROWS,
   PIE_DEFAULT_COLOURS,
@@ -1184,7 +1184,7 @@ export function registerApiExecutors(map) {
       : callApi(block, c, 'addTableRow', [table, input('VALUES', [])])
   );
   api('table_add_column', 'addTableColumn', (block, c) => {
-    const type = columnTypeChoice(block.getFieldValue('TYPE'));
+    const type = addedColumnType(block);
     const values = c.hasValue(block, 'VALUES') || type ? [input('VALUES', undefined)] : [];
     return [table, input('NAME', ''), ...values, ...(type ? [constant(type)] : [])];
   });
