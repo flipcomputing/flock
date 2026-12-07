@@ -945,7 +945,7 @@ class TableEditor {
       if (!target) return;
       quietly(() => {
         restoreStartDataSnapshot(target, snapshot);
-        replaceStartData(target, table.columns, table.rows, table.types);
+        replaceStartData(target, table.columns, table.rows, table.types, table.dated);
       });
       this.active = { row: 0, column: 0 };
       this.render();
@@ -974,7 +974,7 @@ class TableEditor {
       const table = accept ? shape() : null;
       const result =
         table &&
-        inEventGroup(group, () => replaceStartData(target, table.columns, table.rows, table.types));
+        inEventGroup(group, () => replaceStartData(target, table.columns, table.rows, table.types, table.dated));
       if (!result && onCancel) {
         if (restoreFocus) this.close();
         onCancel({ restoreFocus });
@@ -1132,6 +1132,7 @@ class TableEditor {
           )
         : [],
       found: table.types,
+      dated: table.dated,
     });
     if (!result) return;
     const anchor = this.anchor;

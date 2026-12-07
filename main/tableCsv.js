@@ -209,10 +209,58 @@ function valuesSpec(texts) {
   return kind ? kind.spec() : null;
 }
 
+const REGION_DATE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?:[T\s]+(\S.*))?$/;
+
+function regionDate(text) {
+  const match = REGION_DATE.exec(text);
+  if (!match || (match[4].length === 2 && match[2] !== '/')) return null;
+  return match;
+}
+
+export function localDayFirst() {
+  try {
+    const parts = new Intl.DateTimeFormat(undefined, {
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+    }).formatToParts(new Date(2026, 11, 25));
+    const order = parts
+      .map(({ type }) => type)
+      .filter((type) => type === 'day' || type === 'month');
+    return order[0] === 'day';
+  } catch {
+    return true;
+  }
+}
+
+function isoFromRegion([, first, , second, yearText, time], dayFirst) {
+  const [day, month] = dayFirst ? [first, second] : [second, first];
+  const short = Number(yearText);
+  const year = yearText.length === 2 ? short + (short < 30 ? 2000 : 1900) : short;
+  const date = normaliseDate(`${year}-${month}-${day}`);
+  if (!date || time === undefined) return date;
+  const clock = normaliseTime(time);
+  return clock && `${date} ${clock}`;
+}
+
+export function regionDates(texts, dayFirst = localDayFirst) {
+  const filled = texts.map((text) => text.trim()).filter((text) => text !== '');
+  const matches = filled.map(regionDate);
+  if (!matches.length || matches.some((match) => !match)) return null;
+  const daysFirst = matches.some((match) => Number(match[1]) > 12);
+  const monthsFirst = matches.some((match) => Number(match[3]) > 12);
+  if (daysFirst && monthsFirst) return null;
+  const order = daysFirst || (!monthsFirst && dayFirst());
+  const converted = texts.map((text) =>
+    text.trim() === '' ? text : isoFromRegion(regionDate(text.trim()), order)
+  );
+  return converted.some((text) => text === null) ? null : converted;
+}
+
 const looksLikeValue = (text) => {
   const trimmed = text.trim();
   if (trimmed === '') return false;
-  return plainNumber(trimmed) || valuesSpec([trimmed]) !== null;
+  return plainNumber(trimmed) || regionDate(trimmed) !== null || valuesSpec([trimmed]) !== null;
 };
 
 export function guessHeader(lines, existingColumns = []) {
@@ -264,14 +312,11 @@ export function csvTable(lines, header, defaultName, maxRows = CSV_LIMITS.rows, 
   const rows = body
     .slice(0, maxRows)
     .map((line) => Array.from({ length: width }, (_, i) => unguard(line[i] ?? '')));
+  const dated = Array.from({ length: width }, (_, i) => regionDates(rows.map((row) => row[i])));
   const found = Array.from({ length: width }, (_, i) =>
-    columnType(
-      columnName(head[i]),
-      rows.map((row) => row[i]),
-      existing
-    )
+    columnType(columnName(head[i]), dated[i] ?? rows.map((row) => row[i]), existing)
   );
   const columns = found.map(({ name }, i) => name || defaultName(i));
   const types = found.map(({ spec }) => spec);
-  return { columns, rows, types, moreRows: body.length > maxRows };
+  return { columns, rows, types, dated, moreRows: body.length > maxRows };
 }

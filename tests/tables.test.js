@@ -58,6 +58,7 @@ import {
   isHeaderLine,
   parseClipboardText,
   parseCsv,
+  regionDates,
   tableToCsv,
   tableToText,
 } from '../main/tableCsv.js';
@@ -2346,6 +2347,36 @@ export function runTablesTests(flock) {
         expect(startRows(creator)).to.deep.equal(original);
       });
 
+      it('turns region dates into dates only in date columns', function () {
+        const creator = load(
+          {
+            columns: ['Note', 'Kind', 'When'],
+            rows: [['25/12/2026', '25/12/2026', '2026-01-01']],
+            types: [
+              ['Note', { type: 'text' }],
+              ['Kind', { type: 'category', values: ['25/12/2026'] }],
+              ['When', { type: 'date' }],
+            ],
+          },
+          'Note',
+          'Kind',
+          'When'
+        );
+        const reimport = () => {
+          const specs = startColumnSpecs(creator);
+          const csv = tableToCsv(startColumns(creator), startRows(creator), specs);
+          const table = csvTable(parseCsv(csv).lines, true, () => '', undefined, specs);
+          replaceStartData(creator, table.columns, table.rows, table.types, table.dated);
+        };
+        reimport();
+        expect(startRows(creator)).to.deep.equal([['25/12/2026', '25/12/2026', '2026-01-01']]);
+        expect(startColumnSpecs(creator)[1].values).to.deep.equal(['25/12/2026']);
+        const pasted = csvTable([['25/12/2026', '25/12/2026', '25/12/2026']], false, () => '');
+        pasteStartCells(creator, 0, 0, pasted.rows, { found: pasted.types, dated: pasted.dated });
+        expect(startRows(creator)).to.deep.equal([['25/12/2026', '25/12/2026', '2026-12-25']]);
+        expect(startColumnSpecs(creator)[1].values).to.deep.equal(['25/12/2026']);
+      });
+
       it('renames only the pasted columns and keeps names unique', function () {
         const creator = load(
           {
@@ -4021,12 +4052,59 @@ export function runTablesTests(flock) {
         expect(result.unclosedQuote).to.equal(true);
       });
 
+      it('reads dates saved in a region format, day or month first', function () {
+        const dayFirst = () => true;
+        const monthFirst = () => false;
+        expect(regionDates(['25/12/2026', '01/02/2026', ''], monthFirst)).to.deep.equal([
+          '2026-12-25',
+          '2026-02-01',
+          '',
+        ]);
+        expect(regionDates(['12/25/2026', '01/02/2026'], dayFirst)).to.deep.equal([
+          '2026-12-25',
+          '2026-01-02',
+        ]);
+        expect(regionDates(['03/04/2026'], dayFirst)).to.deep.equal(['2026-04-03']);
+        expect(regionDates(['03/04/2026'], monthFirst)).to.deep.equal(['2026-03-04']);
+        expect(regionDates(['06.12.2026', '6-12-2026'], dayFirst)).to.deep.equal([
+          '2026-12-06',
+          '2026-12-06',
+        ]);
+        expect(regionDates(['06/12/26', '01/01/95'], dayFirst)).to.deep.equal([
+          '2026-12-06',
+          '1995-01-01',
+        ]);
+        expect(regionDates(['25/12/2026 14:30'], dayFirst)).to.deep.equal(['2026-12-25 14:30']);
+      });
+
+      it('leaves values that are not all region dates alone', function () {
+        const dayFirst = () => true;
+        expect(regionDates(['31/02/2026'], dayFirst)).to.equal(null);
+        expect(regionDates(['1.2.26'], dayFirst)).to.equal(null);
+        expect(regionDates(['25/12/2026', '12/25/2026'], dayFirst)).to.equal(null);
+        expect(regionDates(['25/12/2026', 'soon'], dayFirst)).to.equal(null);
+        expect(regionDates(['25/12/2026 later'], dayFirst)).to.equal(null);
+        expect(regionDates(['', ''], dayFirst)).to.equal(null);
+      });
+
+      it('imports region dates as a date column', function () {
+        const csv = 'Name,Born\r\nAnn,25/12/2026\r\nBen,01/02/2026\r\n';
+        const table = csvTable(parseCsv(csv).lines, true, (i) => `Column ${i + 1}`);
+        expect(table.types[1]).to.deep.equal({ type: 'date' });
+        expect(table.rows).to.deep.equal([
+          ['Ann', '25/12/2026'],
+          ['Ben', '01/02/2026'],
+        ]);
+        expect(table.dated).to.deep.equal([null, ['2026-12-25', '2026-02-01']]);
+      });
+
       it('guesses whether the first row holds column names', function () {
         expect(guessHeader([['Name', 'Height'], ['Burj', '828']])).to.equal(true);
         expect(guessHeader([['Name', 'Colour'], ['Rex', 'red']])).to.equal(true);
         expect(guessHeader([['', 'Name'], ['0', 'Burj']])).to.equal(true);
         expect(guessHeader([['Burj', '828'], ['Shard', '310']])).to.equal(false);
         expect(guessHeader([['Party', '2026-01-01']])).to.equal(false);
+        expect(guessHeader([['Party', '25/12/2026']])).to.equal(false);
         expect(guessHeader([['Name', 'name']])).to.equal(false);
         expect(guessHeader([['', '']])).to.equal(false);
         expect(guessHeader([['2024', 'Total']], ['2024', 'total'])).to.equal(true);
@@ -4042,12 +4120,14 @@ export function runTablesTests(flock) {
             ['-x', 'y', 'z'],
           ],
           types: [null, null, null],
+          dated: [null, null, null],
           moreRows: false,
         });
         expect(csvTable([['a', 'b']], false, columnName)).to.deep.equal({
           columns: ['Column 1', 'Column 2'],
           rows: [['a', 'b']],
           types: [null, null],
+          dated: [null, null],
           moreRows: false,
         });
         expect(csvTable([['a'], ['1'], ['2']], true, columnName, 1)).to.include({

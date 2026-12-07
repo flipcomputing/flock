@@ -489,27 +489,34 @@ export function restoreStartDataSnapshot(block, snapshot) {
   block.updateSummary_?.();
 }
 
-function importedType(before, found, texts) {
+const isDateType = (spec) => spec?.type === 'date' || spec?.type === 'datetime';
+
+const datedText = (spec, dated, row, text) => (isDateType(spec) && dated ? dated[row] : text);
+
+function importedType(before, found, texts, dated) {
   if (!found) return before;
   if (!before) return found;
   if (before.type === found.type) return { ...before, ...found };
   const spec = columnSpec({ ...before, name: '' });
-  return texts.every((text) => typedCell(spec, text).ok) ? before : found;
+  const kept = isDateType(spec) && dated ? dated : texts;
+  return kept.every((text) => typedCell(spec, text).ok) ? before : found;
 }
 
-export function replaceStartData(block, names, textRows, found = []) {
+export function replaceStartData(block, names, textRows, found = [], dated = []) {
   const columns = uniqueColumnNames(names);
   const old = startData(block).types;
   const types = {};
   columns.forEach((name, i) => {
     const before = Object.hasOwn(old, name) ? structuredClone(old[name]) : null;
     const texts = textRows.map((row) => String(row[i] ?? ''));
-    const type = importedType(before, found[i] ?? null, texts);
+    const type = importedType(before, found[i] ?? null, texts, dated[i]);
     const kept = type && typeState(type);
     if (kept) setOwn(types, name, kept);
   });
   const specs = columns.map((name) => columnSpec({ ...typeOf(types, name), name }));
-  const rows = textRows.map((row) => columns.map((_, i) => cellFromText(row[i] ?? '', specs[i])));
+  const rows = textRows.map((row, r) =>
+    columns.map((_, i) => cellFromText(datedText(specs[i], dated[i], r, row[i] ?? ''), specs[i]))
+  );
   specs.forEach((spec, i) => {
     if (spec.type !== 'category' || !spec.values.length) return;
     const added = distinctValues(rows.map((row) => row[i])).filter(
@@ -521,7 +528,13 @@ export function replaceStartData(block, names, textRows, found = []) {
   return { columns, rows };
 }
 
-export function pasteStartCells(block, row, column, textRows, { names = [], found = [] } = {}) {
+export function pasteStartCells(
+  block,
+  row,
+  column,
+  textRows,
+  { names = [], found = [], dated = [] } = {}
+) {
   const current = editable(block);
   const width = Math.max(names.length, ...textRows.map((cells) => cells.length));
   const existing = current.columns.length;
@@ -559,7 +572,8 @@ export function pasteStartCells(block, row, column, textRows, { names = [], foun
   while (rows.length < row + textRows.length) rows.push(specs.map(blankCell));
   textRows.forEach((cells, i) => {
     for (let j = 0; j < width; j++) {
-      rows[row + i][column + j] = cellFromText(cells[j] ?? '', specs[column + j]);
+      const text = datedText(specs[column + j], dated[j], i, cells[j] ?? '');
+      rows[row + i][column + j] = cellFromText(text, specs[column + j]);
     }
   });
   const added = [];
