@@ -411,7 +411,7 @@ export default {
   table_add_row: 'añadir fila a %1 %2 %3 %4 %5', // ai
   table_add_row_end_option: 'al final', // ai
   table_add_row_at_option: 'en la fila', // ai
-  table_add_column: 'añadir columna %1 a %2 con los valores %3', // ai
+  table_add_column: 'añadir columna %1 como %2 a %3 con los valores %4', // ai
   table_delete_column: 'borrar columna %1 de %2', // ai
   table_delete_row: 'borrar %1 %2 %3 de %4', // ai
   table_delete_row_option: 'fila', // ai

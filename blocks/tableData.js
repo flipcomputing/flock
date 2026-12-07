@@ -1,5 +1,11 @@
 import * as Blockly from 'blockly';
-import { blankCell, columnSpec, typedCell, uniqueColumnNames } from '../api/tables.js';
+import {
+  COLUMN_TYPES,
+  blankCell,
+  columnSpec,
+  typedCell,
+  uniqueColumnNames,
+} from '../api/tables.js';
 import { translate } from '../main/translation.js';
 
 export const CURRENCY_SYMBOLS = { USD: '$', GBP: '£', EUR: '€' };
@@ -7,6 +13,29 @@ export const CURRENCIES = Object.keys(CURRENCY_SYMBOLS);
 
 export function currencyOptions() {
   return CURRENCIES.map((code) => [CURRENCY_SYMBOLS[code], code]);
+}
+
+export const BASE_TYPES = ['', ...COLUMN_TYPES.map((type) => type.toUpperCase())];
+
+export const baseTypeName = (value) =>
+  translate(`table_column_type_${value.toLowerCase() || 'any'}`);
+
+export const moneyTypeName = (currency) =>
+  translate('table_column_type_money_in').replace('%1', CURRENCY_SYMBOLS[currency] ?? currency);
+
+export function columnTypeChoices() {
+  return BASE_TYPES.flatMap((type) =>
+    type === 'MONEY'
+      ? CURRENCIES.map((code) => [moneyTypeName(code), `MONEY_${code}`])
+      : [[baseTypeName(type), type || 'ANY']]
+  );
+}
+
+export function columnTypeChoice(choice) {
+  const [type, currency] = String(choice ?? '').split('_');
+  if (type === 'MONEY' && CURRENCIES.includes(currency)) return { type: 'money', currency };
+  const name = type.toLowerCase();
+  return !currency && COLUMN_TYPES.includes(name) ? { type: name } : null;
 }
 
 export function formatMoney(amount, currency) {

@@ -13,11 +13,13 @@ import { addInitialTransformRows } from './initialTransformRows.js';
 import { addBoardPlacement, addPlacementOption, handleBoardBlockEvent } from './boardPlacement.js';
 import { nextVariableName } from './variableNames.js';
 import { translate, getTooltip } from '../main/translation.js';
-import { normaliseDate, normaliseMoney, uniqueColumnNames } from '../api/tables.js';
+import { columnSpec, normaliseDate, normaliseMoney } from '../api/tables.js';
 import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, pieColumnDefaults } from '../api/piegeometry.js';
 import { isProjectLoading } from '../main/projectLoading.js';
 import {
   CURRENCIES,
+  columnTypeChoice,
+  columnTypeChoices,
   columnTypeFor,
   currencyOptions,
   loadStartData,
@@ -144,6 +146,7 @@ export function tableColumnInfo(
   const named = new Map();
   const specs = new Map();
   const layouts = new Set();
+  const added = new Set();
   let found = false;
   let complete = true;
   for (const creator of workspace?.getBlocksByType('table_create', false) ?? []) {
@@ -192,10 +195,16 @@ export function tableColumnInfo(
       complete = false;
       continue;
     }
-    const unique = uniqueColumnNames([...columns, name]).at(-1);
-    named.set(adder.getInputTargetBlock('NAME').id, unique);
-    columns.push(unique);
-    specs.set(unique, { name: unique, type: null });
+    const spec = columnSpec({ ...columnTypeChoice(adder.getFieldValue('TYPE')), name });
+    if (columns.includes(name)) {
+      const differs = JSON.stringify(specs.get(name)) !== JSON.stringify(spec);
+      if (added.has(name) && differs) specs.set(name, { name, type: null });
+      continue;
+    }
+    named.set(adder.getInputTargetBlock('NAME').id, name);
+    columns.push(name);
+    added.add(name);
+    specs.set(name, spec);
   }
   const positional = found && complete && layouts.size === 1;
   const layout = positional ? [...layouts][0] : null;
@@ -812,6 +821,7 @@ export function defineTableBlocks() {
   defineTableBlock(TABLE_ADD_COLUMN, () => ({
     args0: [
       { type: 'input_value', name: 'NAME', check: 'String' },
+      { type: 'field_dropdown', name: 'TYPE', options: columnTypeChoices },
       tableField(),
       { type: 'input_value', name: 'VALUES', check: 'Array' },
     ],

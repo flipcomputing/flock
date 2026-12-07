@@ -426,7 +426,7 @@ function rowFrom(api, name, table, values) {
   );
 }
 
-function appendColumn(api, name, table, column, values) {
+function appendColumn(api, name, table, column, values, type) {
   const columns = uniqueColumns(api, name, [...table.columns, column]);
   const count = table.rows.length;
   const given = values === undefined ? null : Array.isArray(values) ? values : [values];
@@ -434,7 +434,8 @@ function appendColumn(api, name, table, column, values) {
     report(api, 'table_column_length', { table: name, given: given.length, count });
   }
   table.columns = columns;
-  table.specs.push({ ...columnSpec(column), name: columns.at(-1) });
+  const kind = type && typeof type === 'object' ? type : columnSpec(column);
+  table.specs.push(columnSpec({ ...kind, name: columns.at(-1) }));
   const c = columns.length - 1;
   table.rows.forEach((row, i) =>
     row.push(
@@ -521,10 +522,10 @@ export const flockTables = {
     if (r === -1) return;
     table.rows[r] = rowFrom('setTableRow', name, table, values);
   },
-  addTableColumn(name, column, values) {
+  addTableColumn(name, column, values, type) {
     const table = findTable('addTableColumn', name);
-    if (!table) return;
-    appendColumn('addTableColumn', name, table, column, values);
+    if (!table || table.columns.includes(columnSpec(column).name)) return;
+    appendColumn('addTableColumn', name, table, column, values, type);
   },
   deleteTableColumn(name, column) {
     const table = findTable('deleteTableColumn', name);

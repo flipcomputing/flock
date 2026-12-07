@@ -42,7 +42,10 @@ import {
   saveStartDataSnapshot,
   setStartCell,
   configureStartColumn,
+  BASE_TYPES,
+  baseTypeName,
   currencyOptions,
+  moneyTypeName,
   distinctValues,
   startColumnSpecs,
   onTableDataStored,
@@ -74,27 +77,11 @@ const ICONS = {
   close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
 };
 
-const BASE_TYPES = [
-  '',
-  'TEXT',
-  'NUMBER',
-  'MONEY',
-  'DATE',
-  'TIME',
-  'DATETIME',
-  'CATEGORY',
-  'COLOR',
-  'EMOJI',
-  'CHECKBOX',
-];
-
 const PICKERS = {
   date: ['date', normaliseDate],
   time: ['time', normaliseTime],
   datetime: ['datetime-local', (value) => normaliseDateTime(value)?.replace(' ', 'T')],
 };
-
-const baseTypeName = (value) => translate(`table_column_type_${value.toLowerCase() || 'any'}`);
 
 const ADD_VALUE = '\u0000add';
 const LETTER_ROW = -2;
@@ -158,8 +145,7 @@ function typeLabel(spec) {
   if (spec?.format === 'percent') return translate('table_column_type_percent');
   if (spec?.unit) return translate('table_column_type_unit').replace('%1', spec.unit);
   if (spec?.type !== 'money') return baseTypeName(spec?.type ?? '');
-  const symbol = currencyOptions().find(([, code]) => code === spec.currency)?.[0];
-  return translate('table_column_type_money_in').replace('%1', symbol ?? spec.currency);
+  return moneyTypeName(spec.currency);
 }
 
 

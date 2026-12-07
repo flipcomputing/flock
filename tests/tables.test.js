@@ -4,6 +4,7 @@ import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { toolbox, tableFlyoutBlocks } from '../toolbox.js';
 import { EXAMPLES } from '../main/examples.js';
 import {
+  COLUMN_TYPES,
   columnSpec,
   numberText,
   observeTables,
@@ -22,6 +23,8 @@ import {
 } from '../blocks/tables.js';
 import {
   cellFromText,
+  columnTypeChoice,
+  columnTypeChoices,
   configureStartColumn,
   deleteStartColumn,
   deleteStartRow,
@@ -306,19 +309,33 @@ export function runTablesTests(flock) {
         expect(reported).to.deep.equal([]);
       });
 
-      it('reports a column list of the wrong length and a repeated column name', function () {
+      it('does nothing when the table already has the column', function () {
+        makeShop();
+        flock.addTableColumn('Shop', 'Stock', [3, 7]);
+        flock.addTableColumn('Shop', 'Stock', [1, 2], { type: 'money', currency: 'GBP' });
+        flock.addTableColumn('Shop', 'Name', ['a', 'b', 'c']);
+        expect(flock.getTableColumnNames('Shop')).to.deep.equal(['Name', 'Price', 'Stock']);
+        expect(flock.getTableColumn('Shop', 'Stock')).to.deep.equal([3, 7]);
+        expect(flock.getTableColumn('Shop', 'Name')).to.deep.equal(['Apple', 'Pear']);
+        expect(keys()).to.deep.equal([]);
+      });
+
+      it('adds a column with a type and checks its values', function () {
+        makeShop();
+        flock.addTableColumn('Shop', 'Stock', ['3', 'lots'], { type: 'number' });
+        flock.addTableColumn('Shop', 'Cost', undefined, { type: 'money', currency: 'GBP' });
+        expect(flock.getTableColumn('Shop', 'Stock')).to.deep.equal([3, 'lots']);
+        expect(keys()).to.deep.equal(['table_value_not_number']);
+        flock.setTableValue('Shop', 1, 'Cost', '£1.50');
+        expect(flock.getTableValue('Shop', 1, 'Cost')).to.equal(1.5);
+      });
+
+      it('reports a column list of the wrong length and a missing table', function () {
         makeShop();
         flock.addTableColumn('Shop', 'Stock', [3]);
-        flock.addTableColumn('Shop', 'Name', ['a', 'b', 'c']);
         flock.addTableColumn('Nope', 'Stock');
         expect(flock.getTableColumn('Shop', 'Stock')).to.deep.equal([3, '']);
-        expect(flock.getTableColumn('Shop', 'Name 2')).to.deep.equal(['a', 'b']);
-        expect(keys()).to.deep.equal([
-          'table_column_length',
-          'table_duplicate_column',
-          'table_column_length',
-          'table_not_found',
-        ]);
+        expect(keys()).to.deep.equal(['table_column_length', 'table_not_found']);
         expect(reported[0].values).to.deep.equal({ table: 'Shop', given: 1, count: 2 });
       });
 
@@ -771,6 +788,49 @@ export function runTablesTests(flock) {
         expect(code, code).to.include('shuffleTable(Buildings);');
         expect(code, code).not.to.include('Floors');
         expect(() => flock.prepareUserCode(code)).not.to.throw();
+      });
+
+      it('generates adding a column with a type', function () {
+        const code = compileFlockProject(
+          project(
+            chain(
+              ...createBuildings(),
+              block('table_add_column', {
+                fields: { TABLE: table('Buildings'), TYPE: 'NUMBER' },
+                inputs: { NAME: text('Floors'), VALUES: list(num(163), num(118)) },
+              }),
+              block('table_add_column', {
+                fields: { TABLE: table('Buildings'), TYPE: 'MONEY_GBP' },
+                inputs: { NAME: text('Cost') },
+              })
+            )
+          )
+        );
+        expect(code, code).to.include(
+          `addTableColumn(Buildings, 'Floors', [163, 118], {"type":"number"});`
+        );
+        expect(code, code).to.include(
+          `addTableColumn(Buildings, 'Cost', undefined, {"type":"money","currency":"GBP"});`
+        );
+        expect(() => flock.prepareUserCode(code)).not.to.throw();
+      });
+
+      it('offers the same column types in the add column block as the table editor', function () {
+        const values = columnTypeChoices().map(([, value]) => value);
+        expect(values).to.deep.equal([
+          'ANY',
+          ...COLUMN_TYPES.flatMap((type) =>
+            type === 'money' ? ['MONEY_USD', 'MONEY_GBP', 'MONEY_EUR'] : [type.toUpperCase()]
+          ),
+        ]);
+        expect(values.map(columnTypeChoice)).to.deep.equal([
+          null,
+          ...COLUMN_TYPES.flatMap((type) =>
+            type === 'money'
+              ? ['USD', 'GBP', 'EUR'].map((currency) => ({ type, currency }))
+              : [{ type }]
+          ),
+        ]);
       });
 
       it('generates adding a column with and without values and reading column names', function () {
@@ -1458,7 +1518,7 @@ export function runTablesTests(flock) {
         expect(tableColumnWarningFor(city)).to.equal(null);
       });
 
-      it('lists an added column that repeats a name by the name it gets', function () {
+      it('lists a column only once when an add column block repeats it', function () {
         Blockly.serialization.workspaces.load(
           project(
             chain(
@@ -1467,13 +1527,13 @@ export function runTablesTests(flock) {
                 fields: { TABLE: table('Buildings') },
                 inputs: { NAME: text('Name') },
               }),
-              print(value(getColumn('Buildings', 'Name 2')))
+              print(value(getColumn('Buildings', 'Name')))
             )
           ),
           workspace
         );
         const [reader] = workspace.getBlocksByType('table_get_column', false);
-        expect(options(reader)).to.deep.equal(['Name', 'Name 2']);
+        expect(options(reader)).to.deep.equal(['Name']);
         expect(tableColumnWarningFor(reader)).to.equal(null);
       });
 
@@ -1641,28 +1701,24 @@ export function runTablesTests(flock) {
           expect(menuBlock.getFieldValue('COLUMN')).to.equal('Levels');
         });
 
-        it('renames by the name the added column gets when it repeats a column', async function () {
+        it('leaves menus alone when an add column block that repeats a column changes', async function () {
           const name = addColumnTo('A', 'Name');
           await settle();
-          const added = readColumn('A', 'Name 2');
           const original = readColumn('A', 'Name');
           await settle();
           name.setFieldValue('City', 'TEXT');
           await settle();
-          expect(added.getFieldValue('COLUMN')).to.equal('City');
           expect(original.getFieldValue('COLUMN')).to.equal('Name');
         });
 
-        it('moves the menus of an added column when a create column frees its name', async function () {
+        it('moves the menus of a create column that an add column block repeats', async function () {
           addColumnTo('A', 'Name');
           await settle();
           const created = readColumn('A', 'Name');
-          const added = readColumn('A', 'Name 2');
           await settle();
           renameStartColumn(tableBlock('A'), 0, 'Title');
           await settle();
           expect(created.getFieldValue('COLUMN')).to.equal('Title');
-          expect(added.getFieldValue('COLUMN')).to.equal('Name');
         });
 
         it('renames the menus of copies, and copies of copies, by their own columns', async function () {
@@ -1675,16 +1731,16 @@ export function runTablesTests(flock) {
               workspace
             );
           }
-          addColumnTo('Copy', 'Name');
+          addColumnTo('Copy', 'Floors');
           await settle();
           const copied = readColumn('Copy', 'Name');
-          const added = readColumn('Copy', 'Name 2');
+          const added = readColumn('Copy', 'Floors');
           const indirect = readColumn('Copy2', 'Name');
           await settle();
           renameStartColumn(tableBlock('A'), 0, 'Title');
           await settle();
           expect(copied.getFieldValue('COLUMN')).to.equal('Title');
-          expect(added.getFieldValue('COLUMN')).to.equal('Name');
+          expect(added.getFieldValue('COLUMN')).to.equal('Floors');
           expect(indirect.getFieldValue('COLUMN')).to.equal('Title');
         });
 
@@ -1696,18 +1752,16 @@ export function runTablesTests(flock) {
           expect(menuValues()[0]).to.equal('table_get_column:Height');
         });
 
-        it('moves the menus of a later added column whose name changes too', async function () {
+        it('moves the menus of the first add column block when a repeat of it follows', async function () {
           const first = addColumnTo('A', 'City');
           await settle();
           addColumnTo('A', 'City');
           await settle();
-          const firstMenu = readColumn('A', 'City');
-          const secondMenu = readColumn('A', 'City 2');
+          const menu = readColumn('A', 'City');
           await settle();
           first.setFieldValue('Town', 'TEXT');
           await settle();
-          expect(firstMenu.getFieldValue('COLUMN')).to.equal('Town');
-          expect(secondMenu.getFieldValue('COLUMN')).to.equal('City');
+          expect(menu.getFieldValue('COLUMN')).to.equal('Town');
         });
 
         it('undoes the rename and the menus in one step', async function () {
@@ -2900,6 +2954,48 @@ export function runTablesTests(flock) {
         );
         const setter = workspace.getBlocksByType('table_set_value', false)[0];
         expect(tableValueWarningFor(setter)).to.equal(null);
+      });
+
+      it('ignores a column type when add column blocks give the same name different types', function () {
+        const addColumn = (type) =>
+          block('table_add_column', {
+            fields: { TABLE: table('Shop'), TYPE: type },
+            inputs: { NAME: text('B') },
+          });
+        const setValue = (column, value) =>
+          block('table_set_value', {
+            fields: { TABLE: table('Shop') },
+            inputs: { ROW: num(1), COLUMN: text(column), VALUE: text(value) },
+          });
+        load(
+          ['A'],
+          { columns: ['A'], rows: [], types: { A: { type: 'number' } } },
+          chain(addColumn('NUMBER'), addColumn('DATE'), addColumn('NUMBER'), setValue('B', 'soon'))
+        );
+        const [setter] = workspace.getBlocksByType('table_set_value', false);
+        expect(tableValueWarningFor(setter)).to.equal(null);
+        const [, dated] = workspace.getBlocksByType('table_add_column', false);
+        dated.setFieldValue('NUMBER', 'TYPE');
+        expect(tableValueWarningFor(setter)).to.match(/numbers.*soon/);
+      });
+
+      it('keeps the create column type when an add column block repeats the column', function () {
+        load(
+          ['A'],
+          { columns: ['A'], rows: [], types: { A: { type: 'number' } } },
+          chain(
+            block('table_add_column', {
+              fields: { TABLE: table('Shop'), TYPE: 'DATE' },
+              inputs: { NAME: text('A') },
+            }),
+            block('table_set_value', {
+              fields: { TABLE: table('Shop') },
+              inputs: { ROW: num(1), COLUMN: text('A'), VALUE: text('soon') },
+            })
+          )
+        );
+        const [setter] = workspace.getBlocksByType('table_set_value', false);
+        expect(tableValueWarningFor(setter)).to.match(/numbers.*soon/);
       });
 
       it('closes the column editor when undo moves another column into its place', async function () {

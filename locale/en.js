@@ -471,7 +471,7 @@ export default {
   table_add_row: 'add row to %1 %2 %3 %4 %5',
   table_add_row_end_option: 'at end',
   table_add_row_at_option: 'at row',
-  table_add_column: 'add column %1 to %2 with values %3',
+  table_add_column: 'add column %1 as %2 to %3 with values %4',
   table_delete_column: 'delete column %1 from %2',
   table_delete_row: 'delete %1 %2 %3 from %4',
   table_delete_row_option: 'row',

@@ -3,7 +3,7 @@ import { budgetYield } from './generators-control.js';
 import { createMesh, getPositionTuple, getVariableInfo } from './generators-utilities.js';
 import { localVariableIds } from '../blocks/variableScope.js';
 import { optionValue } from '../runtime/engine/data.js';
-import { startColumns, startData, startRows } from '../blocks/tableData.js';
+import { columnTypeChoice, startColumns, startData, startRows } from '../blocks/tableData.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../blocks/boardPlacementOptions.js';
 import {
   PIE_COUNT_ROWS,
@@ -97,7 +97,10 @@ export function registerTablesGenerators(javascriptGenerator) {
   javascriptGenerator.forBlock['table_add_column'] = function (block) {
     const name = value(block, 'NAME', '""');
     const values = javascriptGenerator.valueToCode(block, 'VALUES', javascriptGenerator.ORDER_NONE);
-    return `addTableColumn(${tableVar(block)}, ${name}${values ? `, ${values}` : ''});\n`;
+    const type = columnTypeChoice(block.getFieldValue('TYPE'));
+    const typeText = type ? `, ${JSON.stringify(type)}` : '';
+    const rest = values ? `, ${values}${typeText}` : type ? `, undefined${typeText}` : '';
+    return `addTableColumn(${tableVar(block)}, ${name}${rest});\n`;
   };
 
   javascriptGenerator.forBlock['table_delete_column'] = function (block) {

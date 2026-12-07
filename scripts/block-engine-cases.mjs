@@ -495,7 +495,7 @@ export const cases = {
               DO: {
                 block: {
                   type: 'table_add_column',
-                  fields: { TABLE: { id: 'v_Top' } },
+                  fields: { TABLE: { id: 'v_Top' }, TYPE: 'NUMBER' },
                   inputs: { NAME: txt('Rank') },
                 },
               },
