@@ -22,27 +22,30 @@ function typedText(spec, value) {
   return String(value);
 }
 
-function csvField(value, spec) {
+function csvField(value, spec, delimiter = ',') {
   if (value === null || value === undefined) return '';
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
   let text = typeof value === 'number' ? typedText(spec, value) : String(value);
   if (typeof value === 'string' && needsGuard(text)) text = `'${text}`;
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  const quote = /["\r\n]/.test(text) || text.includes(delimiter);
+  return quote ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 const headerText = (name, spec) =>
   spec?.type === 'number' && spec.unit ? `${name} (${spec.unit})` : name;
 
-export function tableToCsv(columns, rows, specs = []) {
+export function tableToText(columns, rows, specs = [], { delimiter = ',', header = true } = {}) {
   const field = (value, spec) => {
-    const text = csvField(value, spec);
-    return columns.length === 1 && text === '' ? '""' : text;
+    const text = csvField(value, spec, delimiter);
+    return delimiter === ',' && columns.length === 1 && text === '' ? '""' : text;
   };
-  const header = columns.map((name, i) => field(headerText(name, specs[i])));
+  const head = header ? [columns.map((name, i) => field(headerText(name, specs[i])))] : [];
   const body = rows.map((row) => columns.map((_, i) => field(row[i], specs[i])));
-  const lines = [header.join(','), ...body.map((cells) => cells.join(','))];
+  const lines = [...head, ...body].map((cells) => cells.join(delimiter));
   return `${lines.join('\r\n')}\r\n`;
 }
+
+export const tableToCsv = (columns, rows, specs = []) => tableToText(columns, rows, specs);
 
 export function csvFileName(tableName) {
   const base = String(tableName ?? '')
@@ -71,7 +74,24 @@ export function decodeCsv(buffer) {
   return text.startsWith(BOM) ? text.slice(1) : text;
 }
 
-export function parseCsv(text, limits = CSV_LIMITS) {
+function closesCleanly(text, from, delimiter) {
+  for (let i = from; i < text.length; i++) {
+    if (text[i] !== '"') continue;
+    if (text[i + 1] === '"') {
+      i++;
+      continue;
+    }
+    const next = text[i + 1];
+    return next === undefined || next === delimiter || next === '\r' || next === '\n';
+  }
+  return false;
+}
+
+export function parseCsv(
+  text,
+  limits = CSV_LIMITS,
+  { delimiter = ',', keepBlankLines = false, strictQuotes = false } = {}
+) {
   const maxLines = limits.rows + 1;
   const lines = [];
   const found = { moreRows: false, moreColumns: false, longCells: false, unclosedQuote: false };
@@ -97,7 +117,7 @@ export function parseCsv(text, limits = CSV_LIMITS) {
   };
   const endRow = () => {
     endField();
-    const blank = row.length === 1 && row[0] === '' && !lineQuoted;
+    const blank = !keepBlankLines && row.length === 1 && row[0] === '' && !lineQuoted;
     if (!blank) {
       if (lines.length === maxLines) {
         found.moreRows = true;
@@ -118,11 +138,16 @@ export function parseCsv(text, limits = CSV_LIMITS) {
         field += '"';
         i++;
       } else inQuotes = false;
-    } else if (ch === '"' && field === '' && !quoted) {
+    } else if (
+      ch === '"' &&
+      field === '' &&
+      !quoted &&
+      (!strictQuotes || closesCleanly(text, i + 1, delimiter))
+    ) {
       inQuotes = true;
       quoted = true;
       lineQuoted = true;
-    } else if (ch === ',') {
+    } else if (ch === delimiter) {
       endField();
     } else if (ch === '\r' || ch === '\n') {
       if (ch === '\r' && text[i + 1] === '\n') i++;
@@ -134,6 +159,15 @@ export function parseCsv(text, limits = CSV_LIMITS) {
   if (inQuotes) found.unclosedQuote = true;
   if (!done && (field !== '' || row.length || quoted)) endRow();
   return { lines, ...found };
+}
+
+export function parseClipboardText(text) {
+  if (text.length > CSV_LIMITS.bytes) throw new CsvImportError('table_paste_too_large');
+  return parseCsv(text.replaceAll('\u0000', ''), CSV_LIMITS, {
+    delimiter: '\t',
+    keepBlankLines: true,
+    strictQuotes: true,
+  });
 }
 
 const unguard = (text) => (text.startsWith("'") && needsGuard(text) ? text.slice(1) : text);
@@ -194,7 +228,7 @@ export function guessHeader(lines, existingColumns = []) {
   return filled.length > 0 && new Set(filled).size === filled.length;
 }
 
-const columnName = (text) =>
+export const columnName = (text) =>
   unguard(text ?? '')
     .replace(/[\r\n\t]+/g, ' ')
     .trim();
@@ -212,6 +246,15 @@ function columnType(name, texts, existing) {
     return { name: base, spec: { type: 'number', format: undefined, unit } };
   }
   return { name, spec: valuesSpec(filled) };
+}
+
+export function isHeaderLine(line, names, specs = []) {
+  if (!line?.length || line.length > names.length) return false;
+  return line.every((cell, i) => {
+    const text = columnName(cell).toLowerCase();
+    const name = String(names[i]).trim();
+    return text === name.toLowerCase() || text === headerText(name, specs[i]).toLowerCase();
+  });
 }
 
 export function csvTable(lines, header, defaultName, maxRows = CSV_LIMITS.rows, existing = []) {

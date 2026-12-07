@@ -23,12 +23,16 @@ import {
   BOM,
   CSV_LIMITS,
   CsvImportError,
+  columnName,
   csvFileName,
   csvTable,
   decodeCsv,
   guessHeader,
+  isHeaderLine,
+  parseClipboardText,
   parseCsv,
   tableToCsv,
+  tableToText,
 } from '../main/tableCsv.js';
 import {
   clearStartCells,
@@ -38,6 +42,7 @@ import {
   insertStartRow,
   moveStartColumn,
   moveStartRow,
+  pasteStartCells,
   replaceStartData,
   restoreStartDataSnapshot,
   saveStartDataSnapshot,
@@ -297,6 +302,9 @@ class TableEditor {
     this.grid.addEventListener('keydown', (event) => this.onGridKeydown(event));
     this.grid.addEventListener('pointerdown', (event) => this.onGridPointerDown(event));
     this.grid.addEventListener('pointerup', (event) => this.onGridPointerUp(event));
+    this.container.addEventListener('copy', (event) => this.onCopy(event));
+    this.container.addEventListener('cut', (event) => this.onCopy(event, true));
+    this.container.addEventListener('paste', (event) => this.onPaste(event));
     document.addEventListener('translationsapplied', () =>
       requestAnimationFrame(() => {
         if (!this.block || this.container.hidden) return;
@@ -777,7 +785,7 @@ class TableEditor {
     }
   }
 
-  startImport(fileName, parsed, { group = null, onCancel = null } = {}) {
+  startImport(fileName, parsed, { group = null, onCancel = null, pasted = false } = {}) {
     const block = this.liveBlock();
     const snapshot = saveStartDataSnapshot(block);
     const owner = () => {
@@ -809,7 +817,9 @@ class TableEditor {
       h(
         'h3',
         { id: 'tableEditorImportTitle', class: 'table-editor-import-title' },
-        translate('table_editor_import_title').replace('%1', fileName)
+        pasted
+          ? translate('table_editor_paste_title')
+          : translate('table_editor_import_title').replace('%1', fileName)
       ),
       h(
         'label',
@@ -867,12 +877,13 @@ class TableEditor {
       if (result) {
         if (restoreFocus) this.focusActive();
         this.announce(
-          translate('table_editor_imported')
+          translate(pasted ? 'table_editor_pasted' : 'table_editor_imported')
             .replace('%1', String(result.rows.length))
             .replace('%2', String(result.columns.length))
         );
       } else if (restoreFocus) {
-        this.buttons.importCsv.focus();
+        if (pasted) this.focusActive();
+        else this.buttons.importCsv.focus();
       }
     };
 
@@ -912,6 +923,109 @@ class TableEditor {
     requestAnimationFrame(() => {
       this.status.textContent = text;
     });
+  }
+
+  ownsClipboardEvent(event, area = this.grid) {
+    if (this.importDialog || !area.contains(event.target)) return false;
+    if (this.panel?.owns(event.target)) return false;
+    const field = event.target.closest?.('input, textarea, select');
+    return !field || field === this.editing?.input;
+  }
+
+  selectionText() {
+    const { row, column } = this.active;
+    if (!this.columns.length) return null;
+    const pick = (indexes, rows, header) =>
+      tableToText(
+        indexes.map((c) => this.columns[c]),
+        rows.map((cells) => indexes.map((c) => cells[c])),
+        indexes.map((c) => this.specs[c]),
+        { delimiter: '\t', header }
+      );
+    const all = this.columns.map((_, i) => i);
+    if (row === LETTER_ROW && column < 0) return pick(all, this.rows, true);
+    if (row === LETTER_ROW) return pick([column], this.rows, true);
+    if (row === NAME_ROW) return pick([column], [], true).replace(/\r\n$/, '');
+    if (!this.rows[row]) return null;
+    if (column < 0) return pick(all, [this.rows[row]], false);
+    const cell = pick([column], [this.rows[row]], false);
+    return cell === '\r\n' ? cell : cell.replace(/\r\n$/, '');
+  }
+
+  onCopy(event, cut = false) {
+    if (this.editing || !this.ownsClipboardEvent(event) || !event.clipboardData) return;
+    const text = this.selectionText();
+    if (text === null) return;
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', text);
+    if (cut && !this.view) this.deleteSelection();
+    else this.announce(translate('table_editor_copied'));
+  }
+
+  onPaste(event) {
+    if (this.view || !this.ownsClipboardEvent(event, this.container)) return;
+    const text = event.clipboardData?.getData('text/plain') ?? '';
+    if (this.editing && !/[\t\r\n]/.test(text.replace(/[\r\n]+$/, ''))) return;
+    event.preventDefault();
+    let parsed;
+    try {
+      parsed = parseClipboardText(text);
+    } catch (error) {
+      if (!(error instanceof CsvImportError)) throw error;
+      alert(translate(error.key));
+      return;
+    }
+    if (this.editing) this.finishEdit(false);
+    this.pasteParsed(parsed);
+  }
+
+  pasteParsed(parsed) {
+    const block = this.liveBlock();
+    if (!block || !parsed.lines.length) return;
+    const { row, column } = this.active;
+    if (!this.columns.length || (row === LETTER_ROW && column < 0)) {
+      this.closeColumnPanel(false);
+      this.startImport('', parsed, { pasted: true });
+      return;
+    }
+    const startRow = Math.max(row, 0);
+    const startColumn = Math.max(column, 0);
+    let [head, ...lines] = row === NAME_ROW ? parsed.lines : [null, ...parsed.lines];
+    const names = this.columns.slice(startColumn);
+    if (!head && lines.length > 1 && isHeaderLine(lines[0], names, this.specs.slice(startColumn))) {
+      lines = lines.slice(1);
+    }
+    const maxColumns = Math.max(this.columns.length, CSV_LIMITS.columns) - startColumn;
+    const maxRows = Math.max(this.rows.length, CSV_LIMITS.rows) - startRow;
+    const fit = (cells) => cells.slice(0, maxColumns);
+    lines = lines.slice(0, maxRows).map(fit);
+    head = head && fit(head);
+    const table = csvTable(
+      head ? [head, ...lines] : lines,
+      !!head,
+      () => '',
+      maxRows,
+      startColumnSpecs(block)
+    );
+    const result = pasteStartCells(block, startRow, startColumn, table.rows, {
+      names: head
+        ? table.columns.map((name, j) =>
+            j >= names.length ||
+            (table.types[j]?.unit && this.specs[startColumn + j]?.type === 'number')
+              ? name
+              : columnName(head[j])
+          )
+        : [],
+      found: table.types,
+    });
+    if (!result) return;
+    this.render();
+    this.setActive(row, column);
+    this.announce(
+      translate('table_editor_pasted')
+        .replace('%1', String(result.rows))
+        .replace('%2', String(result.columns))
+    );
   }
 
   onKeydown(event) {

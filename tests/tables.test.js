@@ -33,6 +33,7 @@ import {
   insertStartRow,
   moveStartColumn,
   moveStartRow,
+  pasteStartCells,
   renameStartColumn,
   replaceStartData,
   setStartCell,
@@ -53,8 +54,11 @@ import {
   csvTable,
   decodeCsv,
   guessHeader,
+  isHeaderLine,
+  parseClipboardText,
   parseCsv,
   tableToCsv,
+  tableToText,
 } from '../main/tableCsv.js';
 import enLocale from '../locale/en.js';
 import esLocale from '../locale/es.js';
@@ -2274,6 +2278,91 @@ export function runTablesTests(flock) {
         expect(columnTexts(creator)).to.deep.equal(['Name']);
       });
 
+      it('pastes cells from a cell onwards in one undo step, adding rows and typed columns', async function () {
+        const creator = load(
+          {
+            columns: ['Name', 'Height'],
+            rows: [['Burj', 828]],
+            types: [['Height', { type: 'number' }]],
+          },
+          'Name',
+          'Height'
+        );
+        const result = pasteStartCells(
+          creator,
+          0,
+          1,
+          [
+            ['310', '£2.50'],
+            ['tall', '£1'],
+          ],
+          { found: [null, { type: 'money', currency: 'GBP' }] }
+        );
+        expect(result).to.deep.include({ rows: 2, columns: 2 });
+        expect(columnTexts(creator)).to.deep.equal(['Name', 'Height', 'Column 3']);
+        expect(startRows(creator)).to.deep.equal([
+          ['Burj', 310, 2.5],
+          ['', 'tall', 1],
+        ]);
+        expect(startColumnSpecs(creator)[1].type).to.equal('number');
+        expect(startColumnSpecs(creator)[2]).to.include({ type: 'money', currency: 'GBP' });
+        await undo();
+        expect(columnTexts(creator)).to.deep.equal(['Name', 'Height']);
+        expect(startRows(creator)).to.deep.equal([['Burj', 828]]);
+      });
+
+      it('renames only the pasted columns and keeps names unique', function () {
+        const creator = load(
+          {
+            columns: ['A', 'B', 'C'],
+            rows: [['1', '2', '3']],
+            types: [['A', { type: 'number' }]],
+          },
+          'A',
+          'B',
+          'C'
+        );
+        pasteStartCells(creator, 0, 0, [['4', '5']], { names: ['C', ''] });
+        expect(columnTexts(creator)).to.deep.equal(['C 2', 'B', 'C']);
+        expect(startColumnSpecs(creator)[0].type).to.equal('number');
+        expect(startRows(creator)).to.deep.equal([[4, 5, '3']]);
+      });
+
+      it('takes a pasted unit for an existing number column', function () {
+        const creator = load(
+          { columns: ['Time'], rows: [], types: [['Time', { type: 'number', unit: 'ms' }]] },
+          'Time'
+        );
+        pasteStartCells(creator, 0, 0, [], {
+          names: ['Speed'],
+          found: [{ type: 'number', unit: 'km/h' }],
+        });
+        expect(columnTexts(creator)).to.deep.equal(['Speed']);
+        expect(startColumnSpecs(creator)[0]).to.include({ type: 'number', unit: 'km/h' });
+      });
+
+      it('pastes column names that are object keys as plain names', function () {
+        const creator = load({ columns: ['A'], rows: [] }, 'A');
+        pasteStartCells(creator, 0, 0, [['1', '2']], {
+          names: ['__proto__', 'constructor'],
+          found: [null, { type: 'number' }],
+        });
+        expect(columnTexts(creator)).to.deep.equal(['__proto__', 'constructor']);
+        expect(startColumnSpecs(creator)[1].type).to.equal('number');
+        expect(Object.getPrototypeOf(startData(creator).types)).to.equal(Object.prototype);
+      });
+
+      it('adds new category values found in pasted cells', function () {
+        const creator = load(
+          { columns: ['Kind'], rows: [], types: [['Kind', { type: 'category', values: ['big'] }]] },
+          'Kind'
+        );
+        const result = pasteStartCells(creator, 0, 0, [['Big'], ['small'], ['']]);
+        expect(startRows(creator)).to.deep.equal([['big'], ['small'], ['']]);
+        expect(startColumnSpecs(creator)[0].values).to.deep.equal(['big', 'small']);
+        expect(result.added).to.deep.equal(['small']);
+      });
+
       it('adds new category values found in imported rows', function () {
         const creator = load(
           { columns: ['Kind'], rows: [], types: [['Kind', { type: 'category', values: ['big'] }]] },
@@ -3995,6 +4084,73 @@ export function runTablesTests(flock) {
         expect(decodeCsv(new TextEncoder().encode('£'))).to.equal('£');
         expect(decodeCsv(new Uint8Array([0xa3, 0x2c, 0xe9]))).to.equal('£,é');
         expect(() => decodeCsv(new Uint8Array([0x89, 0x50, 0x00]))).to.throw(CsvImportError);
+      });
+    });
+
+    describe('clipboard text', function () {
+      it('splits spreadsheet text on tabs and keeps blank lines inside the pasted block', function () {
+        expect(parseClipboardText('a\tb\r\n\r\n1\t\r\n').lines).to.deep.equal([
+          ['a', 'b'],
+          [''],
+          ['1', ''],
+        ]);
+        expect(parseClipboardText('one value').lines).to.deep.equal([['one value']]);
+        expect(parseClipboardText('Smith, Jo\t1,000').lines).to.deep.equal([
+          ['Smith, Jo', '1,000'],
+        ]);
+        expect(parseClipboardText('').lines).to.deep.equal([]);
+      });
+
+      it('reads quoted cells but keeps quote marks in cells that only start with one', function () {
+        const { lines } = parseClipboardText('"two\nlines"\t"say ""hi"""\r\n"hi" there\t"open\r\n');
+        expect(lines).to.deep.equal([
+          ['two\nlines', 'say "hi"'],
+          ['"hi" there', '"open'],
+        ]);
+      });
+
+      it('drops NUL characters and refuses text over the size limit', function () {
+        expect(parseClipboardText('a\u0000b').lines).to.deep.equal([['ab']]);
+        expect(() => parseClipboardText('x'.repeat(1024 * 1024 + 1)))
+          .to.throw(CsvImportError)
+          .with.property('key', 'table_paste_too_large');
+      });
+
+      it('writes tab separated text with formula guards and no padding for empty cells', function () {
+        const text = tableToText(
+          ['Name', 'Time'],
+          [
+            ['=1+2', 250],
+            ['a\tb', ''],
+          ],
+          [null, { type: 'number', unit: 'ms' }],
+          { delimiter: '\t' }
+        );
+        expect(text).to.equal('Name\tTime (ms)\r\n\'=1+2\t250\r\n"a\tb"\t\r\n');
+        expect(tableToText(['A'], [['']], [], { delimiter: '\t', header: false })).to.equal('\r\n');
+        expect(tableToText(['A, B'], [['x']], [], { delimiter: '\t' })).to.equal('A, B\r\nx\r\n');
+      });
+
+      it('reads back what it copies', function () {
+        const columns = ['Name', 'Note'];
+        const rows = [
+          ['-x', 'line\nbreak'],
+          ['say "hi"', '\ttab'],
+        ];
+        const text = tableToText(columns, rows, [], { delimiter: '\t' });
+        const table = csvTable(parseClipboardText(text).lines, true, (i) => `Column ${i + 1}`);
+        expect(table.columns).to.deep.equal(columns);
+        expect(table.rows).to.deep.equal(rows);
+      });
+
+      it('recognises a copied header row by name or by name with its unit', function () {
+        const specs = [null, { type: 'number', unit: 'ms' }];
+        expect(isHeaderLine(['name', 'Time (ms)'], ['Name', 'Time'], specs)).to.equal(true);
+        expect(isHeaderLine(['Time'], ['Time'], [specs[1]])).to.equal(true);
+        expect(isHeaderLine(["'=Total"], ['=Total'])).to.equal(true);
+        expect(isHeaderLine(['Name', 'Time', 'Extra'], ['Name', 'Time'])).to.equal(false);
+        expect(isHeaderLine(['Burj'], ['Name'])).to.equal(false);
+        expect(isHeaderLine(undefined, ['Name'])).to.equal(false);
       });
     });
 

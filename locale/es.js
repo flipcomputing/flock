@@ -1770,6 +1770,10 @@ export default {
   table_editor_import_ok: 'Aceptar', // ai
   table_editor_import_cancel: 'Cancelar', // ai
   table_editor_imported: 'Importado. Filas: %1. Columnas: %2.', // ai
+  table_editor_paste_title: 'Pegar', // ai
+  table_editor_pasted: 'Pegado. Filas: %1. Columnas: %2.', // ai
+  table_editor_copied: 'Copiado', // ai
+  table_paste_too_large: 'Hay demasiado para pegar. Puedes pegar hasta 1 MB.', // ai
   table_csv_too_large:
     'Este archivo es demasiado grande. Un archivo CSV puede tener hasta 1 MB.', // ai
   table_csv_empty: 'Este archivo no tiene datos.', // ai

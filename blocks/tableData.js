@@ -517,6 +517,61 @@ export function replaceStartData(block, names, textRows, found = []) {
   return { columns, rows };
 }
 
+export function pasteStartCells(block, row, column, textRows, { names = [], found = [] } = {}) {
+  const current = editable(block);
+  const width = Math.max(names.length, ...textRows.map((cells) => cells.length));
+  const existing = current.columns.length;
+  if (width === 0 || row < 0 || column < 0 || column > existing) return null;
+  const columns = [...current.columns];
+  for (let j = 0; j < width; j++) {
+    const index = column + j;
+    const name = String(names[j] ?? '').trim();
+    if (index < existing && (!name || name === columns[index])) continue;
+    const base = name || newColumnName(columns);
+    let unique = base;
+    const taken = (text) => columns.some((other, k) => k !== index && other === text);
+    for (let n = 2; taken(unique); n++) unique = `${base} ${n}`;
+    columns[index] = unique;
+  }
+  const renames = current.columns
+    .map((old, i) => [old, columns[i]])
+    .filter(([old, name]) => old !== name);
+  const types = renames.length
+    ? renamedTypes(startData(block).types, new Map(renames))
+    : { ...startData(block).types };
+  for (let index = existing; index < columns.length; index++) {
+    const kept = found[index - column] && typeState(found[index - column]);
+    if (kept) setOwn(types, columns[index], kept);
+  }
+  for (let index = column; index < existing && index - column < width; index++) {
+    const unit = found[index - column]?.unit;
+    const before = typeOf(types, columns[index]);
+    if (unit && before?.type === 'number') setOwn(types, columns[index], { ...before, unit });
+  }
+  const specs = columns.map((name) => columnSpec({ ...typeOf(types, name), name }));
+  const rows = current.rows.map((cells) =>
+    columns.map((_, c) => (c < existing ? cells[c] : blankCell(specs[c])))
+  );
+  while (rows.length < row + textRows.length) rows.push(specs.map(blankCell));
+  textRows.forEach((cells, i) => {
+    for (let j = 0; j < width; j++) {
+      rows[row + i][column + j] = cellFromText(cells[j] ?? '', specs[column + j]);
+    }
+  });
+  const added = [];
+  for (let j = 0; j < width; j++) {
+    const spec = specs[column + j];
+    if (spec.type !== 'category' || !spec.values.length) continue;
+    const pasted = distinctValues(textRows.map((_, i) => rows[row + i][column + j]));
+    const fresh = pasted.filter((value) => !spec.values.includes(value));
+    if (!fresh.length) continue;
+    setOwn(types, spec.name, { ...typeOf(types, spec.name), values: [...spec.values, ...fresh] });
+    added.push(...fresh);
+  }
+  inGroup(() => writeStartData(block, columns, rows, types, renames.length ? renames : null));
+  return { rows: textRows.length, columns: width, added };
+}
+
 export function distinctValues(cells) {
   return [...new Set(cells.filter((cell) => cell !== '').map(String))];
 }
