@@ -87,6 +87,7 @@
 }
 
 .table-editor-scroll {
+  position: relative;
   min-height: 7.5em;
   max-height: min(50vh, 400px);
   overflow: auto;
@@ -257,6 +258,29 @@
 
 .table-editor-grid [data-drop='column-after'] {
   box-shadow: inset -3px 0 0 var(--color-primary);
+}
+
+.table-editor-select-handle {
+  position: absolute;
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.table-editor-select-handle::after {
+  position: absolute;
+  inset: 9px;
+  content: '';
+  background: var(--color-primary);
+  border: 2px solid var(--color-bg);
+  border-radius: 50%;
+}
+
+.table-editor-select-handle[hidden] {
+  display: none;
 }
 
 .table-editor-grid [data-row]:focus {

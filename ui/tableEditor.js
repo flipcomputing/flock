@@ -260,7 +260,12 @@ class TableEditor {
       'aria-labelledby': 'tableEditorTitle',
       'aria-describedby': 'tableEditorHint',
     });
-    this.scroller = h('div', { class: 'table-editor-scroll' }, this.grid);
+    this.selectHandle = h('div', {
+      class: 'table-editor-select-handle',
+      'aria-hidden': 'true',
+      hidden: true,
+    });
+    this.scroller = h('div', { class: 'table-editor-scroll' }, this.grid, this.selectHandle);
     this.handle = h('div', { class: 'color-picker-drag-handle', 'aria-hidden': 'true' });
     this.resizer = h('button', { type: 'button', class: 'table-editor-resize' });
 
@@ -311,6 +316,8 @@ class TableEditor {
     this.grid.addEventListener('keydown', (event) => this.onGridKeydown(event));
     this.grid.addEventListener('pointerdown', (event) => this.onGridPointerDown(event));
     this.grid.addEventListener('pointerup', (event) => this.onGridPointerUp(event));
+    this.selectHandle.addEventListener('pointerdown', (event) => this.onSelectHandleDown(event));
+    this.scroller.addEventListener('scroll', () => this.placeSelectHandle(), { passive: true });
     this.container.addEventListener('copy', (event) => this.onCopy(event));
     this.container.addEventListener('cut', (event) => this.onCopy(event, true));
     this.container.addEventListener('paste', (event) => this.onPaste(event));
@@ -677,6 +684,7 @@ class TableEditor {
     }
     const cell = row >= 0 && column >= 0 ? this.cellAt(row, column) : null;
     this.showProblem(cell?.getAttribute('aria-description') ?? null);
+    this.placeSelectHandle();
   }
 
   label(name, key) {
@@ -724,17 +732,55 @@ class TableEditor {
     };
   }
 
-  extendTo(row, column) {
-    const anchor = this.anchor ?? this.active;
+  extendTo(row, column, anchor = this.anchor ?? this.active) {
     const kind = selectionKind(anchor.row, anchor.column);
     if (!kind) return;
-    this.setActive(
+    const r =
       kind === 'columns'
         ? LETTER_ROW
-        : clamp(row, kind === 'cells' ? NAME_ROW : 0, this.rows.length - 1),
-      kind === 'rows' ? -1 : clamp(column, 0, this.columns.length - 1),
-      { anchor }
-    );
+        : clamp(row, kind === 'cells' ? NAME_ROW : 0, this.rows.length - 1);
+    const c = kind === 'rows' ? -1 : clamp(column, 0, this.columns.length - 1);
+    const from = this.anchor ?? this.active;
+    const unchanged =
+      r === this.active.row &&
+      c === this.active.column &&
+      anchor.row === from.row &&
+      anchor.column === from.column;
+    if (!unchanged) this.setActive(r, c, { anchor });
+  }
+
+  selectionCorner() {
+    const { row, column } = this.active;
+    if (row === LETTER_ROW && column < 0) return null;
+    const { top, bottom, left, right } = this.selection();
+    if (row === LETTER_ROW) {
+      return { cell: this.cellAt(LETTER_ROW, right), fixed: { row, column: left } };
+    }
+    if (column < 0) return { cell: this.cellAt(bottom, -1), fixed: { row: top, column } };
+    return { cell: this.cellAt(bottom, right), fixed: { row: top, column: left } };
+  }
+
+  placeSelectHandle() {
+    const handle = this.selectHandle;
+    const picking = this.emojiPopup || (this.colourConfirm && window.flockColorPicker?.isOpen);
+    const corner =
+      this.touch && !this.editing && !this.panel && !picking ? this.selectionCorner()?.cell : null;
+    handle.hidden = !corner;
+    if (!corner) return;
+    const { scroller } = this;
+    const box = scroller.getBoundingClientRect();
+    const rect = corner.getBoundingClientRect();
+    handle.style.left = `${rect.right - box.left - scroller.clientLeft + scroller.scrollLeft}px`;
+    handle.style.top = `${rect.bottom - box.top - scroller.clientTop + scroller.scrollTop}px`;
+  }
+
+  onSelectHandleDown(event) {
+    if (event.button !== 0 || this.drag) return;
+    const corner = this.selectionCorner();
+    if (!corner) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.startSelect(event, { handle: this.selectHandle, anchor: corner.fixed });
   }
 
   cellAt(row, column) {
@@ -746,6 +792,7 @@ class TableEditor {
     if (cell) {
       cell.focus();
       cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      this.placeSelectHandle();
     } else {
       const fallback =
         this.view || this.buttons.addColumn.disabled ? this.buttons.close : this.buttons.addColumn;
@@ -1176,6 +1223,7 @@ class TableEditor {
     if (this.editing?.input.contains(event.target)) return;
     if (this.panel?.owns(event.target)) return;
     event.preventDefault();
+    this.touch = event.pointerType !== 'mouse';
     const row = Number(cell.dataset.row);
     const column = Number(cell.dataset.column);
     const again =
@@ -1201,9 +1249,10 @@ class TableEditor {
     else if (again && !opens) this.startEdit();
   }
 
-  startSelect(event) {
-    const handle = this.cellAt(this.active.row, this.active.column);
-    const anchor = { ...this.active };
+  startSelect(
+    event,
+    { handle = this.cellAt(this.active.row, this.active.column), anchor = { ...this.active } } = {}
+  ) {
     const { pointerId, clientX: startX, clientY: startY } = event;
     let x = startX;
     let y = startY;
@@ -1220,14 +1269,11 @@ class TableEditor {
       const bottom = Math.min(innerTop + scroller.clientHeight, grid.bottom);
       const right = Math.min(innerLeft + scroller.clientWidth, grid.right);
       const target = document
-        .elementFromPoint(clamp(x, left + 1, right - 1), clamp(y, top + 1, bottom - 1))
-        ?.closest?.('td[data-row], .table-editor-names th[data-row]');
-      if (!target || !this.grid.contains(target)) return;
-      const row = Number(target.dataset.row);
-      const column = Number(target.dataset.column);
-      if (row !== this.active.row || column !== this.active.column) {
-        this.setActive(row, column, { anchor });
-      }
+        .elementsFromPoint(clamp(x, left + 1, right - 1), clamp(y, top + 1, bottom - 1))
+        .map((element) => element.closest?.('[data-row]'))
+        .find((element) => element && this.grid.contains(element));
+      if (!target) return;
+      this.extendTo(Number(target.dataset.row), Number(target.dataset.column), anchor);
     };
     const scroll = () => {
       const scrolledRows = this.autoScroll('row', y);
@@ -1306,6 +1352,7 @@ class TableEditor {
       this.showSelection();
       this.updateButtons();
     }
+    this.selectHandle.hidden = true;
     if (row < 0) {
       this.openColumnPanel(column, row === NAME_ROW ? initial : undefined);
       return;
@@ -1705,6 +1752,7 @@ class TableEditor {
     document.removeEventListener('pointerdown', popup.onOutside, true);
     popup.element.remove();
     if (restoreFocus && !this.container.hidden) this.focusActive();
+    this.placeSelectHandle();
   }
 
   openEmojiPicker(row, column, cell) {
@@ -1732,6 +1780,7 @@ class TableEditor {
       if (!element.contains(event.target)) this.closeEmojiPicker(false);
     };
     this.emojiPopup = { element, onOutside };
+    this.placeSelectHandle();
     document.body.append(element);
     const area = visibleArea();
     const rect = cell.getBoundingClientRect();
