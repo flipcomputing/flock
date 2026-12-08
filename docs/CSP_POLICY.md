@@ -147,20 +147,42 @@ that escaped would reach the editor page and its policy. The compartment and the
 - `https://www.googletagmanager.com`
   - `script-src`: a fallback for browsers without `'strict-dynamic'`, which load `gtag.js` by host. Other
     browsers trust it because the hashed snippet creates it.
-  - `connect-src` / `img-src`: analytics requests made by those tags.
-- `https://www.google-analytics.com`, `https://region1.google-analytics.com`, `https://stats.g.doubleclick.net`
-  - `connect-src` (and `img-src` for the first): Google Analytics collection endpoints.
-
+- `https://*.google-analytics.com`, `https://*.analytics.google.com`, `https://*.googletagmanager.com`,
+  `https://stats.g.doubleclick.net`
+  - `connect-src` (and `img-src` for the first and third): Google Analytics collection endpoints. These
+    are the wildcards Google documents for GA4, because which collection host a visitor is sent to
+    varies.
+- `https://raw.githubusercontent.com`
+  - `connect-src`: the only site `?project=` links load from, other than Flock's own origin. Projects in
+    `flipcomputing/flockxr-projects` load straight away; others there load only after the user agrees
+    (`isTrustedProjectUrl` and `isPromptedProjectUrl` in `config.js`). Links to anywhere else are
+    refused without asking. The site only serves files, so it gives code in the page nowhere to send
+    data.
 - `https://immersive-web.github.io/webxr-input-profiles/`, `https://controllers.babylonjs.com`,
   `https://assets.babylonjs.com/core/HandMeshes/`
   - `connect-src`: controller and hand models Babylon fetches when entering XR. If they are blocked, XR
-    still works and Flock shows a banner instead of the models. They are already covered by `https:`,
-    but listed so they keep working if `https:` is removed.
+    still works and Flock shows a banner instead of the models.
 
 Cloudflare Web Analytics is not used: Cloudflare would inject its beacon as a `<script src>` tag, which
 the policy blocks. Its automatic setup must stay off for `app.flockxr.com` in the Cloudflare dashboard.
 
 These analytics scripts run with full access to the editor page. That's an accepted trade-off.
+
+## Keeping user data in the page
+
+`connect-src` lists only sites that serve files, so code in the editor page can't use `fetch`, XHR,
+WebSocket or `sendBeacon` to send data somewhere an attacker can read it. Requests to these sites reach
+no one but the host.
+
+Routes this does not close:
+
+- Google Analytics. Its collection endpoints accept any measurement ID, and CSP ignores query strings,
+  so an attacker could send data to their own Analytics property through the allowed hosts.
+- Navigation (`location = ...`, `window.open`). No supported CSP directive limits it.
+- WebRTC. No widely supported CSP directive limits it.
+
+For these, the protection is that untrusted code can't run in the editor page in the first place: the
+sandbox and the API rules, `'strict-dynamic'` with hashes, and Trusted Types.
 
 ## Directives set to `'none'`
 
@@ -178,11 +200,6 @@ These analytics scripts run with full access to the editor page. That's an accep
   only allows compiling WebAssembly, not JavaScript. Flock only ever loads WebAssembly from fixed files
   in its own build, never from bytes a project supplies.
 - `'unsafe-inline'` in `style-src`: Blockly and Babylon.js add inline styles.
-- `https:` in `connect-src`: Flock can load a project file from any `https://` address the user approves
-  (`?project=`). This does not let projects reach other sites. A project can only make requests through
-  the API, and the API builds every asset URL from a fixed Flock folder and a checked file name (see
-  "Rules for API code" in `dev-docs/SANDBOX.md`). This holds for both engines: the block engine runs
-  projects in the editor page, and under SES, API calls also run in the editor page.
 
 ## Regression check before merge
 

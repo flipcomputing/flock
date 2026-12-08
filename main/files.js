@@ -6,6 +6,7 @@ import {
   AUTOSAVE_KEY,
   AUTOSAVE_TO_FILE_ENABLED,
   FLOCK_FORMAT_VERSION,
+  isPromptedProjectUrl,
   isTrustedProjectUrl,
 } from '../config.js';
 import { flock } from '../flock.js';
@@ -331,6 +332,14 @@ async function readProjectFile(file) {
 
 const PROJECT_HASH_PREFIX = '#project=';
 
+async function userApprovesProjectUrl(url) {
+  if (!isPromptedProjectUrl(url)) {
+    console.warn('Ignoring project link: not an allowed project address.');
+    return false;
+  }
+  return (await openUntrustedProjectUrlModal(url.origin)) === 'open';
+}
+
 export function isFramedByOtherSite() {
   if (window.top === window.self) return false;
   try {
@@ -457,12 +466,9 @@ export async function loadWorkspace(workspace, executeCallback) {
       }
 
       const trusted = isTrustedProjectUrl(validatedUrl);
-      if (!trusted) {
-        const choice = await openUntrustedProjectUrlModal(validatedUrl.origin);
-        if (choice !== 'open') {
-          loadSavedOrStarter();
-          return;
-        }
+      if (!trusted && !(await userApprovesProjectUrl(validatedUrl))) {
+        loadSavedOrStarter();
+        return;
       }
 
       try {
@@ -473,12 +479,13 @@ export async function loadWorkspace(workspace, executeCallback) {
         // somewhere other than the address that was trusted or approved.
         const finalUrl = new URL(response.url);
         const approvedOrigin = trusted ? null : validatedUrl.origin;
-        if (!isTrustedProjectUrl(finalUrl) && finalUrl.origin !== approvedOrigin) {
-          const choice = await openUntrustedProjectUrlModal(finalUrl.origin);
-          if (choice !== 'open') {
-            loadSavedOrStarter();
-            return;
-          }
+        if (
+          !isTrustedProjectUrl(finalUrl) &&
+          finalUrl.origin !== approvedOrigin &&
+          !(await userApprovesProjectUrl(finalUrl))
+        ) {
+          loadSavedOrStarter();
+          return;
         }
         const json = await parseProjectJsonResponse(response);
         loadWorkspaceAndExecute(json, workspace, effectiveCallback);

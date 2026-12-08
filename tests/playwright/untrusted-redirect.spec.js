@@ -12,7 +12,6 @@ import path from 'node:path';
 const TRUSTED_REQUEST_URL =
   'https://raw.githubusercontent.com/flipcomputing/flockxr-projects/main/redirect-test.flock';
 const UNTRUSTED_FINAL_URL = 'https://evil.example.com/payload.flock';
-const UNTRUSTED_FINAL_ORIGIN = 'https://evil.example.com';
 // Same host as the trusted repo, but outside it: trust is by path there, not origin.
 const SAME_ORIGIN_UNTRUSTED_FINAL_URL =
   'https://raw.githubusercontent.com/someone/other-repo/main/payload.flock';
@@ -53,49 +52,20 @@ async function installRedirectingFetchStub(page, finalUrl = UNTRUSTED_FINAL_URL)
   );
 }
 
-test.describe('project= URL that redirects cross-origin after passing the trust check', () => {
-  test.beforeEach(async ({ page }) => {
+async function expectRefused(page) {
+  await page.goto(`/?project=${encodeURIComponent(TRUSTED_REQUEST_URL)}`, {
+    waitUntil: 'domcontentloaded',
+  });
+  await page.waitForFunction(() => (window.__fetchCalls || []).includes('examples/starter.flock'), {
+    timeout: 20000,
+  });
+  await expect(page.locator('#untrustedProjectUrlModal')).toHaveClass(/hidden/);
+}
+
+test.describe('project= URL that redirects away after passing the trust check', () => {
+  test('falls back to the starter project when redirected to another site', async ({ page }) => {
     await installRedirectingFetchStub(page);
-  });
-
-  test('confirmation names the final redirected origin, not the trusted one it started from', async ({
-    page,
-  }) => {
-    await page.goto(`/?project=${encodeURIComponent(TRUSTED_REQUEST_URL)}`, {
-      waitUntil: 'domcontentloaded',
-    });
-
-    const modal = page.locator('#untrustedProjectUrlModal');
-    await expect(modal).not.toHaveClass(/hidden/, { timeout: 20000 });
-    await expect(page.locator('#untrustedProjectUrlOrigin')).toHaveText(UNTRUSTED_FINAL_ORIGIN);
-  });
-
-  test('cancelling the redirected origin falls back to the starter project', async ({ page }) => {
-    await page.goto(`/?project=${encodeURIComponent(TRUSTED_REQUEST_URL)}`, {
-      waitUntil: 'domcontentloaded',
-    });
-
-    await page.locator('#untrustedProjectUrlCancelButton').click();
-
-    await page.waitForFunction(
-      () => (window.__fetchCalls || []).includes('examples/starter.flock'),
-      { timeout: 20000 }
-    );
-  });
-
-  test('approving the redirected origin loads it instead of falling back', async ({ page }) => {
-    await page.goto(`/?project=${encodeURIComponent(TRUSTED_REQUEST_URL)}`, {
-      waitUntil: 'domcontentloaded',
-    });
-
-    const modal = page.locator('#untrustedProjectUrlModal');
-    await expect(modal).not.toHaveClass(/hidden/, { timeout: 20000 });
-    await page.locator('#untrustedProjectUrlOpenButton').click();
-
-    await page.waitForTimeout(1000);
-
-    const calls = await page.evaluate(() => [...(window.__fetchCalls || [])]);
-    expect(calls).not.toContain('examples/starter.flock');
+    await expectRefused(page);
   });
 });
 

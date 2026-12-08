@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { isTrustedProjectUrl } from '../config.js';
+import { isPromptedProjectUrl, isTrustedProjectUrl } from '../config.js';
 
 export function runFilesProjectUrlTrustTests() {
   describe('main/files project URL trust list', function () {
@@ -22,26 +22,10 @@ export function runFilesProjectUrlTrustTests() {
       ).to.equal(false);
     });
 
-    it('trusts app.flockxr.com and flockxr.com', function () {
-      expect(isTrustedProjectUrl(new URL('https://app.flockxr.com/demo.flock'))).to.equal(true);
-      expect(isTrustedProjectUrl(new URL('https://flockxr.com/demo.flock'))).to.equal(true);
-    });
-
-    it('trusts any flockxr.com subdomain', function () {
-      expect(isTrustedProjectUrl(new URL('https://games.flockxr.com/x/demo.html'))).to.equal(true);
-      expect(isTrustedProjectUrl(new URL('https://a.b.flockxr.com/demo.flock'))).to.equal(true);
-    });
-
-    it('rejects flockxr.com over http or on another port', function () {
-      expect(isTrustedProjectUrl(new URL('http://flockxr.com/demo.flock'))).to.equal(false);
-      expect(isTrustedProjectUrl(new URL('https://flockxr.com:8443/demo.flock'))).to.equal(false);
-    });
-
-    it('rejects hosts that only end with the same letters', function () {
-      expect(isTrustedProjectUrl(new URL('https://evilflockxr.com/demo.flock'))).to.equal(false);
-      expect(isTrustedProjectUrl(new URL('https://flockxr.com.evil.com/demo.flock'))).to.equal(
-        false
-      );
+    it('does not trust flockxr.com or its subdomains', function () {
+      expect(isTrustedProjectUrl(new URL('https://flockxr.com/demo.flock'))).to.equal(false);
+      expect(isTrustedProjectUrl(new URL('https://app.flockxr.com/demo.flock'))).to.equal(false);
+      expect(isTrustedProjectUrl(new URL('https://games.flockxr.com/x/demo.html'))).to.equal(false);
     });
 
     it('trusts raw files from the flockxr-projects repo', function () {
@@ -73,14 +57,37 @@ export function runFilesProjectUrlTrustTests() {
       ).to.equal(false);
     });
 
-    it('rejects a lookalike host', function () {
-      expect(isTrustedProjectUrl(new URL('https://flockxr.com.evil.com/demo.flock'))).to.equal(
-        false
-      );
-    });
-
     it('rejects an untrusted third-party host', function () {
       expect(isTrustedProjectUrl(new URL('https://example.com/demo.flock'))).to.equal(false);
+    });
+  });
+
+  describe('main/files project URL trust list, asking first', function () {
+    it('asks about raw files from any GitHub repo', function () {
+      expect(
+        isPromptedProjectUrl(new URL('https://raw.githubusercontent.com/someone/projects/x.flock'))
+      ).to.equal(true);
+    });
+
+    it('does not ask about other hosts', function () {
+      expect(isPromptedProjectUrl(new URL('https://example.com/demo.flock'))).to.equal(false);
+      expect(isPromptedProjectUrl(new URL('https://github.com/someone/projects/x.flock'))).to.equal(
+        false
+      );
+      expect(
+        isPromptedProjectUrl(new URL('https://raw.githubusercontent.com.evil.com/x.flock'))
+      ).to.equal(false);
+    });
+
+    it('does not ask about raw GitHub over http or on another port', function () {
+      expect(
+        isPromptedProjectUrl(new URL('http://raw.githubusercontent.com/someone/projects/x.flock'))
+      ).to.equal(false);
+      expect(
+        isPromptedProjectUrl(
+          new URL('https://raw.githubusercontent.com:8443/someone/projects/x.flock')
+        )
+      ).to.equal(false);
     });
   });
 }

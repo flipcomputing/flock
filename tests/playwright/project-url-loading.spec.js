@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import en from '../../locale/en.js';
 
-const TRUSTED_PROJECT_URL =
-  'https://raw.githubusercontent.com/flipcomputing/flockxr-projects/main/framed-test.flock';
+const TRUSTED_FOLDER = 'https://raw.githubusercontent.com/flipcomputing/flockxr-projects/main';
+const TRUSTED_PROJECT_URL = `${TRUSTED_FOLDER}/framed-test.flock`;
 const UNTRUSTED_PROJECT_URL = 'https://example.com/someone/project.flock';
 const HOST_PAGE = 'https://example.test/host.html';
-const BIG_PROJECT_URL = 'https://big.test/huge.flock';
+const BIG_PROJECT_URL = `${TRUSTED_FOLDER}/huge.flock`;
 const OVER_LIMIT_BYTES = 20 * 1024 * 1024;
 
 // The dev server refuses to be framed by other sites; GitHub Pages sends no such
@@ -72,10 +72,6 @@ test.describe('project= links to files that are too large', () => {
       await dialog.dismiss();
     });
     await page.goto(`/?project=${encodeURIComponent(BIG_PROJECT_URL)}`);
-    await expect(page.locator('#untrustedProjectUrlModal')).not.toHaveClass(/hidden/, {
-      timeout: 30000,
-    });
-    await page.locator('#untrustedProjectUrlOpenButton').click();
     await expect.poll(() => alerts, { timeout: 20000 }).toContain(en.file_too_large_alert);
   }
 
@@ -132,7 +128,7 @@ test.describe('project= links to saved web pages', () => {
   }) => {
     const project = JSON.parse(fs.readFileSync(path.resolve('examples/starter.flock'), 'utf8'));
     const json = JSON.stringify(project).replace(/</g, `${String.fromCharCode(92)}u003c`);
-    const pageUrl = 'https://pages.test/my-project.html';
+    const pageUrl = `${TRUSTED_FOLDER}/my-project.html`;
     await page.route(pageUrl, (route) =>
       route.fulfill({
         status: 200,
@@ -148,10 +144,6 @@ test.describe('project= links to saved web pages', () => {
     });
 
     await page.goto(`/?project=${encodeURIComponent(pageUrl)}`);
-    await expect(page.locator('#untrustedProjectUrlModal')).not.toHaveClass(/hidden/, {
-      timeout: 30000,
-    });
-    await page.locator('#untrustedProjectUrlOpenButton').click();
 
     await expect
       .poll(() => page.evaluate(() => window.mainWorkspace?.getTopBlocks(false).length), {
@@ -159,6 +151,80 @@ test.describe('project= links to saved web pages', () => {
       })
       .toBe(project.blocks.blocks.length);
     expect(alerts).toEqual([]);
+  });
+});
+
+test.describe('project= links to other GitHub repos', () => {
+  const otherRepoUrl = 'https://raw.githubusercontent.com/someone/projects/main/demo.flock';
+
+  test('asks first, naming the site, and opens the project when the user agrees', async ({
+    page,
+  }) => {
+    const project = JSON.parse(fs.readFileSync(path.resolve('examples/starter.flock'), 'utf8'));
+    await page.route(otherRepoUrl, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify(project),
+      })
+    );
+
+    await page.goto(`/?project=${encodeURIComponent(otherRepoUrl)}`);
+    await expect(page.locator('#untrustedProjectUrlModal')).not.toHaveClass(/hidden/, {
+      timeout: 30000,
+    });
+    await expect(page.locator('#untrustedProjectUrlOrigin')).toHaveText(
+      'https://raw.githubusercontent.com'
+    );
+    await expect(page.locator('#untrusted-project-url-modal-title')).toHaveText(
+      en.untrusted_project_url_title_ui
+    );
+    await page.locator('#untrustedProjectUrlOpenButton').click();
+
+    await expect
+      .poll(() => page.evaluate(() => window.mainWorkspace?.getTopBlocks(false).length), {
+        timeout: 20000,
+      })
+      .toBe(project.blocks.blocks.length);
+  });
+
+  test('does not request the project when the user cancels', async ({ page }) => {
+    const requested = [];
+    page.on('request', (request) => {
+      if (request.url() === otherRepoUrl) requested.push(request.url());
+    });
+
+    await page.goto(`/?project=${encodeURIComponent(otherRepoUrl)}`);
+    await expect(page.locator('#untrustedProjectUrlModal')).not.toHaveClass(/hidden/, {
+      timeout: 30000,
+    });
+    const starterLoaded = page.waitForRequest((request) =>
+      request.url().endsWith('examples/starter.flock')
+    );
+    await page.locator('#untrustedProjectUrlCancelButton').click();
+    await starterLoaded;
+    expect(requested).toEqual([]);
+  });
+});
+
+test.describe('project= links to other sites', () => {
+  test('loads the starter project without requesting or asking about the link', async ({
+    page,
+  }) => {
+    const requested = [];
+    page.on('request', (request) => {
+      if (request.url().startsWith(UNTRUSTED_PROJECT_URL)) requested.push(request.url());
+    });
+    const starterLoaded = page.waitForRequest((request) =>
+      request.url().endsWith('examples/starter.flock')
+    );
+
+    await page.goto(`/?project=${encodeURIComponent(UNTRUSTED_PROJECT_URL)}`);
+    await starterLoaded;
+
+    await expect(page.locator('#untrustedProjectUrlModal')).toHaveClass(/hidden/);
+    expect(requested).toEqual([]);
   });
 });
 
@@ -182,6 +248,11 @@ test.describe('project= links that are not opened, with an autosaved project', (
     await page.addInitScript((text) => {
       localStorage.setItem('flock_autosave.flock', text);
     }, JSON.stringify(saved));
+  });
+
+  test('restores the autosave for a link to another site', async ({ page }) => {
+    await page.goto(`/?project=${encodeURIComponent(UNTRUSTED_PROJECT_URL)}`);
+    await expectAutosaveRestored(page);
   });
 
   test('restores the autosave when the user cancels a GitHub link', async ({ page }) => {

@@ -667,24 +667,19 @@ export const FLOCK_FORMAT_VERSION = '2.0.0';
 export const AUTOSAVE_TO_FILE_ENABLED = false;
 
 // project= URLs are auto-fetched and their contents auto-executed as code,
-// so anything outside this list needs explicit user consent first.
+// so only these load without asking. connect-src in vite.config.mjs must allow them.
 const TRUSTED_PROJECT_URL_PREFIXES = [
   'https://raw.githubusercontent.com/flipcomputing/flockxr-projects',
 ];
 
-// The domain itself and every subdomain.
-const TRUSTED_PROJECT_DOMAINS = ['flockxr.com'];
+const PROMPTED_PROJECT_ORIGIN = 'https://raw.githubusercontent.com';
 
-function isTrustedProjectDomain(url) {
-  if (url.protocol !== 'https:' || url.port !== '') return false;
-  return TRUSTED_PROJECT_DOMAINS.some(
-    (domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`)
-  );
+export function isPromptedProjectUrl(url) {
+  return url.origin === PROMPTED_PROJECT_ORIGIN;
 }
 
 export function isTrustedProjectUrl(url, editorOrigin = window.location.origin) {
   if (url.origin === editorOrigin) return true;
-  if (isTrustedProjectDomain(url)) return true;
   return TRUSTED_PROJECT_URL_PREFIXES.some((prefix) => {
     const boundary = prefix.endsWith('/') ? prefix : `${prefix}/`;
     return url.href === prefix || url.href.startsWith(boundary);
