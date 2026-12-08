@@ -1992,7 +1992,7 @@
   },
   "variables": [
     {
-      "name": "Phone",
+      "name": "Phones",
       "id": "tbl-Phone-0001",
       "type": "Table"
     },
