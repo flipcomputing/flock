@@ -102,6 +102,11 @@ const CSS_TEXT = [
     selector: 'CallExpression[callee.property.name=/^(insertRule|replaceSync)$/]',
     message: CSS_MESSAGE,
   },
+  {
+    selector:
+      "CallExpression[callee.name=/^(h|s)$/] > ObjectExpression > Property:matches([key.name='style'], [key.value='style'])",
+    message: CSS_MESSAGE,
+  },
   { selector: "NewExpression[callee.name='CSSStyleSheet']", message: CSS_MESSAGE },
   { selector: "NewExpression[callee.property.name='CSSStyleSheet']", message: CSS_MESSAGE },
   {

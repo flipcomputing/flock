@@ -410,7 +410,7 @@ export class CustomColorPicker {
           ),
           h(
             'div',
-            { class: 'color-advanced-options', style: 'display: none;' },
+            { class: 'color-advanced-options', hidden: true },
             h(
               'div',
               { class: 'advanced-options-row' },
@@ -1745,7 +1745,7 @@ export class CustomColorPicker {
   toggleAdvancedOptions() {
     const advancedSection = this.container.querySelector('.color-advanced-options');
     this.advancedOptionsOpen = !this.advancedOptionsOpen;
-    advancedSection.style.display = this.advancedOptionsOpen ? 'block' : 'none';
+    advancedSection.hidden = !this.advancedOptionsOpen;
     if (this.advancedOptionsOpen) this.updateRgbInputs();
   }
 
