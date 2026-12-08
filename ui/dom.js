@@ -3,8 +3,25 @@
 // through renderAuthoredContent instead.
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+const REFUSED_ELEMENTS = new Set([
+  'script',
+  'meta',
+  'base',
+  'iframe',
+  'frame',
+  'object',
+  'embed',
+  'link',
+  'style',
+  'form',
+]);
+
 function build(element, attrs, children) {
+  if (REFUSED_ELEMENTS.has(element.localName.toLowerCase())) {
+    throw new TypeError(`Flock never builds <${element.localName}> elements from h or s`);
+  }
   for (const [name, value] of Object.entries(attrs ?? {})) {
+    if (/^on/i.test(name)) throw new TypeError(`Flock never sets event handler attributes (${name})`);
     if (value != null && value !== false) element.setAttribute(name, value === true ? '' : String(value));
   }
   element.append(...children.flat(Infinity).filter((child) => child != null && child !== false));

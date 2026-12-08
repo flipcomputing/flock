@@ -1,3 +1,5 @@
+import { h } from '../ui/dom.js';
+
 let _canvas = null;
 const _twins = new Map(); // id → { elements: HTMLElement[], cleanup: () => void }
 // Off-screen position container — holds invisible but screen-reader-accessible elements
@@ -448,12 +450,7 @@ function _announceToP(p, text) {
 // ─── Table twin (boards in the world) ─────────────────────────────────────────
 
 function _fillTable(table, { caption, columns, rows, footer }) {
-  const cell = (tag, text, attributes = {}) => {
-    const element = document.createElement(tag);
-    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-    element.textContent = text;
-    return element;
-  };
+  const cell = (tag, text, attributes = {}) => h(tag, attributes, String(text ?? ''));
   const head = document.createElement('thead');
   const headRow = document.createElement('tr');
   for (const column of columns) headRow.append(cell('th', column, { scope: 'col' }));
