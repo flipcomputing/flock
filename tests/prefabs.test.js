@@ -25,6 +25,7 @@ import {
 } from '../blocks/prefabs.js';
 import { getWorkspaceProcedures, procedureDefDefaultFields } from '../main/blocksearch.js';
 import { isProjectLoading, setProjectLoading } from '../main/projectLoading.js';
+import { compileBlocks } from '../runtime/engine/run.js';
 
 function appendDefinition(workspace, params = [], extra = {}) {
   return Blockly.serialization.blocks.append(
@@ -649,6 +650,49 @@ export function runPrefabTests(flock) {
         expect(baseColour().toLowerCase()).to.equal('#ff0000');
       } finally {
         blocks.dispose();
+      }
+    });
+
+    it('records the material input of a part made by a prefab run on the block engine', async function () {
+      this.timeout(10000);
+      const workspace = new Blockly.Workspace();
+      const registered = [];
+      try {
+        const definition = appendDefinition(workspace);
+        const material = definition.argData_.find((arg) => arg.argId === MATERIAL_ARG).model;
+        const part = Blockly.serialization.blocks.append(
+          {
+            type: 'create_box',
+            fields: { ID_VAR: { name: 'part' } },
+            inputs: {
+              COLOR: { block: { type: 'variables_get', fields: { VAR: { id: material.getId() } } } },
+            },
+          },
+          workspace
+        );
+        definition.getInput('STACK').connection.connect(part.previousConnection);
+        const caller = appendCaller(workspace, []);
+        registered.push(part.id, caller.id);
+        const baseColour = () =>
+          caller.getInputTargetBlock('ARG0').getInputTargetBlock('BASE_COLOR').getFieldValue('COLOR');
+
+        const program = compileBlocks(workspace);
+        expect(program.unsupported).to.deep.equal([]);
+        await flock.runBlocks(program, { focusCanvas: false });
+
+        const group = flock.scene.meshes.find(
+          (mesh) => mesh.metadata?.isPrefab && mesh.metadata?.blockKey === caller.id
+        );
+        expect(group, 'prefab group').to.exist;
+        created.push(group.name);
+        const [made] = group.getChildMeshes();
+        expect(made.metadata.prefabMaterialIndex).to.equal(0);
+
+        updateBlockColorAndHighlight(made, '#ff0000');
+        expect(baseColour().toLowerCase()).to.equal('#ff0000');
+      } finally {
+        registered.forEach((id) => delete meshMap[id]);
+        workspace.dispose();
       }
     });
 
