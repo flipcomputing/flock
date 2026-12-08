@@ -2,8 +2,10 @@ import * as Blockly from 'blockly';
 import {
   COLUMN_TYPES,
   DECIMAL_PLACES,
+  CSV_LIMITS,
   NUMBER_FORMATS,
   blankCell,
+  cellValue,
   columnSpec,
   typedCell,
   uniqueColumnNames,
@@ -181,10 +183,21 @@ export function saveStartData(block) {
   };
 }
 
+function loadedCell(value) {
+  const cell = cellValue(value);
+  return typeof cell === 'string' ? cell.slice(0, CSV_LIMITS.cell) : cell;
+}
+
 export function loadStartData(block, state) {
-  const columns = uniqueColumnNames(Array.isArray(state?.columns) ? state.columns.map(String) : []);
+  const columns = uniqueColumnNames(
+    Array.isArray(state?.columns)
+      ? state.columns.slice(0, CSV_LIMITS.columns).map((name) => String(name).slice(0, CSV_LIMITS.cell))
+      : []
+  );
   const rows = Array.isArray(state?.rows)
-    ? state.rows.map((row) => (Array.isArray(row) ? [...row] : []))
+    ? state.rows
+        .slice(0, CSV_LIMITS.rows)
+        .map((row) => (Array.isArray(row) ? row.slice(0, columns.length).map(loadedCell) : []))
     : [];
   const types = {};
   const entries = Array.isArray(state?.types)

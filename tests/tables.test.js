@@ -50,6 +50,7 @@ import { freeTableName, importTableFile, tableNameFromFile } from '../ui/tableDr
 import { autosaveHeld } from '../main/autosaveHold.js';
 import {
   BOM,
+  CSV_LIMITS,
   CsvImportError,
   csvFileName,
   csvTable,
@@ -1426,6 +1427,50 @@ export function runTablesTests(flock) {
         expect(creator.getFieldValue('VAR')).to.equal('current-id');
         expect(workspace.getVariableById('current-id').getType()).to.equal('Table');
         expect(workspace.getVariableMap().getAllVariables()).to.have.length(1);
+      });
+    });
+
+    describe('loading start data', function () {
+      let workspace;
+
+      before(function () {
+        if (!Blockly.Blocks.table_create) defineTableBlocks();
+      });
+
+      beforeEach(function () {
+        workspace = new Blockly.Workspace();
+      });
+
+      afterEach(function () {
+        workspace.dispose();
+      });
+
+      const loadCreator = (extraState) => {
+        Blockly.serialization.workspaces.load(
+          project({ ...block('table_create', { fields: { VAR: { name: 'T' } } }), extraState }),
+          workspace
+        );
+        return workspace.getBlocksByType('table_create', false)[0];
+      };
+
+      it('blanks cells that are not text, numbers or ticks', function () {
+        const creator = loadCreator({
+          columns: ['a', 'b', 'c', 'd', 'e', 'f'],
+          rows: [[{ x: 1 }, [1, 2], null, 'ok', 7, true]],
+        });
+        expect(startData(creator).rows).to.deep.equal([['', '', '', 'ok', 7, true]]);
+      });
+
+      it('keeps rows, columns and cells within the CSV limits', function () {
+        const columns = Array.from({ length: CSV_LIMITS.columns + 5 }, (_, i) => `c${i}`);
+        const rows = Array.from({ length: CSV_LIMITS.rows + 5 }, () =>
+          columns.map(() => 'x'.repeat(CSV_LIMITS.cell + 5))
+        );
+        const data = startData(loadCreator({ columns, rows }));
+        expect(data.columns).to.have.length(CSV_LIMITS.columns);
+        expect(data.rows).to.have.length(CSV_LIMITS.rows);
+        expect(data.rows[0]).to.have.length(CSV_LIMITS.columns);
+        expect(data.rows[0][0]).to.have.length(CSV_LIMITS.cell);
       });
     });
 

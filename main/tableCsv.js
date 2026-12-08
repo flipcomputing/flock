@@ -1,4 +1,5 @@
 import {
+  CSV_LIMITS,
   normaliseColour,
   normaliseDate,
   normaliseDateTime,
@@ -8,9 +9,9 @@ import {
 } from '../api/tables.js';
 import { CURRENCY_SYMBOLS, formatMoney } from '../blocks/tableData.js';
 
-export const BOM = String.fromCharCode(0xfeff);
+export { CSV_LIMITS };
 
-export const CSV_LIMITS = { bytes: 1024 * 1024, rows: 1000, columns: 20, cell: 1000 };
+export const BOM = String.fromCharCode(0xfeff);
 
 const FORMULA_START = /^[=+\-@\t\r\n]/;
 const needsGuard = (text) => FORMULA_START.test(text.replace(/^'*/, ''));

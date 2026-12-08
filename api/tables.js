@@ -92,7 +92,9 @@ function changed(name) {
   pendingChanges.add(name);
 }
 
-function cellValue(value) {
+export const CSV_LIMITS = { bytes: 1024 * 1024, rows: 1000, columns: 20, cell: 1000 };
+
+export function cellValue(value) {
   if (typeof value === 'string' || typeof value === 'boolean') return value;
   if (typeof value === 'number') return Number.isFinite(value) ? value : '';
   return '';
