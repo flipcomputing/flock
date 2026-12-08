@@ -178,6 +178,10 @@ export function runBoardsTests(flock) {
       expect(measure.top).to.be.closeTo(expected.top, 1);
     });
 
+    it('uses the default background for text that is not a colour', function () {
+      expect(screenBoard({ color: 'not a colour' }).board.background).to.equal('#1f2937');
+    });
+
     it('puts a fixed board in the screen UI, top right by default', function () {
       const control = screenBoard();
       expect(control.metadata.uiKind).to.equal('board');

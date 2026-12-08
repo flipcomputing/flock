@@ -11,6 +11,8 @@ import {
   storeLayout,
 } from './ui.js';
 import { MONITOR_DEFAULTS } from '../blocks/monitorOptions.js';
+import { uiColour } from '../blocks/colourvalidation.js';
+import { textColourOn } from '../ui/tableCellText.js';
 
 let flock;
 
@@ -37,12 +39,7 @@ export function monitorText(value) {
 }
 
 function textColorFor(background) {
-  let hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(background ?? ''))?.[1];
-  if (!hex) return '#ffffff';
-  if (hex.length === 3) hex = [...hex].map((c) => c + c).join('');
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance > 0.5 ? '#1a1a1a' : '#ffffff';
+  return textColourOn(background) === '#000000' ? '#1a1a1a' : '#ffffff';
 }
 
 function twinText(state) {
@@ -107,7 +104,7 @@ function layoutMonitor(panel, options) {
   const padV = Math.round(2 * scale);
 
   const { label, name } = options;
-  const color = options.color || MONITOR_DEFAULTS.color;
+  const color = uiColour(options.color, MONITOR_DEFAULTS.color);
   state.labelText = label === '' || label == null ? String(name) : String(label);
   state.label.text = state.labelText;
   state.label.isVisible = !large;

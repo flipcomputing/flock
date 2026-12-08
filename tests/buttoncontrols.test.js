@@ -52,6 +52,15 @@ export function runButtonControlsTests(flock) {
         expect(flock.controlsTexture.getDescendants().length).to.be.greaterThan(0);
       });
 
+      it('uses the default colour for text that is not a colour', function () {
+        flock.buttonControls('ARROWS', 'ENABLED', 'red } body { x: y }');
+        const buttons = flock.controlsTexture
+          .getDescendants()
+          .filter((control) => control.getClassName() === 'Button');
+        expect(buttons.length).to.be.greaterThan(0);
+        for (const button of buttons) expect(button.color).to.equal('#ffffff');
+      });
+
       it('should replace the previous texture when called twice', function () {
         flock.buttonControls('BOTH', 'ENABLED');
         const first = flock.controlsTexture;
@@ -113,11 +122,18 @@ export function runButtonControlsTests(flock) {
         expect(flock.inputManager.isKeyDown('ArrowUp')).to.be.false;
       });
 
-      it('should clear key from inputManager on pointer out', function () {
+      it('should clear key from inputManager when a touch slides out', function () {
         const button = flock.createSmallButton('△', 'ArrowUp', '#ffffff');
-        button.onPointerDownObservable.notifyObservers({});
+        button.onPointerDownObservable.notifyObservers({ pointerType: 'touch' });
         button.onPointerOutObservable.notifyObservers({});
         expect(flock.inputManager.isKeyDown('ArrowUp')).to.be.false;
+      });
+
+      it('should keep key held when a mouse pointer moves out', function () {
+        const button = flock.createSmallButton('△', 'ArrowUp', '#ffffff');
+        button.onPointerDownObservable.notifyObservers({ pointerType: 'mouse' });
+        button.onPointerOutObservable.notifyObservers({});
+        expect(flock.inputManager.isKeyDown('ArrowUp')).to.be.true;
       });
 
       it('should register all keys in inputManager when an array is provided', function () {
@@ -182,7 +198,7 @@ export function runButtonControlsTests(flock) {
         expect(flock.controlsTexture.getDescendants().length).to.be.greaterThan(0);
       });
 
-      it('should create a "1" button that registers the e key in inputManager', function () {
+      it('should create a "1" button that registers the r key in inputManager', function () {
         flock.controlsTexture = flock.GUI.AdvancedDynamicTexture.CreateFullscreenUI(
           'TestControls',
           true,
@@ -192,7 +208,7 @@ export function runButtonControlsTests(flock) {
         const btn1 = flock.controlsTexture.getDescendants().find((c) => c.textBlock?.text === '1');
         expect(btn1).to.exist;
         btn1.onPointerDownObservable.notifyObservers({});
-        expect(flock.inputManager.isKeyDown('e')).to.be.true;
+        expect(flock.inputManager.isKeyDown('r')).to.be.true;
       });
 
       it('should draw the action buttons as plain digits in a full-round border matching the arrows', function () {

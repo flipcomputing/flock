@@ -1,6 +1,7 @@
 import { liveTable, observeTableRenames, observeTables } from './tables.js';
 import { followTable } from './tableViews.js';
 import { cellText } from '../ui/tableCellText.js';
+import { uiColour } from '../blocks/colourvalidation.js';
 import { boardFont, boardHeightForFont, boardLayout, drawBoard } from '../ui/boardRender.js';
 import {
   registerUITable,
@@ -45,7 +46,7 @@ const size = (value, fallback) => {
 
 const rowCount = (rows) => Math.min(MAX_BOARD_ROWS, Math.max(1, Math.round(Number(rows) || 0)));
 
-const background = (color) => (typeof color === 'string' && color ? color : DEFAULT_BACKGROUND);
+const background = (color) => uiColour(color, DEFAULT_BACKGROUND);
 
 function textureSize(width, height) {
   const scale = Math.min(PIXELS_PER_UNIT, MAX_TEXTURE_SIZE / Math.max(width, height));

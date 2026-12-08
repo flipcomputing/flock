@@ -42,3 +42,11 @@ export function normaliseColourInput(raw) {
   if (/^([0-9a-f]{6}|[0-9a-f]{8})$/i.test(hexBody)) return `#${hexBody}`;
   return value;
 }
+
+export function uiColour(value, fallback) {
+  if (Array.isArray(value)) return uiColour(value[0], fallback);
+  if (value !== null && typeof value === 'object') {
+    return uiColour(value.color ?? value.baseColor, fallback);
+  }
+  return (typeof value === 'string' && normaliseColourInput(value)) || fallback;
+}

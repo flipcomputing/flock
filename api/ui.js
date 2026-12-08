@@ -11,7 +11,7 @@ import {
 } from '../accessibility/uiA11y.js';
 import { setInteractIndicatorEnabled } from '../ui/interactIndicator.js';
 import { getPlayerControlsEnabled, onControlPreferenceChange } from '../ui/controlPreferences.js';
-import { normaliseColourInput } from '../blocks/colourvalidation.js';
+import { uiColour } from '../blocks/colourvalidation.js';
 
 let flock;
 //let fontFamily = "Asap";
@@ -185,8 +185,8 @@ function renderControls(layout, scale) {
 // value (or a one-item list) applies to both sides; an empty list falls back to
 // the default so the controls never lose their colour.
 function controlSideColor(color, index, fallback) {
-  if (Array.isArray(color)) return color[index] || color[0] || fallback;
-  return color || fallback;
+  if (Array.isArray(color)) return uiColour(color[index] || color[0], fallback);
+  return uiColour(color, fallback);
 }
 
 // The fill painted inside each control's border. Resolves to 'transparent'
@@ -293,14 +293,6 @@ function sanitizeInputText(val, { maxLen = 500 } = {}) {
   s = s.replace(/\s+/g, ' ').trim();
   if (s.length > maxLen) s = s.slice(0, maxLen);
   return s;
-}
-
-function uiColour(value, fallback) {
-  if (Array.isArray(value)) return uiColour(value[0], fallback);
-  if (value !== null && typeof value === 'object') {
-    return uiColour(value.color ?? value.baseColor, fallback);
-  }
-  return (typeof value === 'string' && normaliseColourInput(value)) || fallback;
 }
 
 function layoutUIText(bg, options, { announce = true } = {}) {
@@ -521,6 +513,7 @@ export const flockUI = {
     const style = { ...bg.metadata.sayStyle, ...changes };
     style.alpha = sayAlpha(style.alpha);
     style.size = saySize(style.size);
+    style.textColor = uiColour(style.textColor, '#ffffff');
     bg.metadata.sayStyle = style;
     bg.background = flock.hexToRgba(style.backgroundColor, style.alpha);
     if (changes.text !== undefined) textBlock.text = String(changes.text);
@@ -1133,6 +1126,7 @@ export const flockUI = {
 
     // Validate duration
     duration = isFinite(Number(duration)) && Number(duration) >= 0 ? Number(duration) : 0;
+    textColor = uiColour(textColor, '#ffffff');
     alpha = sayAlpha(alpha);
     size = saySize(size);
 
@@ -1436,7 +1430,7 @@ export const flockUI = {
 
       const textBlock = new flock.GUI.TextBlock('textBlock', text);
       const fontSize = uiFontSizePx(16);
-      textBlock.color = color;
+      textBlock.color = uiColour(color, 'white');
       textBlock.fontSize = fontSize;
       textBlock.fontFamily = fontFamily;
       textBlock.height = `${Math.round(fontSize * 1.6)}px`;

@@ -85,6 +85,16 @@ const AVAILABLE_SUITES = [
     pattern: 'UIText, UIButton, UIInput, and UISlider function tests',
   },
   {
+    id: 'printtext',
+    name: 'printText Tests',
+    pattern: 'printText function tests',
+  },
+  {
+    id: 'buttoncontrols',
+    name: 'Button Controls Tests',
+    pattern: 'buttonControls function tests',
+  },
+  {
     id: 'stress',
     name: 'Stress Tests (Boxes)',
     pattern: 'Stress test for many boxes',

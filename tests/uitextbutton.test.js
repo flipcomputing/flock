@@ -19,6 +19,37 @@ export function runUITests(flock) {
       }
     });
 
+    describe('say colour tests', function () {
+      let boxId;
+
+      beforeEach(function () {
+        boxId = flock.createBox('sayColourBox', { width: 1, height: 1, depth: 1 });
+      });
+
+      afterEach(function () {
+        const mesh = flock.scene.getMeshByName(boxId);
+        if (mesh) flock.disposeMesh(mesh);
+      });
+
+      it('uses white for say text that is not a colour', async function () {
+        await flock.say(boxId, {
+          text: 'Hello',
+          textColor: 'red } body { x: y }',
+          blockKey: 'sayColourKey',
+        });
+        const [bg] = flock._sayBubblesForBlock('sayColourKey');
+        expect(bg.children[0].color).to.equal('#ffffff');
+      });
+
+      it('uses white when restyled with text that is not a colour', async function () {
+        await flock.say(boxId, { text: 'Hello', textColor: 'red', blockKey: 'sayColourKey' });
+        const [bg] = flock._sayBubblesForBlock('sayColourKey');
+        expect(bg.children[0].color).to.equal('red');
+        flock._restyleSayBubble(bg, { textColor: 'not a colour' });
+        expect(bg.children[0].color).to.equal('#ffffff');
+      });
+    });
+
     // UIText Tests
     describe('UIText function tests', function () {
       it('should create a new text block with the correct properties', function () {

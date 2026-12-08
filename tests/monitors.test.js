@@ -131,6 +131,16 @@ export function runMonitorsTests(flock) {
       expect(control('lives', ':value').color).to.equal('#1a1a1a');
     });
 
+    it('picks a readable value colour for a named colour', function () {
+      flock.showVariable({ name: 'score', color: 'yellow', getValue: () => 1 });
+      expect(control('score', ':value').color).to.equal('#1a1a1a');
+    });
+
+    it('uses the default colour for text that is not a colour', function () {
+      flock.showVariable({ name: 'score', color: 'not a colour', getValue: () => 1 });
+      expect(control('score', ':pill').background).to.equal('#d998b9');
+    });
+
     it('stops following and removes its twin when disposed', function () {
       let calls = 0;
       flock.showVariable({

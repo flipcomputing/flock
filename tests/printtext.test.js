@@ -52,6 +52,12 @@ export function runPrintTextTests(flock) {
       expect(textBlock.text).to.equal('(1, -2, 3.5)');
     });
 
+    it('uses white for text that is not a colour', function () {
+      flock.printText({ text: 'Bad colour', duration: 9999, color: 'red } body { x: y }' });
+      const textBlock = advancedTexture.getControlByName('textBlock');
+      expect(textBlock.color).to.equal('white');
+    });
+
     it('should use white as the default text color', function () {
       flock.printText({ text: 'Default color', duration: 9999 });
       const textBlock = advancedTexture.getControlByName('textBlock');
