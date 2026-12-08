@@ -1604,7 +1604,7 @@ export const flockAnimate = {
     if (!mesh || !mesh.skeleton) return null;
 
     if (!mesh.metadata) mesh.metadata = {};
-    if (!mesh.metadata.animationGroups) mesh.metadata.animationGroups = {};
+    if (!mesh.metadata.animationGroups) mesh.metadata.animationGroups = Object.create(null);
     const cache = mesh.metadata.animationGroups;
 
     // Only record "intent" when we actually plan to play something now.
@@ -1968,7 +1968,8 @@ export const flockAnimate = {
 
     if (!targetAnimationGroup) {
       rootMesh.metadata = rootMesh.metadata || {};
-      rootMesh.metadata.embeddedAnimationGroups = rootMesh.metadata.embeddedAnimationGroups || {};
+      rootMesh.metadata.embeddedAnimationGroups =
+        rootMesh.metadata.embeddedAnimationGroups || Object.create(null);
 
       targetAnimationGroup = rootMesh.metadata.embeddedAnimationGroups[newAnimationName] || null;
 

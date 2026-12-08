@@ -28,11 +28,13 @@ const EXPORT_UNIT_DEFAULTS = {
 };
 
 function exportScale(format, { unitSize, unit } = {}) {
-  const defaults = EXPORT_UNIT_DEFAULTS[format] ?? EXPORT_UNIT_DEFAULTS.GLB;
+  const defaults = Object.hasOwn(EXPORT_UNIT_DEFAULTS, format)
+    ? EXPORT_UNIT_DEFAULTS[format]
+    : EXPORT_UNIT_DEFAULTS.GLB;
   const size = Number(unitSize);
   const valid = Number.isFinite(size) && size > 0;
   const mm = valid
-    ? size * (MM_PER_UNIT[unit] ?? MM_PER_UNIT[defaults.unit])
+    ? size * (Object.hasOwn(MM_PER_UNIT, unit) ? MM_PER_UNIT[unit] : MM_PER_UNIT[defaults.unit])
     : defaults.unitSize * MM_PER_UNIT[defaults.unit];
   return format === 'STL' ? mm : mm / 1000;
 }

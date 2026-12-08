@@ -993,7 +993,7 @@ export const flockCamera = {
       return Number(inputKey);
     }
 
-    if (keyMap[inputKey] != null) {
+    if (Object.hasOwn(keyMap, inputKey)) {
       return keyMap[inputKey];
     }
 

@@ -608,7 +608,7 @@ export const flockTables = {
       return '';
     }
     const picks = { first: 0, last: count - 1 };
-    const r = picks[which] ?? Math.floor(Math.random() * count);
+    const r = Object.hasOwn(picks, which) ? picks[which] : Math.floor(Math.random() * count);
     return rowOf(name, table, r);
   },
   findTableRow(name, column, value, which = 'first') {

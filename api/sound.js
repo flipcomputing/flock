@@ -1171,7 +1171,10 @@ export const flockSound = {
           selectedVoice = englishVoices[0];
         }
       } else {
-        const voiceNames = commonVoices[language]?.[voice] || [];
+        const voicesForLanguage = Object.hasOwn(commonVoices, language)
+          ? commonVoices[language]
+          : {};
+        const voiceNames = Object.hasOwn(voicesForLanguage, voice) ? voicesForLanguage[voice] : [];
 
         // 1. Try common voice names for the platform/language
         for (const voiceName of voiceNames) {

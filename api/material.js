@@ -1542,7 +1542,7 @@ export const flockMaterial = {
     angle = 0,
   } = {}) {
     const tiling =
-      (textureTilingFactors[materialName] ?? 1) /
+      (Object.hasOwn(textureTilingFactors, materialName) ? textureTilingFactors[materialName] : 1) /
       (Number.isFinite(scale) && scale > 0 ? scale : 1);
     const rotation = ((Number(angle) || 0) * Math.PI) / 180;
     if (flock?.materialsDebug) console.log(`Create material: ${materialName}`);
@@ -2132,7 +2132,7 @@ export const flockMaterial = {
       finalAngle
     );
 
-    if (!flock.materialCache) flock.materialCache = {};
+    if (!flock.materialCache) flock.materialCache = Object.create(null);
     if (cached && flock.materialCache[cacheKey]) return flock.materialCache[cacheKey];
 
     const materialParams = {
@@ -2169,7 +2169,7 @@ export const flockMaterial = {
   },
   getOrCreateTextMaterial(params, { cached = true } = {}) {
     const cacheKey = textMaterialCacheKey(params);
-    if (!flock.materialCache) flock.materialCache = {};
+    if (!flock.materialCache) flock.materialCache = Object.create(null);
     if (cached && flock.materialCache[cacheKey]) return flock.materialCache[cacheKey];
 
     const texture = new flock.BABYLON.DynamicTexture(

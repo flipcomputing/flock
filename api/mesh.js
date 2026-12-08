@@ -1582,7 +1582,9 @@ export const flockMesh = {
       setMetadata(descendant);
     });
 
-    const colliderShapeOverride = modelName ? objectColliderShapes[modelName] : null;
+    const colliderShapeOverride = Object.hasOwn(objectColliderShapes, modelName)
+      ? objectColliderShapes[modelName]
+      : null;
 
     // Cache key includes scale: baked shape dimensions are fixed to this call's scale.
     const shapeCacheKey = modelName ? `${modelName}::${scale}` : null;
@@ -1634,7 +1636,10 @@ export const flockMesh = {
       meshToAttach,
       targetMesh,
       boneName,
-      (target) => socketSpecsFor(target)[boneName],
+      (target) => {
+        const specs = socketSpecsFor(target);
+        return Object.hasOwn(specs, boneName) ? specs[boneName] : undefined;
+      },
       { x, y, z }
     );
   },
@@ -1784,7 +1789,9 @@ export const flockMesh = {
           }
           endFollow(followerMesh);
 
-          const side = LEGACY_FOLLOW_SIDES[followPosition] ?? followPosition;
+          const side = Object.hasOwn(LEGACY_FOLLOW_SIDES, followPosition)
+            ? LEGACY_FOLLOW_SIDES[followPosition]
+            : followPosition;
           const offset = new flock.BABYLON.Vector3(
             parseFloat(offsetX) || 0,
             parseFloat(offsetY) || 0,

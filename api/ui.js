@@ -118,7 +118,7 @@ const ACTION_BUTTON_LABELS = {
   LETTERS: ['R', 'E', 'F', '␣'],
 };
 function actionButtonLabels(actions) {
-  return ACTION_BUTTON_LABELS[actions] || null;
+  return Object.hasOwn(ACTION_BUTTON_LABELS, actions) ? ACTION_BUTTON_LABELS[actions] : null;
 }
 
 function renderControls(layout, scale) {

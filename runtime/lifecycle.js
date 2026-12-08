@@ -796,13 +796,13 @@ export const flockLifecycle = {
 
         // Clear all references
         flock.events = new Map();
-        flock.modelCache = {};
+        flock.modelCache = Object.create(null);
         flock.globalSounds = [];
-        flock.modelsBeingLoaded = {};
+        flock.modelsBeingLoaded = Object.create(null);
         flock.originalModelTransformations = {};
-        flock.geometryCache = {};
-        flock.materialCache = {};
-        flock.physicsShapeCache = {};
+        flock.geometryCache = Object.create(null);
+        flock.materialCache = Object.create(null);
+        flock.physicsShapeCache = Object.create(null);
         flock.pendingTriggers = new Map();
         flock.pendingIntersections = new Map();
         flock.pendingSelfIntersections = new Map();
@@ -922,11 +922,11 @@ export const flockLifecycle = {
     // Reset scene-wide state
     flock.events = new Map();
     resetTables();
-    flock.modelCache = {};
+    flock.modelCache = Object.create(null);
     flock.globalSounds = [];
-    flock.modelsBeingLoaded = {};
+    flock.modelsBeingLoaded = Object.create(null);
     flock.originalModelTransformations = {};
-    flock.geometryCache = {};
+    flock.geometryCache = Object.create(null);
     flock.pendingTriggers = new Map();
     flock.pendingIntersections = new Map();
     flock.pendingSelfIntersections = new Map();
@@ -937,9 +937,9 @@ export const flockLifecycle = {
     flock.modelReadyPromises = new Map();
     flock._animationFileCache = {};
     flock._modelInstances = Object.create(null);
-    flock.materialCache = {};
+    flock.materialCache = Object.create(null);
     flock._fogAwareShaderMaterials = new Set();
-    flock.physicsShapeCache = {};
+    flock.physicsShapeCache = Object.create(null);
     flock.havokAbortHandled = false;
     flock.disposed = false;
 

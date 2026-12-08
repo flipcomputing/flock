@@ -43,7 +43,7 @@ function compareValues(a, b, op) {
     GT: order > 0,
     GTE: order >= 0,
   };
-  return tests[op] ?? false;
+  return Object.hasOwn(tests, op) ? tests[op] : false;
 }
 
 function toBoolean(value) {
@@ -117,7 +117,7 @@ export const flockMath = {
     if (type === 'BOOLEAN') return toBoolean(value);
     const number = typeof value === 'boolean' ? Number(value) : parseNumberText(value);
     if (number === null) return '';
-    if (RADIX[type]) {
+    if (Object.hasOwn(RADIX, type)) {
       return Number.isSafeInteger(number) ? number.toString(RADIX[type]).toUpperCase() : '';
     }
     return type === 'INT' ? Math.trunc(number) : number;

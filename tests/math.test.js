@@ -106,6 +106,12 @@ export function runMathTests(flock) {
         expect(flock.toNumber('abc', 'HEX')).to.equal('');
       });
 
+      it('should treat a type named after an object built-in as an unknown type', function () {
+        expect(flock.toNumber('5', 'constructor')).to.equal(5);
+        expect(flock.toNumber('5', '__proto__')).to.equal(5);
+        expect(flock.toNumber('5', 'toString')).to.equal(5);
+      });
+
       it('should read prefixed binary and hexadecimal text', function () {
         expect(flock.toNumber('0b1010', 'INT')).to.equal(10);
         expect(flock.toNumber('0xFF', 'INT')).to.equal(255);

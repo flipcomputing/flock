@@ -298,7 +298,8 @@ export const flockSensing = {
     const [year, month, day] = (date ?? '').split('-').map(Number);
     const [hour = 0, minute = 0, second = 0] = (time ?? '').split(':').map(Number);
     if (part === 'day_of_week') return new Date(Date.UTC(year, month - 1, day)).getUTCDay() || 7;
-    return { year, month, day, hour, minute, second }[part] ?? 0;
+    const parts = { year, month, day, hour, minute, second };
+    return (Object.hasOwn(parts, part) ? parts[part] : undefined) ?? 0;
   },
   convertTime(ms, unit) {
     switch (unit) {

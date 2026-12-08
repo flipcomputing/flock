@@ -369,7 +369,7 @@ function besideAnchor(mesh, target, side, gap = 0) {
   const from = worldHalfAxes(mesh);
   let goal = to.centre;
   let level = false;
-  if (SIDES[side]) {
+  if (Object.hasOwn(SIDES, side) && SIDES[side]) {
     const [axisIndex, sign] = SIDES[side];
     const halfAxis = to.halfAxes[axisIndex];
     const normal = halfAxis.normalizeToNew().scale(sign);

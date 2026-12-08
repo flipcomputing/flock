@@ -192,13 +192,13 @@ export const flock = {
   document: document,
   disposed: null,
   events: new Map(),
-  modelCache: {},
+  modelCache: Object.create(null),
   globalSounds: [],
   originalModelTransformations: {},
-  modelsBeingLoaded: {},
-  geometryCache: {},
-  materialCache: {},
-  physicsShapeCache: {},
+  modelsBeingLoaded: Object.create(null),
+  geometryCache: Object.create(null),
+  materialCache: Object.create(null),
+  physicsShapeCache: Object.create(null),
   flockNotReady: true,
   // Diagnostic flag like memoryDebug: logs raw micro:bit serial lines and
   // WebUSB status chatter to the console (debug level) while true.
