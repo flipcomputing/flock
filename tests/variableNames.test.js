@@ -23,6 +23,7 @@ import { defineConnectBlocks } from '../blocks/connect.js';
 import { defineTableBlocks } from '../blocks/tables.js';
 import { highlightBlockById } from '../ui/blocklyutil.js';
 import { setProjectLoading } from '../main/projectLoading.js';
+import { renameVariableNameClashes } from '../main/projectJson.js';
 
 export function runVariableNamesTests() {
   describe('Variable naming @variablenames', function () {
@@ -61,6 +62,103 @@ export function runVariableNamesTests() {
       resetRecent();
       workspace.dispose();
       setProjectLoading(false);
+    });
+
+    describe('names that differ only in capitals on load', function () {
+      const names = (project) => project.variables.map((variable) => variable.name);
+      const load = (project) => {
+        renameVariableNameClashes(project);
+        Blockly.serialization.workspaces.load(project, workspace);
+      };
+
+      it('numbers a later clash across types with the lowest free number', function () {
+        const project = {
+          blocks: { languageVersion: 0, blocks: [] },
+          variables: [
+            { name: 'Phone', id: 'table', type: 'Table' },
+            { name: 'phone', id: 'mesh' },
+            { name: 'phone2', id: 'other' },
+          ],
+        };
+        expect(renameVariableNameClashes(project)).to.equal(1);
+        expect(names(project)).to.deep.equal(['Phone', 'phone3', 'phone2']);
+      });
+
+      it('loads two variables of one type that Blockly would otherwise refuse', function () {
+        const project = {
+          blocks: { languageVersion: 0, blocks: [] },
+          variables: [
+            { name: 'score', id: 'a' },
+            { name: 'Score', id: 'b' },
+          ],
+        };
+        load(project);
+        const map = workspace.getVariableMap();
+        expect(map.getVariableById('a').getName()).to.equal('score');
+        expect(map.getVariableById('b').getName()).to.equal('Score2');
+      });
+
+      it('keeps a procedure input name and renames the other variable', function () {
+        const project = {
+          blocks: {
+            languageVersion: 0,
+            blocks: [
+              {
+                type: 'procedures_defnoreturn',
+                fields: { NAME: 'jump' },
+                extraState: { params: [{ name: 'height', id: 'param' }] },
+              },
+              { type: 'procedures_callnoreturn', extraState: { name: 'jump', params: ['height'] } },
+            ],
+          },
+          variables: [
+            { name: 'Height', id: 'global' },
+            { name: 'height', id: 'param' },
+          ],
+        };
+        load(project);
+        const map = workspace.getVariableMap();
+        expect(map.getVariableById('param').getName()).to.equal('height');
+        expect(map.getVariableById('global').getName()).to.equal('Height2');
+        const [call] = workspace.getBlocksByType('procedures_callnoreturn');
+        expect(call.arguments_).to.deep.equal(['height']);
+      });
+
+      it('updates a reference that carries the old name', function () {
+        const project = {
+          blocks: {
+            languageVersion: 0,
+            blocks: [{ type: 'variables_get', fields: { VAR: { id: 'mesh', name: 'phone' } } }],
+          },
+          variables: [
+            { name: 'Phone', id: 'table', type: 'Table' },
+            { name: 'phone', id: 'mesh' },
+          ],
+        };
+        renameVariableNameClashes(project);
+        expect(project.blocks.blocks[0].fields.VAR).to.deep.equal({ id: 'mesh', name: 'phone2' });
+      });
+
+      it('gives each clashing variable its own name in generated code', function () {
+        const project = {
+          blocks: {
+            languageVersion: 0,
+            blocks: [
+              { type: 'variables_set', fields: { VAR: { id: 'table' } } },
+              { type: 'variables_set', fields: { VAR: { id: 'mesh' } } },
+            ],
+          },
+          variables: [
+            { name: 'Phone', id: 'table', type: 'Table' },
+            { name: 'phone', id: 'mesh' },
+          ],
+        };
+        load(project);
+        javascriptGenerator.init(workspace);
+        const codeName = (id) =>
+          javascriptGenerator.nameDB_.getName(id, Blockly.Names.NameType.VARIABLE);
+        expect([codeName('table'), codeName('mesh')]).to.deep.equal(['Phone', 'phone2']);
+      });
     });
 
     describe('default names', function () {

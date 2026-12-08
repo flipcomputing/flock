@@ -1,3 +1,65 @@
+function eachObject(value, visit) {
+  if (!value || typeof value !== 'object') return;
+  if (!Array.isArray(value)) visit(value);
+  for (const child of Object.values(value)) eachObject(child, visit);
+}
+
+function parameterKeys(blocks) {
+  const ids = new Set();
+  const names = new Set();
+  eachObject(blocks, (object) => {
+    const params = object.extraState?.params;
+    if (!Array.isArray(params)) return;
+    for (const param of params) {
+      if (param?.id) ids.add(param.id);
+      else if (typeof param?.name === 'string') names.add(param.name);
+    }
+  });
+  return { ids, names };
+}
+
+export function renameVariableNameClashes(data) {
+  const variables = Array.isArray(data?.variables) ? data.variables : [];
+  if (variables.length < 2) return 0;
+
+  const params = parameterKeys(data.blocks);
+  const isParam = (variable) =>
+    params.ids.has(variable.id) ||
+    (!variable.type && params.names.has(variable.name));
+  const ordered = [...variables.filter(isParam), ...variables.filter((v) => !isParam(v))];
+
+  const taken = new Set();
+  const clashing = [];
+  for (const variable of ordered) {
+    const key = String(variable.name).toLowerCase();
+    if (taken.has(key) && !isParam(variable)) clashing.push(variable);
+    else taken.add(key);
+  }
+
+  const renamed = new Map();
+  for (const variable of clashing) {
+    const from = String(variable.name);
+    let n = 2;
+    while (taken.has(`${from}${n}`.toLowerCase())) n += 1;
+    variable.name = `${from}${n}`;
+    taken.add(variable.name.toLowerCase());
+    renamed.set(variable.id, { from, to: variable.name });
+  }
+
+  eachObject(data.blocks, (object) => {
+    const rename = renamed.get(object.id);
+    if (rename && object.name === rename.from) object.name = rename.to;
+  });
+  if (renamed.size) {
+    console.warn(
+      `Renamed variables whose names differ only in capitals: ${[...renamed.values()]
+        .map(({ from, to }) => `${from} → ${to}`)
+        .join(', ')}`
+    );
+  }
+  return renamed.size;
+}
+
 export function validateBlocklyJson(json) {
   // 1. Parse JSON safely
   let data;

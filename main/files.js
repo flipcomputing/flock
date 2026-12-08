@@ -18,7 +18,7 @@ import { replaceUnrecognisedBlocks } from '../blocks/unknownBlock.js';
 import { syncWallInputs } from '../blocks/shapes.js';
 import { convertLegacyInitialTransforms } from '../ui/legacyTransforms.js';
 import { setProjectLoading } from './projectLoading.js';
-import { validateBlocklyJson } from './projectJson.js';
+import { renameVariableNameClashes, validateBlocklyJson } from './projectJson.js';
 import { DEFAULT_CANVAS_ASPECT, getCanvasAspectName, setCanvasAspectName } from './canvasAspect.js';
 import { autosaveHeld } from './autosaveHold.js';
 import { isProjectLoading } from './projectLoading.js';
@@ -192,6 +192,7 @@ export function loadWorkspaceAndExecute(
 
   try {
     convertTableColumnInputs(validatedJson);
+    renameVariableNameClashes(validatedJson);
     const unrecognised = replaceUnrecognisedBlocks(validatedJson);
     Blockly.serialization.workspaces.load(validatedJson, workspace);
     syncCollapsedBlockIcons(workspace);
