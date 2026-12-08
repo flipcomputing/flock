@@ -171,10 +171,10 @@ npm run test:csp-smoke
 ```
 
 `test:csp-smoke` serves `dist/` with `vite preview`, which sends the production headers. It then loads the
-editor, runs a project, triggers save and import, and checks that:
+editor, imports a small project, runs it, triggers save, and checks that:
 
-- the SES and wrapper scripts ran in the sandbox iframe, so their hashes match;
-- no `securitypolicyviolation` events were recorded, in the editor page or the sandbox document;
+- the project ran on the block engine without errors, and no sandbox iframe was created;
+- no `securitypolicyviolation` events were recorded;
 - the editor page blocks `eval`;
 - analytics requests were made.
 

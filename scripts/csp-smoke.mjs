@@ -5,6 +5,34 @@ import fs from 'node:fs/promises';
 const PORT = Number(process.env.CSP_SMOKE_PORT || 4173);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
+const SAMPLE_TEXT = 'csp smoke';
+const SAMPLE_PROJECT = {
+  blocks: {
+    languageVersion: 0,
+    blocks: [
+      {
+        type: 'start',
+        x: 10,
+        y: 10,
+        inputs: {
+          DO: {
+            block: {
+              type: 'create_box',
+              fields: { ID_VAR: { name: 'box1' } },
+              next: {
+                block: {
+                  type: 'print_text',
+                  inputs: { TEXT: { block: { type: 'text', fields: { TEXT: SAMPLE_TEXT } } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    ],
+  },
+};
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -103,6 +131,19 @@ try {
     else requestSources.other.add(origin);
   });
 
+  const runErrors = [];
+  let projectPrinted = false;
+  const dialogs = [];
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.message());
+    dialog.accept();
+  });
+  page.on('pageerror', (error) => runErrors.push(error.message));
+  page.on('console', (message) => {
+    if (message.text() === SAMPLE_TEXT) projectPrinted = true;
+    if (/Block engine error|Engine not ready/.test(message.text())) runErrors.push(message.text());
+  });
+
   await page.exposeFunction('recordCspViolation', (eventData) => {
     cspViolations.push(eventData);
   });
@@ -126,29 +167,30 @@ try {
   });
   await page.locator('#blocklyDiv [role="treeitem"]').nth(1).click({ force: true });
 
-  await page.click('#runCodeButton', { force: true });
-  await page.waitForSelector('#flock-iframe', {
-    state: 'attached',
-    timeout: 20_000,
+  await page.waitForSelector('#fileInput:not([disabled])', { state: 'attached' });
+  await page.waitForFunction(() => window.loadingCode === false, null, { timeout: 60_000 });
+  await page.setInputFiles('#fileInput', {
+    name: 'csp-smoke-sample.flock',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(SAMPLE_PROJECT), 'utf8'),
   });
   await page.waitForFunction(
-    () => {
-      const win = document.getElementById('flock-iframe')?.contentWindow;
-      return typeof win?.harden === 'function' && typeof win?.__flockSettle === 'function';
-    },
-    null,
+    (text) =>
+      window.loadingCode === false &&
+      window.mainWorkspace
+        ?.getAllBlocks(false)
+        .some((block) => block.type === 'text' && block.getFieldValue('TEXT') === text),
+    SAMPLE_TEXT,
     { timeout: 20_000 }
   );
+  for (let tries = 0; !projectPrinted && tries < 40; tries++) {
+    await page.evaluate(() => window.executeCode());
+    await sleep(250);
+  }
+  const sandboxIframe = await page.evaluate(() => !!document.getElementById('flock-iframe'));
 
   await page.evaluate(() => document.getElementById('exportCodeButton').click());
   await page.waitForTimeout(500);
-
-  await page.setInputFiles('#importFile', {
-    name: 'csp-smoke-sample.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from('{"blocks":{"languageVersion":0,"blocks":[]}}', 'utf8'),
-  });
-  await page.waitForTimeout(1000);
 
   const analyticsOriginsSeen = new Set();
   for (const origin of [
@@ -169,6 +211,10 @@ try {
       Object.entries(requestSources).map(([key, set]) => [key, [...set].sort()])
     ),
     analyticsOriginsSeen: [...analyticsOriginsSeen].sort(),
+    dialogs,
+    runErrors,
+    projectPrinted,
+    sandboxIframe,
   };
 
   // Strict CSP: the editor page itself can't compile strings, only the sandbox document can.
@@ -191,6 +237,14 @@ try {
     throw new Error(
       `Detected ${summary.cspViolations.length} CSP violation(s). See artifacts/csp-smoke-summary.json`
     );
+  }
+
+  if (summary.runErrors.length > 0 || !summary.projectPrinted) {
+    throw new Error('The project run failed. See artifacts/csp-smoke-summary.json');
+  }
+
+  if (summary.sandboxIframe) {
+    throw new Error('The project ran in the SES sandbox, not the block engine.');
   }
 
   if (summary.editorEval !== 'blocked') {
