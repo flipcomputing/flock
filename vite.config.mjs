@@ -69,6 +69,12 @@ function loadModuleEntriesByScript(html, fileName) {
   return preloaded.replace('</body>', `${loader}\n</body>`);
 }
 
+const XR_MODEL_SOURCES = [
+  'https://immersive-web.github.io/webxr-input-profiles/',
+  'https://controllers.babylonjs.com',
+  'https://assets.babylonjs.com/core/HandMeshes/',
+].join(' ');
+
 const TRUSTED_TYPES_POLICY = "require-trusted-types-for 'script'; trusted-types default";
 
 // `frame-ancestors` is only enforced from HTTP headers (ignored in CSP meta tags).
@@ -76,7 +82,7 @@ const TRUSTED_TYPES_POLICY = "require-trusted-types-for 'script'; trusted-types 
 // fallback for browsers that don't.
 function productionMetaPolicy(pageScriptHashes) {
   const scriptHashes = [...new Set(pageScriptHashes)].join(' ');
-  return `default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' ${scriptHashes} 'strict-dynamic' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com; font-src 'self' data:; connect-src 'self' https: https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://stats.g.doubleclick.net; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; manifest-src 'self'; ${TRUSTED_TYPES_POLICY}`;
+  return `default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' ${scriptHashes} 'strict-dynamic' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com; font-src 'self' data:; connect-src 'self' https: ${XR_MODEL_SOURCES} https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://stats.g.doubleclick.net; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; manifest-src 'self'; ${TRUSTED_TYPES_POLICY}`;
 }
 
 let productionHeaderPolicy = null;
@@ -84,7 +90,7 @@ let productionHeaderPolicy = null;
 // Dev server CSP: no analytics domains, ws: added for Vite HMR WebSocket, and 'unsafe-eval'
 // because the browser tests compile generated code with new Function.
 const CSP_DEV_META_POLICY =
-  "default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: ws:; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; manifest-src 'self'";
+  `default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: ${XR_MODEL_SOURCES} ws:; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; manifest-src 'self'`;
 const CSP_DEV_POLICY = `${CSP_DEV_META_POLICY}; frame-ancestors 'self'`;
 const CSP_DEV_INDEX_META_POLICY = `${CSP_DEV_META_POLICY}; ${TRUSTED_TYPES_POLICY}`;
 const CSP_META_PLACEHOLDER = '__FLOCK_CSP_META__';

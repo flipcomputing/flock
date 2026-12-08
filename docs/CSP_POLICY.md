@@ -151,6 +151,12 @@ that escaped would reach the editor page and its policy. The compartment and the
 - `https://www.google-analytics.com`, `https://region1.google-analytics.com`, `https://stats.g.doubleclick.net`
   - `connect-src` (and `img-src` for the first): Google Analytics collection endpoints.
 
+- `https://immersive-web.github.io/webxr-input-profiles/`, `https://controllers.babylonjs.com`,
+  `https://assets.babylonjs.com/core/HandMeshes/`
+  - `connect-src`: controller and hand models Babylon fetches when entering XR. If they are blocked, XR
+    still works and Flock shows a banner instead of the models. They are already covered by `https:`,
+    but listed so they keep working if `https:` is removed.
+
 Cloudflare Web Analytics is not used: Cloudflare would inject its beacon as a `<script src>` tag, which
 the policy blocks. Its automatic setup must stay off for `app.flockxr.com` in the Cloudflare dashboard.
 

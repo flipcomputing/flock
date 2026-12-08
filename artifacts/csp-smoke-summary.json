@@ -1,0 +1,40 @@
+{
+  "baseUrl": "http://127.0.0.1:4173",
+  "cspViolations": [],
+  "runtimeSources": {
+    "document": [
+      "http://127.0.0.1:4173"
+    ],
+    "script": [
+      "http://127.0.0.1:4173",
+      "https://www.googletagmanager.com"
+    ],
+    "stylesheet": [],
+    "image": [
+      "http://127.0.0.1:4173"
+    ],
+    "font": [],
+    "media": [],
+    "fetch": [
+      "http://127.0.0.1:4173",
+      "https://region1.google-analytics.com"
+    ],
+    "xhr": [
+      "http://127.0.0.1:4173"
+    ],
+    "websocket": [],
+    "frame": [],
+    "other": [
+      "http://127.0.0.1:4173"
+    ]
+  },
+  "analyticsOriginsSeen": [
+    "https://region1.google-analytics.com",
+    "https://www.googletagmanager.com"
+  ],
+  "dialogs": [],
+  "runErrors": [],
+  "projectPrinted": true,
+  "sandboxIframe": false,
+  "editorEval": "blocked"
+}
