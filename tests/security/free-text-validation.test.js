@@ -75,7 +75,31 @@ const TESTED_TEXT_FIELDS = [
   'time_value.TIME',
   'datetime_value.DATETIME',
   'money_value.AMOUNT',
+  'table_add_column.UNIT',
+  'to_number.UNIT',
 ];
+
+function dataOnly(node) {
+  if (node.type === 'Literal') return true;
+  if (node.type === 'UnaryExpression') return node.operator === '-' && dataOnly(node.argument);
+  if (node.type === 'ArrayExpression') return node.elements.every(dataOnly);
+  if (node.type !== 'ObjectExpression') return false;
+  return node.properties.every(
+    (property) =>
+      property.type === 'Property' &&
+      property.kind === 'init' &&
+      !property.computed &&
+      !property.method &&
+      dataOnly(property.value)
+  );
+}
+
+function unitOf(objectNode) {
+  const property = objectNode.properties.find(
+    (candidate) => (candidate.key.name ?? candidate.key.value) === 'unit'
+  );
+  return property?.value.value;
+}
 
 const payload = '"; alert(1); //';
 
@@ -373,6 +397,33 @@ export function runTextFieldValidationTests() {
         expect(expression.value).to.be.a('number');
         expect(Number.isFinite(expression.value)).to.equal(true);
       }
+    });
+
+    it('table_add_column passes its unit only as data', function () {
+      const block = Blockly.serialization.blocks.append(
+        { type: 'table_add_column', fields: { TYPE: 'NUMBER', UNIT: payload } },
+        workspace
+      );
+      const call = soleExpression(generate(block));
+      expect(call.type).to.equal('CallExpression');
+      expect(call.callee.name).to.equal('addTableColumn');
+      const type = call.arguments.at(-1);
+      expect(type.type).to.equal('ObjectExpression');
+      expect(dataOnly(type)).to.equal(true);
+      expect(unitOf(type)).to.equal(block.getFieldValue('UNIT'));
+    });
+
+    it('to_number passes its unit only as data', function () {
+      const block = Blockly.serialization.blocks.append(
+        { type: 'to_number', fields: { TYPE: 'FLOAT', AS: 'TEXT', UNIT: payload } },
+        workspace
+      );
+      const call = soleExpression(generate(block));
+      expect(call.type).to.equal('CallExpression');
+      expect(call.callee.name).to.equal('convertTo');
+      expect(call.arguments.slice(1).every(dataOnly)).to.equal(true);
+      expect(call.arguments[1].type).to.equal('ObjectExpression');
+      expect(unitOf(call.arguments[1])).to.equal(block.getFieldValue('UNIT'));
     });
 
     it('an unresolved keyword block does not stop the blocks below it', function () {
