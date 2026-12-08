@@ -86,7 +86,7 @@ function count(haystack, needle) {
 
 export function declareSections(c, blocks) {
   for (const block of blocks) {
-    if (block.type === 'section') c.scope.declare(`__section_${block.id}`);
+    if (block.type === 'section') c.scope.declare(c.internal('section', block.id));
   }
 }
 
@@ -288,7 +288,7 @@ export function registerLanguageExecutors(map) {
     let def = block.getSurroundParent();
     while (def && !PROCEDURE_DEFINITIONS.has(def.type)) def = def.getSurroundParent();
     if (!def) return node.empty;
-    const result = c.variable(`__return_${def.id}`);
+    const result = c.variable(c.internal('return', def.id));
     const condition = c.value(block, 'CONDITION', false);
     const value = block.getInput('VALUE')
       ? c.value(block, 'VALUE', undefined)
@@ -308,7 +308,7 @@ export function registerLanguageExecutors(map) {
   });
 
   define('section', (block, c) => {
-    const key = `__section_${block.id}`;
+    const key = c.internal('section', block.id);
     c.scope.declare(key);
     const section = c.variable(key);
     const ids = block.containedBlockIds_ || [];
@@ -346,7 +346,7 @@ export function registerLanguageExecutors(map) {
       }
       return statement([], () => c.apiCall('unloadAllSectionsQueued', []), { awaitResult: true });
     }
-    const section = c.variable(`__section_${target.id}`);
+    const section = c.variable(c.internal('section', target.id));
     const calls = nested
       ? {
           LOAD: ['loadSection', true],

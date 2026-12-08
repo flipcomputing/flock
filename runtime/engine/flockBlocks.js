@@ -699,7 +699,7 @@ export function registerFlockExecutors(map) {
     registerMesh(block);
     const group = groupParent(c);
     const compartment = (name) => {
-      const groupId = `__group_${block.id}_${name}`;
+      const groupId = c.internal(`group ${name}`, block.id);
       return c.callback([groupId], () => c.withGroupParent(groupId, () => c.chainOf(block, name)));
     };
     const build = compartment('PARTS');

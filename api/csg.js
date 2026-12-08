@@ -1559,9 +1559,8 @@ export const flockCSG = {
         : this.subtractMeshes(modelId, base, toolParts);
     }
 
-    const combine = { merge: 'mergeMeshes', intersect: 'intersectMeshes', hull: 'createHull' }[
-      operation
-    ];
+    const combines = { merge: 'mergeMeshes', intersect: 'intersectMeshes', hull: 'createHull' };
+    const combine = Object.hasOwn(combines, operation) ? combines[operation] : null;
     if (!combine || !parts.length) return null;
     return this[combine](modelId, parts);
   },

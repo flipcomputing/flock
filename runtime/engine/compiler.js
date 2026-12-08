@@ -162,6 +162,13 @@ export class Compiler {
     this.groupParentId = null;
     this.programScope = null;
     this.programFrame = { v: [], p: null };
+    this.internalKeys = new Map();
+  }
+
+  internal(kind, id) {
+    const key = `${kind}:${id}`;
+    if (!this.internalKeys.has(key)) this.internalKeys.set(key, Symbol(key));
+    return this.internalKeys.get(key);
   }
 
   // Whether compiling the body created a callback that can outlive one pass of
@@ -256,6 +263,7 @@ export class Compiler {
   }
 
   variableName(id) {
+    if (typeof id === 'symbol') return id.description;
     return this.workspace.getVariableMap().getVariableById(id)?.name ?? id;
   }
 
@@ -328,23 +336,6 @@ export class Compiler {
       });
   }
 
-  // A plain synchronous callback returning a value, like the generated
-  // `(row) => (formula)`.
-  valueCallback(paramIds, compileValue) {
-    this.capturingCallbacks++;
-    const scope = new Scope(this.scope, { isFunction: true });
-    const slots = paramIds.map((id) => scope.declare(id));
-    const value = this.inScope(scope, compileValue);
-    if (value.async) return null;
-    const run = value.run;
-    return (f) =>
-      (...args) => {
-        const frame = { v: new Array(scope.size), p: f };
-        for (let i = 0; i < slots.length; i++) frame.v[slots[i]] = args[i];
-        return run(frame);
-      };
-  }
-
   // Function declarations are hoisted: they exist from the start of the
   // enclosing function, before the statements before them have run.
   hoist(init) {
@@ -369,10 +360,10 @@ export class Compiler {
   compileProcedure(def) {
     const scope = new Scope(this.scope, { isFunction: true });
     const paramIds = (def.argData_ ?? []).map((arg) => arg.model.getId());
-    const groupId = def.type === 'procedures_defprefab' ? `__prefab_${def.id}` : null;
+    const groupId = def.type === 'procedures_defprefab' ? this.internal('prefab', def.id) : null;
     if (groupId) paramIds.push(groupId);
     const paramSlots = paramIds.map((id) => scope.declare(id));
-    const returnSlot = scope.declare(`__return_${def.id}`);
+    const returnSlot = scope.declare(this.internal('return', def.id));
     const locals = procedureLocalVariables(def).map((variable) => ({
       slot: scope.declare(variable.getId()),
       initial: variable.name,
@@ -409,7 +400,7 @@ export class Compiler {
   // the calling script.
   apiCall(name, args) {
     if (this.rt.signal?.aborted) throw halt();
-    const fn = this.rt.api[name];
+    const fn = Object.hasOwn(this.rt.api, name) ? this.rt.api[name] : undefined;
     if (typeof fn !== 'function') throw new TypeError(`${name} is not a function`);
     let result;
     try {
@@ -453,7 +444,7 @@ export function compileWorkspace(workspace, executors, rt) {
   const statements = compiler.inScope(programScope, () => {
     for (const top of topBlocks) {
       if (top.type === 'section' && !contained.has(top.id)) {
-        programScope.declare(`__section_${top.id}`);
+        programScope.declare(compiler.internal('section', top.id));
       }
     }
     compiler.compileProcedures(topBlocks);

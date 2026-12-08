@@ -1,6 +1,6 @@
 import { evaluate, node, sequence, statement } from './compiler.js';
 import { arg, apiValue, callApi, compileValue } from './specs.js';
-import { optionValue } from './data.js';
+import { fromHost, optionValue } from './data.js';
 import {
   SIDE_OPTIONS,
   TRANSFORM_HERE,
@@ -1247,7 +1247,10 @@ export function registerApiExecutors(map) {
     const material = block.hasMaterial_?.() ?? true;
     const build = async (prefabGroup, values) => {
       if (!record?.call) throw new ReferenceError(`${procedureName} is not defined`);
-      await record.call(c.rt.programFrame, [...values, prefabGroup]);
+      const args = fromHost([...values, prefabGroup], 'addPrefab', (error) =>
+        c.rt.reportHost(error)
+      );
+      await record.call(c.rt.programFrame, args);
     };
     return statement(
       [...position, ...args],
