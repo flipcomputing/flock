@@ -457,12 +457,8 @@ export async function loadWorkspace(workspace, executeCallback) {
       }
 
       const trusted = isTrustedProjectUrl(validatedUrl);
-      const newTabHref = isFramedByOtherSite()
-        ? `${window.location.origin}${window.location.pathname}?project=${encodeURIComponent(validatedUrl.href)}`
-        : null;
-
-      if (newTabHref || !trusted) {
-        const choice = await openUntrustedProjectUrlModal(validatedUrl.origin, { newTabHref });
+      if (!trusted) {
+        const choice = await openUntrustedProjectUrlModal(validatedUrl.origin);
         if (choice !== 'open') {
           loadSavedOrStarter();
           return;

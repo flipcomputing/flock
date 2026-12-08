@@ -1731,11 +1731,8 @@ export default {
   untrusted_project_url_title_ui: 'Open project from another website?',
   untrusted_project_url_message_ui:
     "This project is from another website. Don't open it unless you trust it.",
-  untrusted_project_url_framed_message_ui:
-    'This project is from another website. If you trust it, open it in a new tab.',
   framed_editor_message: "Flock XR can't run inside another website.",
   framed_editor_open_link: 'Open Flock XR in a new tab',
-  untrusted_project_url_new_tab_link_ui: 'Open in new tab',
   untrusted_project_link_title_ui: 'Open this project?',
   untrusted_project_link_message_ui:
     "This project came inside a link, so Flock XR can't tell where it's from. Only continue if you trust where you got the link — it will run in your browser.",

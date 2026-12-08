@@ -49,24 +49,13 @@ function setTranslatedText(id, key) {
 }
 
 // Resolves 'open' or 'cancel'; 'cancel' if the modal markup is missing.
-// With newTabHref the project can only be opened in a new tab, never here.
-export function openUntrustedProjectUrlModal(origin, { newTabHref = null } = {}) {
+export function openUntrustedProjectUrlModal(origin) {
   const modal = getModal();
   if (!modal) return Promise.resolve('cancel');
 
   const kind = origin ? 'url' : 'link';
   setTranslatedText('untrusted-project-url-modal-title', `untrusted_project_${kind}_title`);
-  setTranslatedText(
-    'untrustedProjectUrlMessage',
-    newTabHref ? 'untrusted_project_url_framed_message' : `untrusted_project_${kind}_message`
-  );
-
-  const newTabLink = document.getElementById('untrustedProjectUrlNewTabLink');
-  newTabLink?.classList.toggle('hidden', !newTabHref);
-  if (newTabLink && newTabHref) newTabLink.href = newTabHref;
-  document
-    .getElementById('untrustedProjectUrlOpenButton')
-    ?.classList.toggle('hidden', !!newTabHref);
+  setTranslatedText('untrustedProjectUrlMessage', `untrusted_project_${kind}_message`);
 
   const originElement = document.getElementById('untrustedProjectUrlOrigin');
   if (originElement) {
@@ -93,9 +82,6 @@ function installModal() {
   document
     .getElementById('untrustedProjectUrlOpenButton')
     ?.addEventListener('click', () => closeModal('open'));
-  document
-    .getElementById('untrustedProjectUrlNewTabLink')
-    ?.addEventListener('click', () => closeModal('cancel'));
   document
     .getElementById('untrustedProjectUrlCancelButton')
     ?.addEventListener('click', () => closeModal('cancel'));

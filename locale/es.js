@@ -1627,11 +1627,8 @@ export default {
   untrusted_project_url_title_ui: '¿Abrir proyecto de otro sitio web?', // ai
   untrusted_project_url_message_ui:
     'Este proyecto es de otro sitio web. No lo abras a menos que confíes en él.', // ai
-  untrusted_project_url_framed_message_ui:
-    'Este proyecto es de otro sitio web. Si confías en él, ábrelo en una pestaña nueva.', // ai
   framed_editor_message: 'Flock XR no puede funcionar dentro de otro sitio web.', // ai
   framed_editor_open_link: 'Abrir Flock XR en una pestaña nueva', // ai
-  untrusted_project_url_new_tab_link_ui: 'Abrir en una pestaña nueva', // ai
   untrusted_project_link_title_ui: '¿Abrir este proyecto?', // ai
   untrusted_project_link_message_ui:
     'Este proyecto venía dentro de un enlace, así que Flock XR no puede saber de dónde viene. Continúa solo si confías en el lugar donde conseguiste el enlace — se ejecutará en tu navegador.', // ai
