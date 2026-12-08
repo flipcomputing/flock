@@ -46,6 +46,7 @@ jobs:
       - name: Install Playwright system dependencies (Linux)
         if: runner.os == 'Linux'
         run: npx playwright install-deps chromium
+      - run: npm run test:startup-smoke
       - run: npm run test:api babylon
       - run: npm run test:api security
       - run: npm run test:api sandbox
