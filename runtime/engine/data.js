@@ -1,4 +1,5 @@
 const MAX_DEPTH = 16;
+const PREFAB_SLOT = '__prefabSlot';
 const halts = new WeakSet();
 const engineFunctions = new WeakSet();
 
@@ -49,6 +50,10 @@ function copyPlain(value, convert, onAccessor) {
       enumerable: true,
       configurable: true,
     });
+  }
+  const slot = Object.getOwnPropertyDescriptor(value, PREFAB_SLOT);
+  if (slot && !slot.enumerable && Number.isInteger(slot.value)) {
+    Object.defineProperty(copy, PREFAB_SLOT, { value: slot.value });
   }
   return copy;
 }
