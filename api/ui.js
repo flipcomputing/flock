@@ -11,6 +11,7 @@ import {
 } from '../accessibility/uiA11y.js';
 import { setInteractIndicatorEnabled } from '../ui/interactIndicator.js';
 import { getPlayerControlsEnabled, onControlPreferenceChange } from '../ui/controlPreferences.js';
+import { normaliseColourInput } from '../blocks/colourvalidation.js';
 
 let flock;
 //let fontFamily = "Asap";
@@ -294,6 +295,14 @@ function sanitizeInputText(val, { maxLen = 500 } = {}) {
   return s;
 }
 
+function uiColour(value, fallback) {
+  if (Array.isArray(value)) return uiColour(value[0], fallback);
+  if (value !== null && typeof value === 'object') {
+    return uiColour(value.color ?? value.baseColor, fallback);
+  }
+  return (typeof value === 'string' && normaliseColourInput(value)) || fallback;
+}
+
 function layoutUIText(bg, options, { announce = true } = {}) {
   const textBlock = bg.children[0];
   const { text, fontSize, color, backgroundColor, alpha } = options;
@@ -301,10 +310,10 @@ function layoutUIText(bg, options, { announce = true } = {}) {
   const resolvedAlpha = isFinite(Number(alpha)) ? Math.min(Math.max(Number(alpha), 0), 1) : 1;
   const paddingV = 6 * flock.displayScale;
 
-  bg.background = flock.hexToRgba(backgroundColor || '#ffffff', resolvedAlpha);
+  bg.background = flock.hexToRgba(uiColour(backgroundColor, '#ffffff'), resolvedAlpha);
 
   textBlock.text = text;
-  textBlock.color = color || 'white';
+  textBlock.color = uiColour(color, 'white');
 
   const px = Number(fontSize || 24) * flock.displayScale;
   textBlock.fontSize = px;
@@ -345,8 +354,8 @@ function layoutUIButton(button, options) {
     button.textBlock.fontSize = Math.round((parseInt(textSize) || 20) * flock.displayScale);
   }
 
-  button.color = textColor || 'white';
-  button.background = backgroundColor || 'blue';
+  button.color = uiColour(textColor, 'white');
+  button.background = uiColour(backgroundColor, 'blue');
   const { h, v } = anchorControl(button, x, y, options);
 
   registerUIButton(button.name, text, button, a11yRect(h, v, scaledWidth, scaledHeight));
@@ -372,10 +381,10 @@ function layoutUIInput(input, options) {
   input.placeholderText = sanitizeInputText(text);
   input.width = `${scaledInputWidth}px`;
   input.height = `${scaledInputHeight}px`;
-  input.color = textColor || 'black';
+  input.color = uiColour(textColor, 'black');
   input.placeholderColor = input.color;
-  input.background = backgroundColor || 'white';
-  input.focusedBackground = backgroundColor || 'white';
+  input.background = uiColour(backgroundColor, 'white');
+  input.focusedBackground = input.background;
   input.fontSize = scaledFontSize;
   const pair = anchorAxis(x, options.hAlign, 'RIGHT');
   const v = anchorAxis(y, options.vAlign, 'BOTTOM');
@@ -391,8 +400,8 @@ function layoutUIInput(input, options) {
 
   button.width = `${buttonWidth}px`;
   button.height = `${scaledInputHeight}px`;
-  button.color = backgroundColor || 'gray';
-  button.background = textColor || 'white';
+  button.color = uiColour(backgroundColor, 'gray');
+  button.background = uiColour(textColor, 'white');
   button.fontSize = scaledFontSize;
   placeControl(button, submitH, v);
 
@@ -422,8 +431,8 @@ function layoutUISlider(slider, options, { previous } = {}) {
   const scaledWidth = Math.round(resolvedSize.width * flock.displayScale);
   const scaledHeight = Math.round(resolvedSize.height * flock.displayScale);
 
-  slider.color = textColor || '#000000';
-  slider.background = backgroundColor || '#ffffff';
+  slider.color = uiColour(textColor, '#000000');
+  slider.background = uiColour(backgroundColor, '#ffffff');
   slider.height = `${scaledHeight}px`;
   slider.width = `${scaledWidth}px`;
   const { h, v } = anchorControl(slider, x, y, options);

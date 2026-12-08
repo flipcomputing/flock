@@ -273,29 +273,20 @@ export function registerUIInput(
     nextTarget?.focus();
   };
 
-  // Inject a one-time stylesheet so ::placeholder can pick up the reversed colours
-  const _styleId = `flock-input-ph-${inputId}`;
-  const _phStyle = document.createElement('style');
-  _phStyle.id = _styleId;
-  document.head.appendChild(_phStyle);
-
   const _applyStyle = (focused) => {
     const rect = _computeFixedRect(inputPosParams);
     if (!rect) return;
-    const bg = babylonInput.background || '#ffffff';
-    const fg = babylonInput.color || '#000000';
-    const fs = babylonInput.fontSize || '16px';
     const border = focused
       ? '2px solid var(--color-focus-outline)'
       : '1px solid rgba(128,128,128,0.6)';
-    _phStyle.textContent = `#${_styleId}-el::placeholder { color: ${fg}; opacity: 0.5; }`;
-    htmlInput.id = `${_styleId}-el`;
     htmlInput.style.cssText =
       `position:fixed;left:${rect.left}px;top:${rect.top}px;` +
       `width:${rect.width}px;height:${rect.height}px;` +
-      `background:${bg};color:${fg};font-size:${fs};` +
       `border:${border};border-radius:3px;` +
       `z-index:${TWIN_Z_INDEX};box-sizing:border-box;padding:0 8px;`;
+    htmlInput.style.background = babylonInput.background || '#ffffff';
+    htmlInput.style.color = babylonInput.color || '#000000';
+    htmlInput.style.fontSize = babylonInput.fontSize || '16px';
   };
 
   // Show immediately so text is visible from the start
@@ -354,7 +345,6 @@ export function registerUIInput(
       submitBtn.removeEventListener('click', submit);
       submitBtn.removeEventListener('keydown', _onTwinKeydown);
       submitIndicator.remove();
-      _phStyle.remove();
       try {
         babylonInput.onDisposeObservable.remove(disposeObs);
       } catch {

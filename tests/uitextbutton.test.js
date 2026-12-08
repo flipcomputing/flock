@@ -246,6 +246,22 @@ export function runUITests(flock) {
         expect(button.isVisible).to.be.true;
       });
 
+      it('uses the default colours for text that is not a colour', function () {
+        const buttonId = flock.UIButton({
+          text: 'Click Me',
+          x: 100,
+          y: 100,
+          width: 'MEDIUM',
+          textColor: 'not a colour',
+          backgroundColor: 'red } body { x: y }',
+          buttonId: 'myButton',
+        });
+        const button = flock.scene.UITexture.getControlByName(buttonId);
+
+        expect(button.color).to.equal('white');
+        expect(button.background).to.equal('blue');
+      });
+
       it('should hide the button using the hide function', function () {
         flock.UIButton({
           text: 'Click Me',
@@ -644,6 +660,70 @@ export function runUITests(flock) {
         expect(input.color).to.equal('red');
         expect(input.background).to.equal('lightyellow');
         expect(input.fontSize).to.equal(`${Math.round(18 * flock.displayScale)}px`);
+      });
+
+      it('copies valid colours to the screen reader input', async function () {
+        await flock.UIInput({
+          text: 'placeholder',
+          x: 100,
+          y: 100,
+          id: 'myInput',
+          textColor: 'red',
+          backgroundColor: 'lightyellow',
+          mode: 'START',
+        });
+
+        const twin = document.querySelector('input[data-flock-twin="myInput"]');
+        expect(twin.style.color).to.equal('red');
+        expect(twin.style.background).to.include('lightyellow');
+      });
+
+      it('uses the default colours for text that is not a colour', async function () {
+        await flock.UIInput({
+          text: 'placeholder',
+          x: 100,
+          y: 100,
+          id: 'myInput',
+          textColor: 'not a colour',
+          backgroundColor: 'blue; width: 100vw',
+          mode: 'START',
+        });
+
+        const input = flock.scene.UITexture.getControlByName('myInput');
+        expect(input.color).to.equal('black');
+        expect(input.background).to.equal('white');
+      });
+
+      it('reads hex without a hash and the first colour of a list', async function () {
+        await flock.UIInput({
+          text: 'placeholder',
+          x: 100,
+          y: 100,
+          id: 'myInput',
+          textColor: 'ff0000',
+          backgroundColor: ['#00ff00', '#0000ff'],
+          mode: 'START',
+        });
+
+        const input = flock.scene.UITexture.getControlByName('myInput');
+        expect(input.color).to.equal('#ff0000');
+        expect(input.background).to.equal('#00ff00');
+      });
+
+      it('keeps colour text from adding page styles', async function () {
+        await flock.UIInput({
+          text: 'placeholder',
+          x: 100,
+          y: 100,
+          id: 'myInput',
+          textColor: 'red } body { outline: 3px dotted red } x {',
+          backgroundColor: 'blue; width: 100vw',
+          mode: 'START',
+        });
+
+        const twin = document.querySelector('input[data-flock-twin="myInput"]');
+        expect(getComputedStyle(document.body).outlineStyle).to.not.equal('dotted');
+        expect(twin.style.width).to.not.equal('100vw');
       });
 
       it('should use MEDIUM dimensions by default', async function () {

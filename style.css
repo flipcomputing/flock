@@ -302,6 +302,11 @@
   color: var(--color-text-primary);
 }
 
+[data-flock-twin]::placeholder {
+  color: inherit;
+  opacity: 0.5;
+}
+
 [data-theme='contrast'] #exampleButton {
   color: white !important;
   background-color: var(--color-bg) !important;
