@@ -60,10 +60,22 @@ the policy:
 - **Inline scripts added at runtime** are blocked. Load them from a file, or add their source to the
   build's hash list.
 - **Code that compiles strings** in the editor page, in Flock or in a dependency, throws an `EvalError`.
-  `npm run test:csp-smoke` catches it.
+  ESLint's `no-eval`, `no-new-func` and `no-implied-eval` rules catch it in Flock's code, and
+  `npm run test:csp-smoke` catches it in a dependency.
 
 `'strict-dynamic'` trusts whatever trusted code loads, so Flock code must never create a script from
-data: a project file, a URL parameter or anything a user supplies.
+data: a project file, a URL parameter or anything a user supplies. ESLint enforces this outside
+`tests/` and `scripts/`:
+
+- Script elements, workers and `importScripts` are only created in `runtime/sandbox.js` (the SES
+  scripts) and `runtime/dracoWorkers.js` (the Draco worker).
+- `createElement` and `createElementNS` take a fixed tag name. Elements whose tag is chosen at run time
+  go through `h` or `s` in `ui/dom.js`. These refuse `script` and the other elements Flock's UI never
+  builds with them (`meta`, `base`, `iframe`, `frame`, `object`, `embed`, `link`, `style` and `form`),
+  whatever the prefix or capitals, and refuse `on…` event handler attributes.
+- `import()` takes a fixed path.
+- Flock code never navigates the page or opens a window: no writes to `location` and no `open()`.
+  CSP has no control over where a page goes.
 
 The dev server keeps `'unsafe-inline'`, because its header is fixed while it serves pages such as
 `tests.html` with their own inline scripts. `npm run test:csp-smoke` checks the production policy.
@@ -155,7 +167,10 @@ These analytics scripts run with full access to the editor page. That's an accep
 ## Why the broad allowances are needed
 
 - `'unsafe-eval'` in the sandbox document only: SES evaluates project code there.
-- `'wasm-unsafe-eval'` in `script-src`: the Havok physics and Manifold WebAssembly modules.
+- `'wasm-unsafe-eval'` in `script-src`: the Havok physics and Manifold CSG WebAssembly modules, and the
+  Draco decoder, whose workers are created from a `blob:` URL and so run under the page's policy. It
+  only allows compiling WebAssembly, not JavaScript. Flock only ever loads WebAssembly from fixed files
+  in its own build, never from bytes a project supplies.
 - `'unsafe-inline'` in `style-src`: Blockly and Babylon.js add inline styles.
 - `https:` in `connect-src`: Flock can load a project file from any `https://` address the user approves
   (`?project=`). This does not let projects reach other sites. A project can only make requests through

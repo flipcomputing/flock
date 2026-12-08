@@ -19,6 +19,75 @@ const HTML_STRINGS = [
 ];
 const DOM_PARSER = { selector: "NewExpression[callee.name='DOMParser']", message: HTML_MESSAGE };
 
+const SCRIPT_MESSAGE =
+  "'strict-dynamic' trusts any script that Flock code creates, so scripts and workers are only created in runtime/sandbox.js and runtime/dracoWorkers.js.";
+const GLOBAL_OBJECT = '/^(window|self|globalThis)$/';
+const SCRIPT_CREATION = [
+  {
+    selector: "CallExpression[callee.property.name='createElement'][arguments.0.value=/(^|:)script$/i]",
+    message: SCRIPT_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.property.name='createElementNS'][arguments.1.value=/(^|:)script$/i]",
+    message: SCRIPT_MESSAGE,
+  },
+  { selector: "NewExpression[callee.name=/^(Worker|SharedWorker)$/]", message: SCRIPT_MESSAGE },
+  {
+    selector: `NewExpression[callee.property.name=/^(Worker|SharedWorker)$/][callee.object.name=${GLOBAL_OBJECT}]`,
+    message: SCRIPT_MESSAGE,
+  },
+  { selector: "CallExpression[callee.name='importScripts']", message: SCRIPT_MESSAGE },
+  {
+    selector: `CallExpression[callee.property.name='importScripts'][callee.object.name=${GLOBAL_OBJECT}]`,
+    message: SCRIPT_MESSAGE,
+  },
+];
+const TAG_MESSAGE =
+  'Pass a fixed tag name, or build the element with h or s from ui/dom.js, which refuse script and other risky elements.';
+const DYNAMIC_TAGS = [
+  {
+    selector:
+      "CallExpression[callee.property.name='createElement'][arguments.length>0][arguments.0.type!='Literal']",
+    message: TAG_MESSAGE,
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name='createElementNS'][arguments.length>1][arguments.1.type!='Literal']",
+    message: TAG_MESSAGE,
+  },
+];
+const DYNAMIC_IMPORT = [
+  {
+    selector: "ImportExpression[source.type!='Literal']",
+    message: "Import a fixed path: 'strict-dynamic' would trust a module whose path came from data.",
+  },
+];
+const NAVIGATION_MESSAGE = 'Flock code never navigates the page or opens windows: CSP cannot limit where they go.';
+const NAVIGATION = [
+  { selector: "AssignmentExpression[left.name='location']", message: NAVIGATION_MESSAGE },
+  { selector: "AssignmentExpression[left.property.name='location']", message: NAVIGATION_MESSAGE },
+  { selector: "AssignmentExpression[left.object.name='location']", message: NAVIGATION_MESSAGE },
+  {
+    selector: "AssignmentExpression[left.object.property.name='location']",
+    message: NAVIGATION_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^(assign|replace)$/][callee.object.name='location']",
+    message: NAVIGATION_MESSAGE,
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(assign|replace)$/][callee.object.property.name='location']",
+    message: NAVIGATION_MESSAGE,
+  },
+  {
+    selector: `CallExpression[callee.object.name=${GLOBAL_OBJECT}][callee.property.name='open']`,
+    message: NAVIGATION_MESSAGE,
+  },
+  { selector: "CallExpression[callee.type='Identifier'][callee.name='open']", message: NAVIGATION_MESSAGE },
+];
+const CODE_LOADING = [...DYNAMIC_IMPORT, ...NAVIGATION];
+
 /** @type {import('eslint').Linter.Config[]} */
 export default [
   {
@@ -81,15 +150,73 @@ export default [
     },
   },
   {
+    ignores: ['tests/**', 'scripts/**'],
+    rules: { 'no-eval': 'error', 'no-new-func': 'error', 'no-implied-eval': 'error' },
+  },
+  {
     ignores: ['tests/**', 'scripts/**', 'main/domReady.js', 'ui/authoredContent.js'],
-    rules: { 'no-restricted-syntax': ['error', DOM_CONTENT_LOADED, ...HTML_STRINGS, DOM_PARSER] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        DOM_CONTENT_LOADED,
+        ...HTML_STRINGS,
+        DOM_PARSER,
+        ...SCRIPT_CREATION,
+        ...DYNAMIC_TAGS,
+        ...CODE_LOADING,
+      ],
+    },
+  },
+  {
+    files: ['ui/dom.js'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        DOM_CONTENT_LOADED,
+        ...HTML_STRINGS,
+        DOM_PARSER,
+        ...SCRIPT_CREATION,
+        ...CODE_LOADING,
+      ],
+    },
+  },
+  {
+    files: ['runtime/sandbox.js', 'runtime/dracoWorkers.js'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        DOM_CONTENT_LOADED,
+        ...HTML_STRINGS,
+        DOM_PARSER,
+        ...DYNAMIC_TAGS,
+        ...CODE_LOADING,
+      ],
+    },
   },
   {
     files: ['main/domReady.js'],
-    rules: { 'no-restricted-syntax': ['error', ...HTML_STRINGS, DOM_PARSER] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...HTML_STRINGS,
+        DOM_PARSER,
+        ...SCRIPT_CREATION,
+        ...DYNAMIC_TAGS,
+        ...CODE_LOADING,
+      ],
+    },
   },
   {
     files: ['ui/authoredContent.js'],
-    rules: { 'no-restricted-syntax': ['error', DOM_CONTENT_LOADED, ...HTML_STRINGS] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        DOM_CONTENT_LOADED,
+        ...HTML_STRINGS,
+        ...SCRIPT_CREATION,
+        ...DYNAMIC_TAGS,
+        ...CODE_LOADING,
+      ],
+    },
   },
 ];
