@@ -9,9 +9,7 @@ const insets = () => {
   if (!_insetProbe) {
     _insetProbe = document.createElement('div');
     _insetProbe.style.cssText =
-      'position:fixed;visibility:hidden;pointer-events:none;top:0;left:0;box-sizing:content-box;width:0;height:0;' +
-      'padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);' +
-      'padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
+      'position:fixed;visibility:hidden;pointer-events:none;top:0;left:0;box-sizing:content-box;width:0;height:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
     document.body.appendChild(_insetProbe);
   }
   const cs = getComputedStyle(_insetProbe);

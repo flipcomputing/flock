@@ -62,12 +62,8 @@ function button(label, onClick) {
 
 function buildPanel() {
   panel = document.createElement('div');
-  panel.style.cssText = [
-    'position:fixed;inset:8px;z-index:2147483647;display:none;',
-    'background:rgba(0,0,0,0.9);color:#0f0;',
-    'font:11px/1.35 monospace;padding:10px;border-radius:6px;',
-    'overflow:auto;-webkit-overflow-scrolling:touch;',
-  ].join('');
+  panel.style.cssText =
+    'position:fixed;inset:8px;z-index:2147483647;display:none;background:rgba(0,0,0,0.9);color:#0f0;font:11px/1.35 monospace;padding:10px;border-radius:6px;overflow:auto;-webkit-overflow-scrolling:touch;';
 
   const bar = document.createElement('div');
   bar.style.cssText = 'margin-bottom:8px;';

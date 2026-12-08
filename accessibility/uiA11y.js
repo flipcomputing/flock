@@ -112,6 +112,15 @@ function _computeFixedRect({ x, y, w, h, hEdge, vEdge }) {
   };
 }
 
+function _createFocusIndicator() {
+  const indicator = document.createElement('div');
+  indicator.style.cssText =
+    'display:none;position:fixed;pointer-events:none;outline:3px solid var(--color-focus-outline);outline-offset:2px;border-radius:3px;box-sizing:border-box;';
+  indicator.style.zIndex = String(TWIN_Z_INDEX);
+  document.body.appendChild(indicator);
+  return indicator;
+}
+
 // Attach focus/blur handlers that move the element into view (fixed position) when focused
 function _attachFocusBehavior(el, posParams) {
   el.tabIndex = 0;
@@ -125,11 +134,7 @@ function _attachFocusBehavior(el, posParams) {
   el.style.color = 'transparent';
 
   // Floating focus-indicator div that appears over the canvas control
-  const indicator = document.createElement('div');
-  indicator.style.cssText =
-    `display:none;position:fixed;pointer-events:none;z-index:${TWIN_Z_INDEX};` +
-    'outline:3px solid var(--color-focus-outline);outline-offset:2px;border-radius:3px;box-sizing:border-box;';
-  document.body.appendChild(indicator);
+  const indicator = _createFocusIndicator();
 
   el.addEventListener('focus', () => {
     if (!el.matches(':focus-visible')) return;
@@ -280,10 +285,13 @@ export function registerUIInput(
       ? '2px solid var(--color-focus-outline)'
       : '1px solid rgba(128,128,128,0.6)';
     htmlInput.style.cssText =
-      `position:fixed;left:${rect.left}px;top:${rect.top}px;` +
-      `width:${rect.width}px;height:${rect.height}px;` +
-      `border:${border};border-radius:3px;` +
-      `z-index:${TWIN_Z_INDEX};box-sizing:border-box;padding:0 8px;`;
+      'position:fixed;border-radius:3px;box-sizing:border-box;padding:0 8px;';
+    htmlInput.style.left = `${rect.left}px`;
+    htmlInput.style.top = `${rect.top}px`;
+    htmlInput.style.width = `${rect.width}px`;
+    htmlInput.style.height = `${rect.height}px`;
+    htmlInput.style.border = border;
+    htmlInput.style.zIndex = String(TWIN_Z_INDEX);
     htmlInput.style.background = babylonInput.background || '#ffffff';
     htmlInput.style.color = babylonInput.color || '#000000';
     htmlInput.style.fontSize = babylonInput.fontSize || '16px';
@@ -386,11 +394,7 @@ export function registerUIText(id, text, posParams, { announce = true, live = tr
 
   let indicator = null;
   if (posParams) {
-    indicator = document.createElement('div');
-    indicator.style.cssText =
-      `display:none;position:fixed;pointer-events:none;z-index:${TWIN_Z_INDEX};` +
-      'outline:3px solid var(--color-focus-outline);outline-offset:2px;border-radius:3px;box-sizing:border-box;';
-    document.body.appendChild(indicator);
+    indicator = _createFocusIndicator();
 
     p.addEventListener('focus', () => {
       if (!p.matches(':focus-visible')) return;
@@ -475,11 +479,7 @@ export function registerUITable(id, data, getRect) {
   table.tabIndex = 0;
   _fillTable(table, data);
 
-  const indicator = document.createElement('div');
-  indicator.style.cssText =
-    `display:none;position:fixed;pointer-events:none;z-index:${TWIN_Z_INDEX};` +
-    'outline:3px solid var(--color-focus-outline);outline-offset:2px;border-radius:3px;box-sizing:border-box;';
-  document.body.appendChild(indicator);
+  const indicator = _createFocusIndicator();
 
   let frame = 0;
   const place = () => {

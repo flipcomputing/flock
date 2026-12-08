@@ -86,6 +86,33 @@ const NAVIGATION = [
   },
   { selector: "CallExpression[callee.type='Identifier'][callee.name='open']", message: NAVIGATION_MESSAGE },
 ];
+const CSS_MESSAGE =
+  'Keep CSS text fixed: set computed values one property at a time with style.x or style.setProperty, so a value cannot add CSS.';
+const CSS_TEXT = [
+  {
+    selector:
+      "AssignmentExpression[left.property.name='cssText'][right.type!='Literal']:not([right.type='TemplateLiteral'][right.expressions.length=0])",
+    message: CSS_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.property.name='setAttribute'][arguments.0.value=/^style$/i]",
+    message: CSS_MESSAGE,
+  },
+  {
+    selector: 'CallExpression[callee.property.name=/^(insertRule|replaceSync)$/]',
+    message: CSS_MESSAGE,
+  },
+  { selector: "NewExpression[callee.name='CSSStyleSheet']", message: CSS_MESSAGE },
+  { selector: "NewExpression[callee.property.name='CSSStyleSheet']", message: CSS_MESSAGE },
+  {
+    selector: "CallExpression[callee.property.name='createElement'][arguments.0.value=/^style$/i]",
+    message: CSS_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.property.name='createElementNS'][arguments.1.value=/(^|:)style$/i]",
+    message: CSS_MESSAGE,
+  },
+];
 const CODE_LOADING = [...DYNAMIC_IMPORT, ...NAVIGATION];
 
 /** @type {import('eslint').Linter.Config[]} */
@@ -164,6 +191,7 @@ export default [
         ...SCRIPT_CREATION,
         ...DYNAMIC_TAGS,
         ...CODE_LOADING,
+        ...CSS_TEXT,
       ],
     },
   },
@@ -176,6 +204,21 @@ export default [
         ...HTML_STRINGS,
         DOM_PARSER,
         ...SCRIPT_CREATION,
+        ...CODE_LOADING,
+        ...CSS_TEXT,
+      ],
+    },
+  },
+  {
+    files: ['main/export.js'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        DOM_CONTENT_LOADED,
+        ...HTML_STRINGS,
+        DOM_PARSER,
+        ...SCRIPT_CREATION,
+        ...DYNAMIC_TAGS,
         ...CODE_LOADING,
       ],
     },
@@ -190,6 +233,7 @@ export default [
         DOM_PARSER,
         ...DYNAMIC_TAGS,
         ...CODE_LOADING,
+        ...CSS_TEXT,
       ],
     },
   },
@@ -203,6 +247,7 @@ export default [
         ...SCRIPT_CREATION,
         ...DYNAMIC_TAGS,
         ...CODE_LOADING,
+        ...CSS_TEXT,
       ],
     },
   },
@@ -216,6 +261,7 @@ export default [
         ...SCRIPT_CREATION,
         ...DYNAMIC_TAGS,
         ...CODE_LOADING,
+        ...CSS_TEXT,
       ],
     },
   },

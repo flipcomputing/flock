@@ -109,46 +109,7 @@ export function toggleContextDebug() {
 (function injectDebugUI() {
   const start = () => {
     if (!isDebugModeEnabled()) return;
-    // 1. Create Style with !important to prevent overrides
-    const style = document.createElement('style');
-    style.textContent = `
-            #flock-context-debug {
-                position: fixed !important;
-                top: 0 !important;
-                left: 50% !important;
-                transform: translateX(-50%) !important;
-                background: rgba(0, 0, 0, 0.85) !important;
-                color: #00ff00 !important;
-                padding: 4px 12px !important;
-                font-family: 'Consolas', 'Monaco', monospace !important;
-                font-size: 12px !important;
-                z-index: 999999 !important;
-                border: 1px solid #00ff00 !important;
-                border-top: none !important;
-                border-radius: 0 0 6px 6px !important;
-                pointer-events: none !important;
-                box-sizing: border-box !important;
-                width: 90% !important;
-                max-width: 400px !important;
-                overflow: hidden !important;
-                padding-right: 28px !important;
-            }
-            #flock-context-debug-close {
-                position: absolute !important;
-                top: 0 !important;
-                right: 4px !important;
-                background: none !important;
-                border: none !important;
-                color: #00ff00 !important;
-                font-size: 16px !important;
-                line-height: 1 !important;
-                cursor: pointer !important;
-                pointer-events: auto !important;
-            }
-        `;
-    document.head.appendChild(style);
 
-    // 2. Create the Element
     debugDiv = document.createElement('div');
     debugDiv.id = 'flock-context-debug';
     debugDiv.append(

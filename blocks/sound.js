@@ -19,17 +19,14 @@ class FieldAbcInput extends Blockly.FieldTextInput {
     // attribute values — so there is no XSS surface.
     const overlay = document.createElement('div');
     overlay.style.cssText =
-      'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;' +
-      'display:flex;align-items:center;justify-content:center';
+      'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
 
     const dialog = document.createElement('div');
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-labelledby', 'abc-dlg-title');
     dialog.style.cssText =
-      'background:#fff;border-radius:8px;padding:20px;display:flex;' +
-      'flex-direction:column;gap:12px;width:520px;max-width:90vw;' +
-      'box-shadow:0 8px 32px rgba(0,0,0,.3)';
+      'background:#fff;border-radius:8px;padding:20px;display:flex;flex-direction:column;gap:12px;width:520px;max-width:90vw;box-shadow:0 8px 32px rgba(0,0,0,.3)';
 
     const titleEl = document.createElement('h2');
     titleEl.id = 'abc-dlg-title';
@@ -45,8 +42,7 @@ class FieldAbcInput extends Blockly.FieldTextInput {
     textarea.spellcheck = false;
     textarea.setAttribute('aria-label', 'ABC notation');
     textarea.style.cssText =
-      'width:100%;box-sizing:border-box;font:13px/1.5 monospace;' +
-      'resize:vertical;border:1px solid #ccc;border-radius:4px;padding:8px';
+      'width:100%;box-sizing:border-box;font:13px/1.5 monospace;resize:vertical;border:1px solid #ccc;border-radius:4px;padding:8px';
     // Set via .value (textarea property), never via innerHTML
     textarea.value = current;
 
@@ -57,15 +53,13 @@ class FieldAbcInput extends Blockly.FieldTextInput {
     cancelBtn.type = 'button';
     cancelBtn.textContent = 'Cancel';
     cancelBtn.style.cssText =
-      'padding:7px 18px;border:1px solid #ccc;border-radius:4px;' +
-      'cursor:pointer;background:#f5f5f5;font-size:13px';
+      'padding:7px 18px;border:1px solid #ccc;border-radius:4px;cursor:pointer;background:#f5f5f5;font-size:13px';
 
     const importBtn = document.createElement('button');
     importBtn.type = 'button';
     importBtn.textContent = 'Import tune';
     importBtn.style.cssText =
-      'padding:7px 18px;border:none;border-radius:4px;cursor:pointer;' +
-      'background:#4a90d9;color:#fff;font-size:13px';
+      'padding:7px 18px;border:none;border-radius:4px;cursor:pointer;background:#4a90d9;color:#fff;font-size:13px';
 
     buttons.append(cancelBtn, importBtn);
     dialog.append(titleEl, hint, textarea, buttons);

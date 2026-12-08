@@ -22,6 +22,7 @@ function build(element, attrs, children) {
   }
   for (const [name, value] of Object.entries(attrs ?? {})) {
     if (/^on/i.test(name)) throw new TypeError(`Flock never sets event handler attributes (${name})`);
+    if (/^style$/i.test(name)) throw new TypeError('Flock sets styles one property at a time, not as a style attribute');
     if (value != null && value !== false) element.setAttribute(name, value === true ? '' : String(value));
   }
   element.append(...children.flat(Infinity).filter((child) => child != null && child !== false));
