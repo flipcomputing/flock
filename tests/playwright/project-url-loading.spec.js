@@ -161,3 +161,35 @@ test.describe('project= links to saved web pages', () => {
     expect(alerts).toEqual([]);
   });
 });
+
+test.describe('project= links that are not opened, with an autosaved project', () => {
+  const otherRepoUrl = 'https://raw.githubusercontent.com/someone/projects/main/demo.flock';
+  const starter = JSON.parse(fs.readFileSync(path.resolve('examples/starter.flock'), 'utf8'));
+  const saved = {
+    ...starter,
+    blocks: { ...starter.blocks, blocks: starter.blocks.blocks.slice(0, 2) },
+  };
+
+  async function expectAutosaveRestored(page) {
+    await expect
+      .poll(() => page.evaluate(() => window.mainWorkspace?.getTopBlocks(false).length), {
+        timeout: 20000,
+      })
+      .toBe(saved.blocks.blocks.length);
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript((text) => {
+      localStorage.setItem('flock_autosave.flock', text);
+    }, JSON.stringify(saved));
+  });
+
+  test('restores the autosave when the user cancels a GitHub link', async ({ page }) => {
+    await page.goto(`/?project=${encodeURIComponent(otherRepoUrl)}`);
+    await expect(page.locator('#untrustedProjectUrlModal')).not.toHaveClass(/hidden/, {
+      timeout: 30000,
+    });
+    await page.locator('#untrustedProjectUrlCancelButton').click();
+    await expectAutosaveRestored(page);
+  });
+});

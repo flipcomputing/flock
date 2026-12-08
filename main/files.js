@@ -386,6 +386,22 @@ export async function loadWorkspace(workspace, executeCallback) {
       });
   }
 
+  function loadSavedOrStarter() {
+    if (!savedState) {
+      loadStarter();
+      return;
+    }
+    try {
+      const json = parseProjectText(savedState);
+      restoringAutosave = true;
+      loadWorkspaceAndExecute(json, workspace, effectiveCallback);
+    } catch (error) {
+      restoringAutosave = false;
+      console.error('Error loading autosaved project:', error);
+      loadStarter();
+    }
+  }
+
   if (reset) {
     console.warn('Resetting workspace and clearing local storage.');
     workspace.clear();
@@ -436,7 +452,7 @@ export async function loadWorkspace(workspace, executeCallback) {
         }
       } catch (error) {
         console.error('Invalid project URL:', error);
-        loadStarter();
+        loadSavedOrStarter();
         return;
       }
 
@@ -448,7 +464,7 @@ export async function loadWorkspace(workspace, executeCallback) {
       if (newTabHref || !trusted) {
         const choice = await openUntrustedProjectUrlModal(validatedUrl.origin, { newTabHref });
         if (choice !== 'open') {
-          loadStarter();
+          loadSavedOrStarter();
           return;
         }
       }
@@ -464,7 +480,7 @@ export async function loadWorkspace(workspace, executeCallback) {
         if (!isTrustedProjectUrl(finalUrl) && finalUrl.origin !== approvedOrigin) {
           const choice = await openUntrustedProjectUrlModal(finalUrl.origin);
           if (choice !== 'open') {
-            loadStarter();
+            loadSavedOrStarter();
             return;
           }
         }
@@ -473,21 +489,11 @@ export async function loadWorkspace(workspace, executeCallback) {
       } catch (error) {
         console.error('Error loading project from URL:', error);
         alert(translate(alertKeyForProjectError(error)));
-        loadStarter();
+        loadSavedOrStarter();
       }
     }
-  } else if (savedState) {
-    try {
-      const json = parseProjectText(savedState);
-      restoringAutosave = true;
-      loadWorkspaceAndExecute(json, workspace, effectiveCallback);
-    } catch (error) {
-      restoringAutosave = false;
-      console.error('Error loading autosaved project:', error);
-      loadStarter();
-    }
   } else {
-    loadStarter();
+    loadSavedOrStarter();
   }
 }
 
