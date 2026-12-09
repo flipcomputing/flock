@@ -4,6 +4,7 @@ import { javascriptGenerator } from 'blockly/javascript';
 import { defineGenerators } from '../generators/generators.js';
 import '../blocks/blocks.js';
 import { defineShapeBlocks } from '../blocks/shapes.js';
+import { defineSceneBlocks } from '../blocks/scene.js';
 import { getParamDefaultShadowState } from '../blocks/procedureParams.js';
 import {
   isInsideProcedureDefinition,
@@ -42,6 +43,7 @@ export function runProcedureParamsTests() {
 
     before(function () {
       if (!Blockly.Blocks['create_box']) defineShapeBlocks();
+      if (!Blockly.Blocks['create_copies']) defineSceneBlocks();
       if (!javascriptGenerator.forBlock['procedures_defnoreturn']) defineGenerators();
     });
 
@@ -446,6 +448,38 @@ export function runProcedureParamsTests() {
         expect(optionNames(body)).to.include('i');
         expect(optionNames(after)).to.not.include('i');
         expect(optionNames(outside)).to.not.include('i');
+      });
+
+      it('scopes a collection item and number to its sections', function () {
+        const score = workspace.getVariableMap().createVariable('score');
+        const copies = Blockly.serialization.blocks.append(
+          {
+            type: 'create_copies',
+            fields: { ITEM_VAR: { name: 'item' }, INDEX: { name: 'count' } },
+            extraState: '<mutation has_do="true" has_then="false"></mutation>',
+            inputs: {
+              COUNT: { block: getter(score) },
+              DO: { block: { type: 'variables_set', fields: { VAR: { name: 'item' } } } },
+            },
+            next: {
+              block: { type: 'variables_set', fields: { VAR: { id: score.getId() } } },
+            },
+          },
+          workspace
+        );
+        const body = copies.getInputTargetBlock('DO');
+        const count = copies.getInputTargetBlock('COUNT');
+        const after = copies.getNextBlock();
+        const local = localVariableIds(workspace);
+
+        expect(optionNames(body)).to.include.members(['item', 'count']);
+        expect(optionNames(after)).to.not.include('item');
+        expect(optionNames(after)).to.not.include('count');
+        expect(optionNames(count)).to.not.include('item');
+        expect(optionNames(count)).to.not.include('count');
+        for (const name of ['item', 'count']) {
+          expect(local.has(workspace.getVariableMap().getVariable(name).getId())).to.equal(true);
+        }
       });
 
       it('scopes a for each item to the loop body and declares it there', function () {

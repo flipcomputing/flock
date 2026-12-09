@@ -424,6 +424,7 @@ export function getMeshesFromBlockKey(blockKey) {
 }
 
 const CLONE_LIKE_TYPES = new Set(['clone_mesh', 'mirror_mesh']);
+const REBUILT_FROM_SOURCE_TYPES = new Set([...CLONE_LIKE_TYPES, 'create_copies']);
 
 // move_to_xyz / change_color only update live under a clone or mirror,
 // whose own block has no position or colour inputs.
@@ -944,7 +945,7 @@ export function updateOrCreateMeshFromBlock(block, changeEvent) {
         changeEvent?.type === Blockly.Events.BLOCK_MOVE
     );
   }
-  if (CLONE_LIKE_TYPES.has(block.type)) {
+  if (REBUILT_FROM_SOURCE_TYPES.has(block.type)) {
     scheduleCloneRebuild(block);
     return;
   }
@@ -1849,7 +1850,7 @@ function rebuildCloneLike(block, attempt) {
 
   const sourceOwner = ownerBlocksOfVariable(block, 'SOURCE_MESH')[0];
   const sourceReady =
-    block.type === 'clone_mesh' ? hasCloneSource(block) : getMeshFromBlock(sourceOwner);
+    block.type === 'mirror_mesh' ? getMeshFromBlock(sourceOwner) : hasCloneSource(block);
   if (!sourceReady) {
     // The source may itself be mid-rebuild (e.g. a model reloading).
     if (sourceOwner && attempt < CLONE_SOURCE_RETRIES) {
@@ -1878,7 +1879,7 @@ export function rebuildDependentClones(block) {
   cloneRebuildChains.delete(block.id);
   const variableId = getOwnVar(block);
   if (!variableId || block.disposed) return;
-  for (const type of CLONE_LIKE_TYPES) {
+  for (const type of REBUILT_FROM_SOURCE_TYPES) {
     for (const other of block.workspace.getBlocksByType(type, false)) {
       if (chain.has(other.id)) continue;
       if (

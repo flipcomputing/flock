@@ -2,6 +2,7 @@ import * as Blockly from 'blockly';
 import { categoryColours } from '../toolbox.js';
 import {
   handleBlockChange,
+  handleBlockCreateEvent,
   handleMeshLifecycleChange,
   handleFieldOrChildChange,
   addDoMutatorWithToggleBehavior,
@@ -17,6 +18,7 @@ import { mapNames } from '../config.js';
 import { updateOrCreateMeshFromBlock, watchCloneSources } from '../ui/blockmesh.js';
 import { addInitialTransformRows, defineSameNumberBlock } from './initialTransformRows.js';
 import { translate, getTooltip, getOption } from '../main/translation.js';
+import { grabVariableOnDrag } from './procedureParams.js';
 
 function initSceneJsonBlock(block, { type, args0, inputsInline = true }) {
   block.jsonInit({
@@ -578,6 +580,79 @@ export function defineSceneBlocks() {
       this.setStyle('scene_blocks');
       addDoMutatorWithToggleBehavior(this);
       addInitialTransformRows(this, { resize: true, position: true });
+    },
+  };
+
+  Blockly.Blocks['create_copies'] = {
+    init: function () {
+      const dropdown = (name, values) => ({
+        type: 'field_dropdown',
+        name,
+        options: values.map((value) => [getOption(`copies_${value}`), value]),
+      });
+      this.jsonInit({
+        message0: translate('create_copies'),
+        args0: [
+          {
+            type: 'field_variable',
+            name: 'ID_VAR',
+            variable: nextVariableName(this, 'collection'),
+          },
+          { type: 'field_variable', name: 'SOURCE_MESH', variable: window.currentMesh },
+          { type: 'input_value', name: 'COUNT', check: 'Number' },
+          dropdown('LAYOUT', ['ROW', 'STACK', 'GRID', 'CIRCLE']),
+          { type: 'input_value', name: 'SPACING', check: 'Number' },
+          { type: 'input_value', name: 'PER_ROW', check: 'Number' },
+          { type: 'field_grabbable_variable', name: 'ITEM_VAR', variable: 'item' },
+          { type: 'field_grabbable_variable', name: 'INDEX', variable: 'count' },
+          { type: 'input_dummy', name: 'EACH' },
+        ],
+        inputsInline: true,
+        colour: categoryColours['Scene'],
+        tooltip: getTooltip('create_copies'),
+        previousStatement: null,
+        nextStatement: null,
+      });
+      this.getField('ITEM_VAR').defaultVariableName = 'item';
+      const showPerRow = (layout) => {
+        this.getInput('PER_ROW')?.setVisible(layout === 'GRID');
+        if (this.rendered) this.queueRender();
+        return layout;
+      };
+      this.getField('LAYOUT').setValidator(showPerRow);
+      showPerRow(this.getFieldValue('LAYOUT'));
+      this.getField('INDEX').defaultVariableName = 'count';
+
+      registerBlockHandler(
+        this,
+        (changeEvent) => {
+          handleBlockCreateEvent(this, changeEvent, 'collection');
+          if (changeEvent.blockId === this.id && handleMeshLifecycleChange(this, changeEvent)) {
+            return;
+          }
+          if (handleFieldOrChildChange(this, changeEvent)) return;
+          if (
+            changeEvent.type === Blockly.Events.BLOCK_CREATE &&
+            changeEvent.ids?.includes(this.id)
+          ) {
+            updateOrCreateMeshFromBlock(this, changeEvent);
+          }
+          watchCloneSources(this, changeEvent);
+        },
+        { allEvents: true }
+      );
+
+      this.setHelpUrl(getHelpUrlFor(this.type));
+      this.setStyle('scene_blocks');
+      this.syncOptionsRow_ = function () {
+        this.getInput('EACH').setVisible(Boolean(this.isDoOpen?.()));
+      };
+      addDoMutatorWithToggleBehavior(this);
+      grabVariableOnDrag(this, (field) => field.getValue());
+      const toggle = this.getField('TOGGLE_BUTTON').getParentInput();
+      this.inputList.splice(this.inputList.indexOf(toggle), 1);
+      this.inputList.splice(this.inputList.indexOf(this.getInput('PER_ROW')) + 1, 0, toggle);
+      this.syncOptionsRow_();
     },
   };
 }

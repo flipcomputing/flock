@@ -43,6 +43,7 @@ import * as tableText from './api/tableText';
 import * as boards from './api/boards.js';
 import * as monitors from './api/monitors.js';
 import * as charts from './api/charts.js';
+import * as copies from './api/copies.js';
 import * as sandbox from './runtime/sandbox.js';
 import * as blockEngine from './runtime/engine/run.js';
 import * as readiness from './runtime/readiness.js';
@@ -93,6 +94,7 @@ const flockModules = [
   boards,
   monitors,
   charts,
+  copies,
   sandbox,
   blockEngine,
   readiness,
@@ -233,6 +235,7 @@ export const flock = {
   ...boards.flockBoards,
   ...monitors.flockMonitors,
   ...charts.flockCharts,
+  ...copies.flockCopies,
   ...sandbox.flockSandbox,
   ...blockEngine.flockEngine,
   ...readiness.flockReadiness,

@@ -937,6 +937,20 @@ const toolboxSceneMeshes = {
       type: 'clone_mesh',
       keyword: 'clone',
     },
+    ...(isFeatureEnabled('dataScience')
+      ? [
+          {
+            kind: 'block',
+            type: 'create_copies',
+            keyword: 'array',
+            inputs: {
+              COUNT: { shadow: { type: 'math_number', fields: { NUM: 5 } } },
+              SPACING: { shadow: { type: 'math_number', fields: { NUM: 1.2 } } },
+              PER_ROW: { shadow: { type: 'math_number', fields: { NUM: 3 } } },
+            },
+          },
+        ]
+      : []),
     {
       kind: 'block',
       type: 'create_marker',

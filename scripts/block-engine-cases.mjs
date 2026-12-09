@@ -556,6 +556,29 @@ export const cases = {
       { name: 'Top', id: 'v_Top', type: 'Table' },
     ],
   },
+  copies: project(
+    ['cube', 'cubes', 'item', 'n'],
+    [
+      start(box('cube', 0), {
+        type: 'create_copies',
+        fields: {
+          ID_VAR: varRef('cubes'),
+          SOURCE_MESH: varRef('cube'),
+          ITEM_VAR: varRef('item'),
+          INDEX: varRef('n'),
+          LAYOUT: 'GRID',
+        },
+        extraState: '<mutation has_do="true" has_then="true"></mutation>',
+        inputs: {
+          COUNT: num(3),
+          SPACING: num(1.5),
+          PER_ROW: num(2),
+          DO: { block: print(get('n')) },
+          THEN: { block: print(join(txt('then '), get('n'))) },
+        },
+      }),
+    ]
+  ),
   pie_chart: {
     ...project(
       ['pie'],

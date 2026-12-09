@@ -483,6 +483,9 @@ export const flockTransform = {
   positionAt(meshName, options) {
     return flock._positionMeshAt(meshName, options, { byAnchor: true });
   },
+  _worldHalfAxes(mesh) {
+    return worldHalfAxes(mesh);
+  },
   _applyInitialTransform(mesh, { position = null, rotation = null, size = null } = {}) {
     if (size) {
       resizeMesh(mesh, {

@@ -7,7 +7,14 @@ const PROCEDURE_DEFINITION_TYPES = new Set([
 ]);
 const DECLARING_FIELDS = ['ID_VAR', 'CLONE_VAR'];
 const LOCAL_BLOCK_TYPE = 'local_variable';
-const LOOP_TYPES = new Set(['controls_for', 'controls_forEach', 'table_for_each_row']);
+const LOOP_TYPES = new Set([
+  'controls_for',
+  'controls_forEach',
+  'table_for_each_row',
+  'create_copies',
+]);
+const LOOP_FIELDS = { create_copies: ['ITEM_VAR', 'INDEX'] };
+const SECTION_SCOPED = { create_copies: ['DO', 'THEN'] };
 const WRITING_FIELDS = { variables_set: ['VAR'], math_change: ['VAR'] };
 
 function procedureParamIds(block) {
@@ -35,7 +42,9 @@ function localBlockVariableIds(block) {
 function scopedVariableIds(block) {
   if (block.type === LOCAL_BLOCK_TYPE) return localBlockVariableIds(block);
   if (LOOP_TYPES.has(block.type)) {
-    return ['VAR', 'INDEX'].map((name) => block.getFieldValue(name)).filter(Boolean);
+    return (LOOP_FIELDS[block.type] ?? ['VAR', 'INDEX'])
+      .map((name) => block.getFieldValue(name))
+      .filter(Boolean);
   }
   if (!PROCEDURE_DEFINITION_TYPES.has(block.type)) return [];
   const body = block.getInputTargetBlock('STACK')?.getDescendants(false) ?? [];
@@ -43,6 +52,10 @@ function scopedVariableIds(block) {
 }
 
 function coversChild(ancestor, child) {
+  const sections = SECTION_SCOPED[ancestor.type];
+  if (sections && child) {
+    return sections.some((name) => ancestor.getInputTargetBlock(name) === child);
+  }
   const encloses = LOOP_TYPES.has(ancestor.type) || PROCEDURE_DEFINITION_TYPES.has(ancestor.type);
   return !child || !encloses || child !== ancestor.getNextBlock();
 }

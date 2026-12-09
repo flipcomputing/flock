@@ -553,6 +553,40 @@ export function registerSceneGenerators(javascriptGenerator) {
                           blockKey: ${JSON.stringify(block.id)}${mode}${initialTransform(block)}${doCode ? `,\ncallback: ${doCode}` : ''}${getThenCallback(block, cloneVariableName)}
                   });\n${maybeParentToGroup(cloneVariableName)}`;
   };
+
+  javascriptGenerator.forBlock['create_copies'] = function (block, generator) {
+    const sourceMeshName = generator.nameDB_.getName(
+      block.getFieldValue('SOURCE_MESH'),
+      Blockly.Names.NameType.VARIABLE
+    );
+    const value = (name, fallback) =>
+      generator.valueToCode(block, name, generator.ORDER_ATOMIC) || fallback;
+    const { generatedName: collection, userVariableName: collectionName } = getVariableInfo(
+      block,
+      'ID_VAR'
+    );
+    const copyId = block.getFieldValue('ITEM_VAR');
+    const indexId = block.getFieldValue('INDEX');
+    const params = [generator.getVariableName(copyId)];
+    if (indexId && indexId !== copyId) params.push(generator.getVariableName(indexId));
+    meshMap[block.id] = block;
+    meshBlockIdMap[block.id] = block.id;
+
+    const doCode = block.getInput('DO') ? generator.statementToCode(block, 'DO') : '';
+    const thenCode = block.getInput('THEN') ? generator.statementToCode(block, 'THEN') : '';
+    const fn = (key, code) =>
+      code ? `,\n${key}: async function(${params.join(', ')}) {\n${code}}` : '';
+
+    return `${collection} = createCopies({
+sourceMeshName: ${sourceMeshName},
+copiesId: ${JSON.stringify(`${collectionName.slice(0, 40)}_${generateUniqueId()}`)},
+count: ${value('COUNT', '1')},
+layout: ${JSON.stringify(block.getFieldValue('LAYOUT'))},
+spacing: ${value('SPACING', '1.2')},
+perRow: ${value('PER_ROW', '3')},
+blockKey: ${JSON.stringify(block.id)}${fn('callback', doCode)}${fn('then', thenCode)}
+});\n`;
+  };
   // -------------------------------
   // EFFECTS
   // -------------------------------

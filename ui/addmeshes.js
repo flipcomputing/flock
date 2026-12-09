@@ -13,6 +13,7 @@ import {
   applyCloneDoBlocks,
   rebuildDependentClones,
   readNumberOrList,
+  readNumberInput,
   deleteMeshFromBlock,
   hasComputedValue,
   mapSourceFromBlock,
@@ -81,6 +82,11 @@ export function createMeshOnCanvas(block) {
 
   if (block.type === 'clone_mesh') {
     createCloneInternal(block);
+    return;
+  }
+
+  if (block.type === 'create_copies') {
+    createCopiesInternal(block);
     return;
   }
 
@@ -1042,6 +1048,45 @@ function createCloneInternal(block) {
       attachToEnclosingGroupIfAny(block, mesh);
       applyCloneDoBlocks(block, mesh);
       rebuildDependentClones(block);
+    });
+  });
+}
+
+// Copies only preview from a template that is already in the scene (or being
+// made): the template is the first copy, so a hidden stand-in won't do.
+function copiesSourceName(block) {
+  const sourceBlock = cloneSourceBlock(block);
+  if (!sourceBlock) return Promise.resolve(resolveVariableMeshName(block, 'SOURCE_MESH'));
+  const mesh = findBlockMesh(sourceBlock);
+  if (mesh) return Promise.resolve(mesh.name);
+  if (!isCurrentRun(creatingMeshes.get(sourceBlock.id))) return Promise.resolve(null);
+  return waitForBlockMesh(sourceBlock).then((m) => m?.name ?? null);
+}
+
+const copiesRequests = new Map();
+
+function createCopiesInternal(block) {
+  if (!flock.scene) return;
+  const request = { run: currentRun(), source: block.getFieldValue('SOURCE_MESH') };
+  const pending = copiesRequests.get(block.id);
+  if (pending && isCurrentRun(pending.run) && pending.source === request.source) return;
+  copiesRequests.set(block.id, request);
+  meshMap[block.id] = block;
+  meshBlockIdMap[block.id] = block.id;
+
+  copiesSourceName(block).then((sourceName) => {
+    if (copiesRequests.get(block.id) !== request) return;
+    copiesRequests.delete(block.id);
+    if (!sourceName || block.disposed || !isCurrentRun(request.run)) return;
+    if (!isEligibleForMeshCreation(block)) return;
+    flock.createCopies({
+      sourceMeshName: sourceName,
+      copiesId: (block.getField('ID_VAR')?.getText() || 'collection').slice(0, 40),
+      count: readNumberInput(block, 'COUNT', 1),
+      layout: block.getFieldValue('LAYOUT'),
+      spacing: readNumberInput(block, 'SPACING', 1.2),
+      perRow: readNumberInput(block, 'PER_ROW', 3),
+      blockKey: block.id,
     });
   });
 }

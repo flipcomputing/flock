@@ -836,6 +836,37 @@ export function registerApiExecutors(map) {
       if (group) c.apiCall('setParent', [group.get(f), target.get(f)]);
     });
   });
+  define('create_copies', (block, c) => {
+    registerMesh(block);
+    const sourceId = block.getFieldValue('SOURCE_MESH');
+    const source = c.variable(sourceId);
+    const collectionId = block.getFieldValue('ID_VAR');
+    const target = c.variable(collectionId);
+    const copyId = block.getFieldValue('ITEM_VAR');
+    const indexId = block.getFieldValue('INDEX');
+    const params = indexId && indexId !== copyId ? [copyId, indexId] : [copyId];
+    const entries = [
+      opt.node('sourceMeshName', node.sync(source.get)),
+      opt.constant('copiesId', `${c.variableName(collectionId).slice(0, 40)}_${generateUniqueId()}`),
+      opt.input('count', 'COUNT', 1),
+      opt.constant('layout', block.getFieldValue('LAYOUT')),
+      opt.input('spacing', 'SPACING', 1.2),
+      opt.input('perRow', 'PER_ROW', 3),
+      opt.constant('blockKey', block.id),
+    ];
+    for (const [key, input] of [
+      ['callback', 'DO'],
+      ['then', 'THEN'],
+    ]) {
+      if (hasStatements(block, input)) {
+        entries.push(opt.callback(key, c.callback(params, () => c.chainOf(block, input))));
+      }
+    }
+    const options = compileOptions(block, c, entries);
+    return statement(options.nodes, (vals, f) => {
+      target.set(f, c.apiCall('createCopies', [options.build(vals, f)]));
+    });
+  });
   define('mirror_mesh', (block, c) => {
     const mirrorVar = block.getFieldValue('ID_VAR');
     const target = c.variable(mirrorVar);

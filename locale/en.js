@@ -465,6 +465,8 @@ export default {
   say: 'say %1 for %2 s %3 \ntext: %4 on: %5 alpha: %6 size: %7 %8 %9',
   table_create: 'table %1 %2',
   table_from: 'table %1 from %2 %3',
+  create_copies:
+    'add collection %1 from %2 count: %3 \nlayout: %4 spacing: %5 per row: %6 \neach: %7 number: %8 %9',
   create_board: 'add board %1 showing %2 %3 width: %4 height: %5 rows: %6 \n%10 x: %7 y: %8 z: %9',
   create_pie_chart:
     'add pie chart %1 showing %2 labels: %3 sizes: %4 colors: %5 \nradius: %6 thickness: %7 %11 x: %8 y: %9 z: %10',
@@ -1140,6 +1142,10 @@ export default {
 
   COPY_option: 'copy',
   LINKED_option: 'linked',
+  copies_ROW_option: 'in a row',
+  copies_STACK_option: 'in a stack',
+  copies_GRID_option: 'in a grid',
+  copies_CIRCLE_option: 'in a circle',
 
   DYNAMIC_option: 'dynamic',
   ANIMATED_option: 'animated',
@@ -1636,6 +1642,8 @@ export default {
   board_no_columns: 'This table has no columns.',
   board_placement_world: 'in the world',
   board_placement_screen: 'fixed on screen',
+  create_copies_tooltip:
+    'Add a collection of copies of an object in a row, stack, grid or circle. The object is the first item. The first section runs for each item, with its number.',
   create_pie_chart_tooltip:
     'Add a 3D pie chart of a table. Each label gets one slice, sized by a number column or by counting rows. It changes when the table changes.',
   pie_count_rows: 'count rows',
