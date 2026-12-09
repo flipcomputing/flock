@@ -579,6 +579,28 @@ export const cases = {
       }),
     ]
   ),
+  copies_dispose: project(
+    ['cube', 'cubes', 'item', 'n'],
+    [
+      start(
+        box('cube', 0),
+        {
+          type: 'create_copies',
+          fields: {
+            ID_VAR: varRef('cubes'),
+            SOURCE_MESH: varRef('cube'),
+            ITEM_VAR: varRef('item'),
+            INDEX: varRef('n'),
+            LAYOUT: 'ROW',
+          },
+          inputs: { COUNT: num(3), SPACING: num(1.2), PER_ROW: num(3) },
+        },
+        waitSeconds(0.5),
+        { type: 'dispose', fields: { MODEL_VAR: varRef('cubes') } },
+        print(prop('cube', 'VISIBLE'))
+      ),
+    ]
+  ),
   pie_chart: {
     ...project(
       ['pie'],

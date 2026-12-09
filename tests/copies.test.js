@@ -197,6 +197,70 @@ export function runCopiesTests(flock) {
         expect(xs[1]).to.be.closeTo(2.4, 1e-6);
       });
 
+      it('disposes the whole collection, template included', async function () {
+        const boxId = makeBox('copiesSrc__8');
+        const otherId = makeBox('copiesOther__8');
+        const id = flock.createCopies({ sourceMeshName: boxId, copiesId: 'copiesTest8', count: 3 });
+        expect(await pollUntil(() => copiesOf('copiesTest8').length === 2)).to.be.true;
+        flock.dispose(id);
+        expect(copiesOf('copiesTest8')).to.have.length(0);
+        expect(flock.scene.getMeshByName(boxId)).to.be.null;
+        expect(flock.scene.getMeshByName(otherId)).to.not.be.null;
+      });
+
+      it('disposes a collection that is still being made', async function () {
+        const boxId = makeBox('copiesSrc__9');
+        const id = flock.createCopies({ sourceMeshName: boxId, copiesId: 'copiesTest9', count: 4 });
+        flock.dispose(id);
+        expect(await pollUntil(() => !flock.scene.getMeshByName(boxId))).to.be.true;
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(copiesOf('copiesTest9')).to.have.length(0);
+      });
+
+      it('still disposes the copies after the template was disposed on its own', async function () {
+        const boxId = makeBox('copiesSrc__11');
+        const id = flock.createCopies({ sourceMeshName: boxId, copiesId: 'copiesTest11', count: 3 });
+        expect(await pollUntil(() => copiesOf('copiesTest11').length === 2)).to.be.true;
+        flock.dispose(boxId);
+        flock.dispose(id);
+        expect(copiesOf('copiesTest11')).to.have.length(0);
+      });
+
+      it('stops every run that shares a collection id', async function () {
+        const firstId = makeBox('copiesSrc__12');
+        const secondId = makeBox('copiesSrc__13');
+        flock.createCopies({ sourceMeshName: firstId, copiesId: 'copiesTest12', count: 3 });
+        const id = flock.createCopies({
+          sourceMeshName: secondId,
+          copiesId: 'copiesTest12',
+          count: 3,
+        });
+        flock.dispose(id);
+        expect(
+          await pollUntil(
+            () => !flock.scene.getMeshByName(firstId) && !flock.scene.getMeshByName(secondId)
+          )
+        ).to.be.true;
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(copiesOf('copiesTest12')).to.have.length(0);
+      });
+
+      it('lets one item be disposed without touching the rest', async function () {
+        const boxId = makeBox('copiesSrc__10');
+        flock.createCopies({
+          sourceMeshName: boxId,
+          copiesId: 'copiesTest10',
+          count: 3,
+          callback: (name, number) => {
+            if (number === 2) flock.dispose(name);
+          },
+        });
+        expect(await pollUntil(() => copiesOf('copiesTest10').length === 1)).to.be.true;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(copiesOf('copiesTest10')).to.have.length(1);
+        expect(flock.scene.getMeshByName(boxId)).to.not.be.null;
+      });
+
       it('copies look like the template', async function () {
         const boxId = makeBox('copiesSrc__6');
         flock.createCopies({ sourceMeshName: boxId, copiesId: 'copiesTest6', count: 3 });

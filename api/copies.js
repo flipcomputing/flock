@@ -39,6 +39,10 @@ export function copyOffsets(layout, count, spacing, { width, height, depth }, pe
   return offsets;
 }
 
+// Collection id -> { sources, disposed }, so a collection can be disposed as a whole. A block run
+// repeatedly reuses its id, so every run under one id shares the record.
+const collections = new Map();
+
 function whenReady(name) {
   return new Promise((resolve) => flock.whenModelReady(name, () => resolve()));
 }
@@ -74,11 +78,25 @@ export const flockCopies = {
     const n = copyCount(count);
     const shape = COPY_LAYOUTS.includes(layout) ? layout : 'ROW';
     const signal = flock.abortController?.signal;
+    let collection = collections.get(copiesId);
+    if (!collection || collection.disposed) {
+      const scene = flock.scene;
+      const record = { sources: [], disposed: false };
+      collection = record;
+      collections.set(copiesId, record);
+      scene?.onDisposeObservable.addOnce(() => {
+        if (collections.get(copiesId) === record) collections.delete(copiesId);
+      });
+    }
+    const source = { sourceMeshName, template: null };
+    collection.sources.push(source);
+    const stopped = () => signal?.aborted || collection.disposed;
 
     flock.whenModelReady(sourceMeshName, async (template) => {
-      if (!template || template.isDisposed?.() || n === 0) return;
+      if (!template || template.isDisposed?.() || n === 0 || stopped()) return;
+      source.template = template;
       await flock._whenHierarchySettled(template);
-      if (signal?.aborted || template.isDisposed()) return;
+      if (stopped() || template.isDisposed()) return;
 
       const { halfAxes } = flock._worldHalfAxes(template);
       const units = [flock.BABYLON.Axis.X, flock.BABYLON.Axis.Y, flock.BABYLON.Axis.Z];
@@ -103,6 +121,10 @@ export const flockCopies = {
           cloneId: `${copiesId}_${number}`,
           blockKey,
           transform: (clone) => {
+            if (collection.disposed) {
+              flock.disposeMesh(clone);
+              return false;
+            }
             clone.metadata.copiesId = copiesId;
             placed = clone;
             target = clone.position.add(offset);
@@ -121,13 +143,27 @@ export const flockCopies = {
 
       if (callback || then) {
         await Promise.all(copies.map(whenReady));
-        if (signal?.aborted || template.isDisposed()) return;
+        if (stopped() || template.isDisposed()) return;
         await callback?.(sourceMeshName, 1);
-        if (signal?.aborted || template.isDisposed()) return;
+        if (stopped() || template.isDisposed()) return;
         await then?.(sourceMeshName, 1);
       }
     });
 
     return copiesId;
+  },
+  _disposeCollection(copiesId) {
+    const collection = collections.get(copiesId);
+    if (!collection) return false;
+    collections.delete(copiesId);
+    collection.disposed = true;
+    for (const mesh of [...(flock.scene?.meshes ?? [])]) {
+      if (mesh.metadata?.copiesId === copiesId && !mesh.isDisposed()) flock.disposeMesh(mesh);
+    }
+    for (const { sourceMeshName, template } of collection.sources) {
+      if (!template) flock.dispose(sourceMeshName);
+      else if (!template.isDisposed()) flock.disposeMesh(template);
+    }
+    return true;
   },
 };

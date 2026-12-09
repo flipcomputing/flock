@@ -1342,6 +1342,7 @@ export const flockScene = {
     });
   },
   dispose(meshName) {
+    if (flock._disposeCollection(meshName)) return;
     const uiButton = flock.scene.UITexture?.getControlByName(meshName);
 
     if (uiButton) {
