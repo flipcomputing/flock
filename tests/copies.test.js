@@ -72,11 +72,15 @@ export function runCopiesTests(flock) {
         created.length = 0;
       });
 
-      const colourOf = (mesh) =>
-        (mesh.material.diffuseColor ?? mesh.material.albedoColor).toHexString().toLowerCase();
+      const colourOf = (mesh) => {
+        const { material } = flock._lookTarget(mesh);
+        return (material.diffuseColor ?? material.albedoColor).toHexString().toLowerCase();
+      };
 
       const copiesOf = (id) =>
-        flock.scene.meshes.filter((m) => m.metadata?.copiesId === id && !m.isDisposed());
+        flock.scene.meshes.filter(
+          (m) => m.metadata?.copiesId === id && !m.metadata.lookVisual && !m.isDisposed()
+        );
 
       function makeBox(name) {
         const id = flock.createBox(name, {
@@ -125,7 +129,7 @@ export function runCopiesTests(flock) {
         );
       });
 
-      it('follows the template’s own axes', async function () {
+      it('turns each item like the template but keeps the layout along x', async function () {
         const boxId = makeBox('copiesSrc__3');
         const template = flock.scene.getMeshByName(boxId);
         template.rotationQuaternion = flock.eulerDegreesToQuat(0, 90, 0);
@@ -135,8 +139,13 @@ export function runCopiesTests(flock) {
         const start = flock._getAnchor(template);
         for (const copy of copiesOf('copiesTest3')) {
           const at = flock._getAnchor(copy);
-          expect(at.x - start.x).to.be.closeTo(0, 1e-6);
-          expect(Math.abs(at.z - start.z)).to.be.greaterThan(1);
+          expect(at.z - start.z).to.be.closeTo(0, 1e-6);
+          expect(at.x - start.x).to.be.greaterThan(1);
+          const same = flock.BABYLON.Quaternion.Dot(
+            copy.absoluteRotationQuaternion,
+            template.absoluteRotationQuaternion
+          );
+          expect(Math.abs(same)).to.be.closeTo(1, 1e-4);
         }
       });
 
@@ -243,6 +252,341 @@ export function runCopiesTests(flock) {
         ).to.be.true;
         await new Promise((resolve) => setTimeout(resolve, 300));
         expect(copiesOf('copiesTest12')).to.have.length(0);
+      });
+
+      it('exists once every item is in the scene, and not after dispose', async function () {
+        const boxId = makeBox('copiesSrc__14');
+        const id = flock.createCopies({
+          sourceMeshName: boxId,
+          copiesId: 'copiesTest14',
+          count: 4,
+        });
+        expect(flock.meshExists(id)).to.be.false;
+        expect(await pollUntil(() => flock.meshExists(id))).to.be.true;
+        expect(copiesOf('copiesTest14')).to.have.length(3);
+        flock.dispose(id);
+        expect(flock.meshExists(id)).to.be.false;
+      });
+
+      it('exists when an item was disposed in its first section', async function () {
+        const boxId = makeBox('copiesSrc__15');
+        const id = flock.createCopies({
+          sourceMeshName: boxId,
+          copiesId: 'copiesTest15',
+          count: 3,
+          callback: (name, number) => {
+            if (number === 2) flock.dispose(name);
+          },
+        });
+        expect(await pollUntil(() => flock.meshExists(id))).to.be.true;
+      });
+
+      async function makeCollection(name, copiesId, options = {}) {
+        const boxId = makeBox(name);
+        const id = flock.createCopies({ sourceMeshName: boxId, copiesId, count: 3, ...options });
+        expect(await pollUntil(() => flock.meshExists(id))).to.be.true;
+        const template = flock.scene.getMeshByName(boxId);
+        const items = () => [template, ...copiesOf(copiesId)];
+        return { id, boxId, template, items };
+      }
+
+      const nextFrame = () =>
+        new Promise((resolve) => flock.scene.onAfterRenderObservable.addOnce(() => resolve()));
+
+      async function frames(count = 3) {
+        for (let i = 0; i < count; i++) await nextFrame();
+      }
+
+      function offsetsFrom(template, meshes) {
+        const start = template.getAbsolutePosition();
+        return meshes
+          .map((m) => m.getAbsolutePosition().subtract(start))
+          .sort((a, b) => a.length() - b.length());
+      }
+
+      it('hides and shows every item through the collection', async function () {
+        const { id, items } = await makeCollection('copiesSrc__16', 'copiesTest16');
+        await flock.hide(id);
+        await frames();
+        items().forEach((m) => expect(flock._isShown(m), m.name).to.be.false);
+        await flock.show(id);
+        await frames();
+        items().forEach((m) => expect(flock._isShown(m), m.name).to.be.true);
+      });
+
+      it('colours every item through the collection', async function () {
+        const { id, items } = await makeCollection('copiesSrc__17', 'copiesTest17');
+        await flock.changeColor(id, { color: '#3366cc' });
+        items().forEach((m) => expect(colourOf(m), m.name).to.equal('#3366cc'));
+      });
+
+      it('keeps an item colour set in its first section', async function () {
+        const { id, template } = await makeCollection('copiesSrc__18', 'copiesTest18', {
+          callback: (name, number) =>
+            number === 2 ? flock.changeColor(name, { color: '#33cc33' }) : null,
+        });
+        await pollUntil(() => copiesOf('copiesTest18').some((m) => colourOf(m) === '#33cc33'));
+        await flock.changeColor(id, { color: '#3366cc' });
+        const colours = copiesOf('copiesTest18').map(colourOf).sort();
+        expect(colours).to.deep.equal(['#3366cc', '#33cc33']);
+        expect(colourOf(template)).to.equal('#3366cc');
+      });
+
+      it('sets the physics type of every item through the collection', async function () {
+        const { id, items } = await makeCollection('copiesSrc__19', 'copiesTest19');
+        await flock.setPhysics(id, 'ANIMATED');
+        items().forEach((m) =>
+          expect(m.physics?.getMotionType(), m.name).to.equal(
+            flock.BABYLON.PhysicsMotionType.ANIMATED
+          )
+        );
+      });
+
+      it('moves the whole layout with the template', async function () {
+        const { id, template } = await makeCollection('copiesSrc__20', 'copiesTest20');
+        const before = offsetsFrom(template, copiesOf('copiesTest20'));
+        await flock.positionAt(id, { x: 5, y: 2, z: -3 });
+        await frames();
+        const after = offsetsFrom(template, copiesOf('copiesTest20'));
+        after.forEach((v, i) => expect(v.subtract(before[i]).length()).to.be.below(1e-4));
+      });
+
+      it('turns the whole layout with the template', async function () {
+        const { id, template } = await makeCollection('copiesSrc__21', 'copiesTest21');
+        await flock.rotateTo(id, { x: 0, y: 90, z: 0 });
+        await frames();
+        const [first, second] = offsetsFrom(template, copiesOf('copiesTest21'));
+        expect(Math.abs(first.x)).to.be.below(1e-4);
+        expect(Math.abs(first.z)).to.be.closeTo(1.2, 1e-4);
+        expect(Math.abs(second.z)).to.be.closeTo(2.4, 1e-4);
+        for (const copy of copiesOf('copiesTest21')) {
+          const turned = flock.BABYLON.Quaternion.Dot(
+            copy.absoluteRotationQuaternion,
+            template.absoluteRotationQuaternion
+          );
+          expect(Math.abs(turned)).to.be.closeTo(1, 1e-4);
+        }
+      });
+
+      it('turns the whole layout of a model template', async function () {
+        this.timeout(20000);
+        const modelId = flock.createObject({
+          modelName: 'tree.glb',
+          modelId: 'copiesModel__28',
+          position: { x: 0, y: 0, z: 0 },
+        });
+        created.push(modelId);
+        const id = flock.createCopies({
+          sourceMeshName: modelId,
+          copiesId: 'copiesTest28',
+          count: 3,
+        });
+        expect(await pollUntil(() => flock.meshExists(id), 15000)).to.be.true;
+        const template = flock.scene.getMeshByName(modelId);
+        const before = offsetsFrom(template, copiesOf('copiesTest28'));
+        await flock.rotateTo(id, { x: 0, y: 90, z: 0 });
+        await frames();
+        const after = offsetsFrom(template, copiesOf('copiesTest28'));
+        after.forEach((v, i) => {
+          expect(v.length()).to.be.closeTo(before[i].length(), 1e-3);
+          expect(Math.abs(v.x), 'turned off the x axis').to.be.below(1e-3);
+        });
+      });
+
+      const turnedBy = (mesh, degrees) =>
+        Math.abs(
+          flock.BABYLON.Quaternion.Dot(
+            mesh.absoluteRotationQuaternion,
+            flock.eulerDegreesToQuat(0, degrees, 0)
+          )
+        );
+
+      it('turns the whole collection with its rotation row', async function () {
+        const { template } = await makeCollection('copiesSrc__29', 'copiesTest29', {
+          rotation: { x: 0, y: 90, z: 0 },
+        });
+        await frames();
+        const [first, second] = offsetsFrom(template, copiesOf('copiesTest29'));
+        expect(Math.abs(first.x)).to.be.below(1e-4);
+        expect(Math.abs(first.z)).to.be.closeTo(1.2, 1e-4);
+        expect(Math.abs(second.z)).to.be.closeTo(2.4, 1e-4);
+        [template, ...copiesOf('copiesTest29')].forEach((m) =>
+          expect(turnedBy(m, 90), m.name).to.be.closeTo(1, 1e-4)
+        );
+      });
+
+      it('turns the collection on top of the template’s own turn', async function () {
+        const boxId = makeBox('copiesSrc__30');
+        const template = flock.scene.getMeshByName(boxId);
+        template.rotationQuaternion = flock.eulerDegreesToQuat(0, 30, 0);
+        template.computeWorldMatrix(true);
+        flock.createCopies({
+          sourceMeshName: boxId,
+          copiesId: 'copiesTest30',
+          count: 3,
+          rotation: { x: 0, y: 90, z: 0 },
+        });
+        expect(await pollUntil(() => flock.meshExists('copiesTest30'))).to.be.true;
+        await frames();
+        const offsets = offsetsFrom(template, copiesOf('copiesTest30'));
+        offsets.forEach((v) => expect(Math.abs(v.x), 'along the turned row').to.be.below(1e-4));
+        [template, ...copiesOf('copiesTest30')].forEach((m) =>
+          expect(turnedBy(m, 120), m.name).to.be.closeTo(1, 1e-4)
+        );
+      });
+
+      it('places and sizes the collection with its rows', async function () {
+        const { template } = await makeCollection('copiesSrc__31', 'copiesTest31', {
+          position: { x: 5, y: null, z: 2 },
+          size: { width: 2, height: 1, depth: 1 },
+        });
+        await frames();
+        const anchor = flock._getAnchor(template);
+        expect(anchor.x).to.be.closeTo(5, 1e-4);
+        expect(anchor.y).to.be.closeTo(0, 1e-4);
+        expect(anchor.z).to.be.closeTo(2, 1e-4);
+        const [first] = offsetsFrom(template, copiesOf('copiesTest31'));
+        expect(first.x).to.be.closeTo(2.4, 1e-4);
+      });
+
+      it('applies changed rows to the template’s own place, not on top', async function () {
+        const { template } = await makeCollection('copiesSrc__32', 'copiesTest32', {
+          blockKey: 'copiesBlock32',
+          rotation: { x: 0, y: 90, z: 0 },
+          position: { x: 3, y: null, z: null },
+        });
+        flock._placeCollection('copiesBlock32', { rotation: { x: 0, y: 45, z: 0 } });
+        await frames();
+        expect(turnedBy(template, 45)).to.be.closeTo(1, 1e-4);
+        expect(flock._getAnchor(template).x).to.be.closeTo(0, 1e-4);
+        expect(flock._collectionOf(copiesOf('copiesTest32')[0]).rotation.y).to.be.closeTo(45, 1e-3);
+      });
+
+      it('keeps the collection turn when the template’s own turn changes', async function () {
+        const { template } = await makeCollection('copiesSrc__33', 'copiesTest33', {
+          blockKey: 'copiesBlock33',
+          rotation: { x: 0, y: 90, z: 0 },
+        });
+        template.rotationQuaternion = flock.eulerDegreesToQuat(0, 30, 0);
+        flock._refreshCollection('copiesBlock33');
+        await frames();
+        expect(turnedBy(template, 120)).to.be.closeTo(1, 1e-4);
+        offsetsFrom(template, copiesOf('copiesTest33')).forEach((v) =>
+          expect(Math.abs(v.x)).to.be.below(1e-4)
+        );
+      });
+
+      it('turns an animated template once when its rows are applied after a gizmo turn', async function () {
+        const { boxId, template } = await makeCollection('copiesSrc__34', 'copiesTest34', {
+          blockKey: 'copiesBlock34',
+        });
+        template.rotationQuaternion = flock.eulerDegreesToQuat(0, 30, 0);
+        flock._refreshCollection('copiesBlock34');
+        flock.setPhysics(boxId, 'ANIMATED');
+        await frames();
+        flock._turnCollection(template, { x: 0, y: 45, z: 0 });
+        flock._collectionEdited(template);
+        await frames();
+        flock._placeCollection('copiesBlock34', {
+          position: null,
+          rotation: { x: 0, y: 45, z: 0 },
+          size: null,
+        });
+        expect(turnedBy(template, 75)).to.be.closeTo(1, 1e-4);
+      });
+
+      it('keeps every item turning with the template through a gradual gizmo turn', async function () {
+        const { template, items } = await makeCollection('copiesSrc__35', 'copiesTest35', {
+          blockKey: 'copiesBlock35',
+        });
+        for (let degrees = 5; degrees <= 45; degrees += 5) {
+          flock._turnCollection(template, { x: degrees, y: 0, z: 0 });
+          await frames(2);
+        }
+        const target = flock.eulerDegreesToQuat(45, 0, 0);
+        items().forEach((mesh) => {
+          mesh.computeWorldMatrix(true);
+          const q = mesh.absoluteRotationQuaternion;
+          const match = Math.abs(flock.BABYLON.Quaternion.Dot(q, target)) / q.length();
+          expect(match, mesh.name).to.be.closeTo(1, 1e-6);
+        });
+      });
+
+      it('spaces the layout by the template’s new size', async function () {
+        const { id, template } = await makeCollection('copiesSrc__22', 'copiesTest22');
+        await flock.resize(id, { width: 2 });
+        await frames();
+        const [first, second] = offsetsFrom(template, copiesOf('copiesTest22'));
+        expect(first.x).to.be.closeTo(2.4, 1e-4);
+        expect(second.x).to.be.closeTo(4.8, 1e-4);
+        copiesOf('copiesTest22').forEach((m) =>
+          expect(m.scaling.asArray()).to.deep.equal(template.scaling.asArray())
+        );
+      });
+
+      it('respaces the layout when the template’s own shape gets wider', async function () {
+        const { template } = await makeCollection('copiesSrc__26', 'copiesTest26');
+        const kind = flock.BABYLON.VertexBuffer.PositionKind;
+        const positions = template.getVerticesData(kind).map((v, i) => (i % 3 === 0 ? v * 2 : v));
+        template.setVerticesData(kind, positions);
+        template.refreshBoundingInfo();
+        await frames();
+        const [first, second] = offsetsFrom(template, copiesOf('copiesTest26'));
+        expect(first.x).to.be.closeTo(2.4, 1e-4);
+        expect(second.x).to.be.closeTo(4.8, 1e-4);
+      });
+
+      it('lets a dynamic item go free of the layout', async function () {
+        const { id, template } = await makeCollection('copiesSrc__23', 'copiesTest23', {
+          callback: (name, number) => (number === 2 ? flock.setPhysics(name, 'DYNAMIC') : null),
+        });
+        const free = copiesOf('copiesTest23').find(
+          (m) => m.physics?.getMotionType() === flock.BABYLON.PhysicsMotionType.DYNAMIC
+        );
+        expect(free).to.exist;
+        const freeAt = free.getAbsolutePosition().clone();
+        const held = copiesOf('copiesTest23').find((m) => m !== free);
+        await flock.setPhysics(id, 'STATIC');
+        await flock.positionAt(id, { x: 0, y: 20, z: 0 });
+        await frames();
+        expect(free.getAbsolutePosition().y).to.be.at.most(freeAt.y + 1e-4);
+        expect(held.getAbsolutePosition().y - template.getAbsolutePosition().y).to.be.closeTo(
+          0,
+          1e-4
+        );
+      });
+
+      it('stacks a flat template without changing the shared axes', async function () {
+        const planeId = flock.createPlane('copiesPlane__24', {
+          color: '#cc3333',
+          width: 1,
+          height: 1,
+          position: [0, 0, 0],
+        });
+        created.push(planeId);
+        const id = flock.createCopies({
+          sourceMeshName: planeId,
+          copiesId: 'copiesTest24',
+          count: 3,
+          layout: 'GRID',
+          perRow: 1,
+        });
+        expect(await pollUntil(() => flock.meshExists(id))).to.be.true;
+        await frames();
+        expect(flock.BABYLON.Axis.X.asArray()).to.deep.equal([1, 0, 0]);
+        expect(flock.BABYLON.Axis.Y.asArray()).to.deep.equal([0, 1, 0]);
+        expect(flock.BABYLON.Axis.Z.asArray()).to.deep.equal([0, 0, 1]);
+      });
+
+      it('keeps a moving item dynamic when the collection physics changes', async function () {
+        const { id } = await makeCollection('copiesSrc__25', 'copiesTest25');
+        const [moving, other] = copiesOf('copiesTest25');
+        flock.setSpeed(moving.name, 'forward', 1);
+        await flock.setPhysics(id, 'STATIC');
+        const { DYNAMIC, STATIC } = flock.BABYLON.PhysicsMotionType;
+        expect(moving.physics.getMotionType()).to.equal(DYNAMIC);
+        expect(other.physics.getMotionType()).to.equal(STATIC);
+        flock.setSpeed(moving.name, 'all', 0);
       });
 
       it('lets one item be disposed without touching the rest', async function () {

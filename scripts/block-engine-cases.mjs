@@ -579,6 +579,37 @@ export const cases = {
       }),
     ]
   ),
+  copies_rows: project(
+    ['cube', 'cubes', 'item', 'n'],
+    [
+      start(box('cube', 0), {
+        type: 'create_copies',
+        fields: {
+          ID_VAR: varRef('cubes'),
+          SOURCE_MESH: varRef('cube'),
+          ITEM_VAR: varRef('item'),
+          INDEX: varRef('n'),
+          LAYOUT: 'ROW',
+        },
+        extraState:
+          '<mutation has_do="false" has_then="false" options="true" position="true" rotate="true" resize="true"></mutation>',
+        inputs: {
+          COUNT: num(3),
+          SPACING: num(1.2),
+          PER_ROW: num(3),
+          POSITION_X: num(2),
+          POSITION_Y: { shadow: { type: 'same_number', fields: { NUM: '' } } },
+          POSITION_Z: num(-1),
+          ROTATE_X: num(0),
+          ROTATE_Y: num(90),
+          ROTATE_Z: num(0),
+          SIZE_X: num(2),
+          SIZE_Y: num(1),
+          SIZE_Z: num(1),
+        },
+      }),
+    ]
+  ),
   copies_dispose: project(
     ['cube', 'cubes', 'item', 'n'],
     [
@@ -598,6 +629,66 @@ export const cases = {
         waitSeconds(0.5),
         { type: 'dispose', fields: { MODEL_VAR: varRef('cubes') } },
         print(prop('cube', 'VISIBLE'))
+      ),
+    ]
+  ),
+  copies_exists: project(
+    ['cube', 'cubes', 'item', 'n'],
+    [
+      start(
+        box('cube', 0),
+        {
+          type: 'create_copies',
+          fields: {
+            ID_VAR: varRef('cubes'),
+            SOURCE_MESH: varRef('cube'),
+            ITEM_VAR: varRef('item'),
+            INDEX: varRef('n'),
+            LAYOUT: 'ROW',
+          },
+          inputs: { COUNT: num(3), SPACING: num(1.2), PER_ROW: num(3) },
+        },
+        {
+          type: 'wait_until',
+          inputs: {
+            CONDITION: { block: { type: 'mesh_exists', fields: { MODEL_VAR: varRef('cubes') } } },
+          },
+        },
+        print(txt('ready'))
+      ),
+    ]
+  ),
+  copies_hide_colour: project(
+    ['cube', 'cubes', 'item', 'n'],
+    [
+      start(
+        box('cube', 0),
+        {
+          type: 'create_copies',
+          fields: {
+            ID_VAR: varRef('cubes'),
+            SOURCE_MESH: varRef('cube'),
+            ITEM_VAR: varRef('item'),
+            INDEX: varRef('n'),
+            LAYOUT: 'ROW',
+          },
+          inputs: { COUNT: num(3), SPACING: num(1.2), PER_ROW: num(3) },
+        },
+        {
+          type: 'wait_until',
+          inputs: {
+            CONDITION: { block: { type: 'mesh_exists', fields: { MODEL_VAR: varRef('cubes') } } },
+          },
+        },
+        waitSeconds(0.5),
+        { type: 'hide', fields: { MODEL_VAR: varRef('cubes') } },
+        {
+          type: 'change_color',
+          fields: { MODEL_VAR: varRef('cubes') },
+          inputs: { COLOR: colour('#3366cc') },
+        },
+        print(prop('cube', 'VISIBLE')),
+        print(prop('cube', 'COLOUR'))
       ),
     ]
   ),

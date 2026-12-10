@@ -853,6 +853,7 @@ export function registerApiExecutors(map) {
       opt.input('spacing', 'SPACING', 1.2),
       opt.input('perRow', 'PER_ROW', 3),
       opt.constant('blockKey', block.id),
+      ...initialTransform(block),
     ];
     for (const [key, input] of [
       ['callback', 'DO'],

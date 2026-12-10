@@ -20,6 +20,7 @@ import {
 import { getPlaceOnGroundEnabled, setPlaceOnGroundEnabled } from '../ui/controlPreferences.js';
 import { defineSensingBlocks } from '../blocks/sensing.js';
 import { defineModifyBlocks } from '../blocks/modify.js';
+import { defineSceneBlocks } from '../blocks/scene.js';
 import { showStatus, clearStatus } from '../ui/status.js';
 import { getNumberInput } from '../ui/blocklyutil.js';
 import { ensureOwnMove } from '../ui/initialTransform.js';
@@ -438,6 +439,79 @@ export function runGizmoTests(flock) {
           expect(g.isEnabled).to.be.true;
           expect(g.attachedMesh).to.equal(box);
         }
+      });
+
+      it('rotate puts the rings on the template for an item still in its layout', async function () {
+        const templateName = flock.createBox('gizmoCopiesTemplate', {
+          color: '#cc3333',
+          width: 1,
+          height: 1,
+          depth: 1,
+          position: [0, 0, 5],
+        });
+        const id = flock.createCopies({
+          sourceMeshName: templateName,
+          copiesId: 'gizmoCopies',
+          count: 3,
+        });
+        const start = Date.now();
+        while (!flock.meshExists(id) && Date.now() - start < 3000) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        const template = flock.scene.getMeshByName(templateName);
+        const [item, free] = flock.scene.meshes.filter(
+          (m) => m.metadata?.copiesId === 'gizmoCopies' && !m.metadata.lookVisual
+        );
+        createdMeshes.push(item, free, template);
+        await flock.rotateTo(free.name, { x: 0, y: 45, z: 0 });
+        await new Promise((resolve) => flock.scene.onAfterRenderObservable.addOnce(resolve));
+
+        mgr.attachToMesh(item);
+        toggleGizmo('rotation');
+        const rg = mgr.gizmos.rotationGizmo;
+        for (const g of [rg.xGizmo, rg.yGizmo, rg.zGizmo]) expect(g.attachedMesh).to.equal(template);
+        expect(mgr.attachedMesh).to.equal(item);
+
+        mgr.attachToMesh(free);
+        for (const g of [rg.xGizmo, rg.yGizmo, rg.zGizmo]) expect(g.attachedMesh).to.equal(free);
+        flock.dispose(id);
+      });
+
+      it('scale puts the handles on the template for an item still in its layout', async function () {
+        const templateName = flock.createBox('gizmoScaleCopiesTemplate', {
+          color: '#cc3333',
+          width: 1,
+          height: 1,
+          depth: 1,
+          position: [0, 0, 5],
+        });
+        const id = flock.createCopies({
+          sourceMeshName: templateName,
+          copiesId: 'gizmoScaleCopies',
+          count: 3,
+        });
+        const start = Date.now();
+        while (!flock.meshExists(id) && Date.now() - start < 3000) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        const template = flock.scene.getMeshByName(templateName);
+        const [item, free] = flock.scene.meshes.filter(
+          (m) => m.metadata?.copiesId === 'gizmoScaleCopies' && !m.metadata.lookVisual
+        );
+        createdMeshes.push(item, free, template);
+        free.scaling.x = 2;
+        await new Promise((resolve) => flock.scene.onAfterRenderObservable.addOnce(resolve));
+
+        mgr.attachToMesh(item);
+        toggleGizmo('scale');
+        const sg = mgr.gizmos.scaleGizmo;
+        const handles = [sg.xGizmo, sg.yGizmo, sg.zGizmo, sg.uniformScaleGizmo];
+        for (const g of handles) expect(g.attachedMesh).to.equal(template);
+        expect(mgr.attachedMesh).to.equal(item);
+
+        mgr.attachToMesh(free);
+        for (const g of handles) expect(g.attachedMesh).to.equal(free);
+        flock.dispose(id);
       });
 
       it('clears the gizmo from the group or its members when active is toggled, leaving others alone', async function () {
@@ -1657,6 +1731,121 @@ export function runGizmoTests(flock) {
       it('writes resize then rotate into the rows, not DO', function () {
         const ws = Blockly.getMainWorkspace();
         expectRows(ws, 'gizmoOrderTreeVarB', updateScaleBlock, updateRotationBlock);
+      });
+
+      it('writes a collection’s turn and size into the collection block', async function () {
+        if (!Blockly.Blocks['create_copies']) defineSceneBlocks();
+        const ws = Blockly.getMainWorkspace();
+        let copiesBlock;
+        withHeadlessBlocks(() => (copiesBlock = ws.newBlock('create_copies')));
+        meshMap[copiesBlock.id] = copiesBlock;
+        const templateName = flock.createBox('gizmoRowsCopiesTemplate', {
+          color: '#cc3333',
+          width: 1,
+          height: 1,
+          depth: 1,
+          position: [0, 0, 5],
+        });
+        const template = flock.scene.getMeshByName(templateName);
+        template.rotationQuaternion = flock.eulerDegreesToQuat(0, 30, 0);
+        const id = flock.createCopies({
+          sourceMeshName: templateName,
+          copiesId: 'gizmoRowsCopies',
+          count: 3,
+          blockKey: copiesBlock.id,
+        });
+        const start = Date.now();
+        while (!flock.meshExists(id) && Date.now() - start < 3000) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        const [item] = flock.scene.meshes.filter(
+          (m) => m.metadata?.copiesId === 'gizmoRowsCopies' && !m.metadata.lookVisual
+        );
+        try {
+          withHeadlessBlocks(() => {
+            template.rotationQuaternion = flock.eulerDegreesToQuat(0, 120.12345, 0);
+            template.computeWorldMatrix(true);
+            updateRotationBlock(item);
+            template.scaling.x = 2.34567;
+            updateScaleBlock(item);
+          });
+          const read = (name) => getNumberInput(copiesBlock, name);
+          expect(copiesBlock.rotateShown_).to.be.true;
+          expect(read('ROTATE_Y')).to.be.closeTo(90.1235, 1e-6);
+          expect(copiesBlock.resizeShown_).to.be.true;
+          expect(read('SIZE_X')).to.be.closeTo(2.3457, 1e-6);
+          expect(copiesBlock.getInputTargetBlock('DO')).to.be.null;
+        } finally {
+          delete meshMap[copiesBlock.id];
+          flock.dispose(id);
+          if (!copiesBlock.disposed) copiesBlock.dispose(true);
+        }
+      });
+
+      it('writes template edits to the collection block but leaves a free copy’s edits out', async function () {
+        if (!Blockly.Blocks['create_copies']) defineSceneBlocks();
+        const ws = Blockly.getMainWorkspace();
+        let copiesBlock;
+        withHeadlessBlocks(() => (copiesBlock = ws.newBlock('create_copies')));
+        meshMap[copiesBlock.id] = copiesBlock;
+        const templateName = flock.createBox('gizmoFreeCopyTemplate', {
+          color: '#3333cc',
+          width: 1,
+          height: 1,
+          depth: 1,
+          position: [0, 0, 8],
+        });
+        const template = flock.scene.getMeshByName(templateName);
+        const id = flock.createCopies({
+          sourceMeshName: templateName,
+          copiesId: 'gizmoFreeCopies',
+          count: 3,
+          blockKey: copiesBlock.id,
+        });
+        const start = Date.now();
+        while (!flock.meshExists(id) && Date.now() - start < 3000) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        const [free] = flock.scene.meshes.filter(
+          (m) =>
+            m.metadata?.copiesId === 'gizmoFreeCopies' && !m.metadata.lookVisual && m !== template
+        );
+        const originalEdited = flock._collectionEdited;
+        let edited = 0;
+        try {
+          flock._releaseLinkedPlacement(free);
+          flock._collectionEdited = (mesh) => {
+            edited++;
+            return originalEdited.call(flock, mesh);
+          };
+          withHeadlessBlocks(() => {
+            free.rotationQuaternion = flock.eulerDegreesToQuat(0, 45, 0);
+            updateRotationBlock(free);
+            free.scaling.x = 3;
+            updateScaleBlock(free);
+          });
+          expect(edited).to.equal(0);
+          expect(copiesBlock.rotateShown_).to.not.be.true;
+          expect(copiesBlock.resizeShown_).to.not.be.true;
+
+          withHeadlessBlocks(() => {
+            template.rotationQuaternion = flock.eulerDegreesToQuat(0, 20, 0);
+            template.computeWorldMatrix(true);
+            updateRotationBlock(template);
+            template.scaling.x = 1.5;
+            updateScaleBlock(template);
+          });
+          expect(edited).to.be.greaterThan(0);
+          expect(copiesBlock.rotateShown_).to.be.true;
+          expect(getNumberInput(copiesBlock, 'ROTATE_Y')).to.be.closeTo(20, 1e-4);
+          expect(copiesBlock.resizeShown_).to.be.true;
+          expect(getNumberInput(copiesBlock, 'SIZE_X')).to.be.closeTo(1.5, 1e-4);
+        } finally {
+          flock._collectionEdited = originalEdited;
+          delete meshMap[copiesBlock.id];
+          flock.dispose(id);
+          if (!copiesBlock.disposed) copiesBlock.dispose(true);
+        }
       });
 
       it('keeps a plane off its surface when rotated', function () {

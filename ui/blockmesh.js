@@ -1812,9 +1812,26 @@ export function watchCloneSources(block, changeEvent) {
     ...ownerBlocksOfVariable(block, 'SOURCE_MESH'),
     ...ownerBlocksOfVariable(block, 'ABOUT'),
   ];
-  if (roots.some((root) => touched.some((id) => isBlockIdDescendantOf(root, id)))) {
-    scheduleCloneRebuild(block);
+  const changed = roots.filter((root) => touched.some((id) => isBlockIdDescendantOf(root, id)));
+  if (!changed.length) return;
+  const changedBlock = block.workspace.getBlockById(changeEvent.blockId);
+  if (
+    block.type === 'create_copies' &&
+    changeEvent.type === Blockly.Events.BLOCK_CHANGE &&
+    changed.every((root) => !isInsideSection(changedBlock, root))
+  ) {
+    setTimeout(() => flock._refreshCollection(block.id));
+    return;
   }
+  scheduleCloneRebuild(block);
+}
+
+function isInsideSection(changed, root) {
+  let child = changed;
+  for (let parent = changed?.getParent(); parent; child = parent, parent = parent.getParent()) {
+    if (parent === root) return !child.outputConnection && root.getNextBlock() !== child;
+  }
+  return false;
 }
 
 function scheduleCloneRebuild(block, attempt = 0, chain = new Set()) {
@@ -2083,6 +2100,16 @@ function rowInputEdited(block, changeEvent) {
   return /^(POSITION|ROTATE|SIZE)_[XYZ]$/.test(name ?? '') ? name : null;
 }
 
+const rowState = (text) =>
+  ['position', 'rotate', 'resize'].map((row) => new RegExp(`${row}="true"`).test(text ?? ''));
+
+function rowsToggled(block, changeEvent) {
+  if (changeEvent.element !== 'mutation' || changeEvent.blockId !== block.id) return null;
+  const before = rowState(changeEvent.oldValue);
+  const after = rowState(changeEvent.newValue);
+  return before.some((shown, i) => shown !== after[i]) ? { before, after } : null;
+}
+
 export function handleInitialTransformRowsChange(block, changeEvent) {
   if (!hasInitialTransformRows(block)) return false;
   if (changeEvent.type !== Blockly.Events.BLOCK_CHANGE) return false;
@@ -2100,17 +2127,36 @@ export function handleInitialTransformRowsChange(block, changeEvent) {
     return true;
   }
 
-  if (changeEvent.element !== 'mutation' || changeEvent.blockId !== block.id) return false;
-  const rowState = (text) =>
-    ['position', 'rotate', 'resize'].map((row) => new RegExp(`${row}="true"`).test(text ?? ''));
-  const [oldPosition, oldRotate, oldResize] = rowState(changeEvent.oldValue);
-  const [newPosition, newRotate, newResize] = rowState(changeEvent.newValue);
-  if (oldPosition === newPosition && oldRotate === newRotate && oldResize === newResize) {
-    return false;
-  }
-  const aboutCentre = oldRotate !== newRotate && changeEvent.recordUndo !== false;
+  const toggled = rowsToggled(block, changeEvent);
+  if (!toggled) return false;
+  const aboutCentre = toggled.before[1] !== toggled.after[1] && changeEvent.recordUndo !== false;
   inEventGroupOf(changeEvent, () => applyInitialTransformRows(block, undefined, { aboutCentre }));
   return true;
+}
+
+export function collectionRows(block) {
+  const finite = (value) => (Number.isFinite(value) ? value : null);
+  const position = block.positionShown_ ? getClonePositionValues(block) : null;
+  return {
+    position: position && {
+      x: finite(position.x),
+      y: finite(position.y),
+      z: finite(position.z),
+    },
+    rotation: block.rotateShown_ ? getInitialRotationValues(block) : null,
+    size: readInitialSize(block),
+  };
+}
+
+export function handleCollectionRowsChange(block, changeEvent) {
+  if (changeEvent.type !== Blockly.Events.BLOCK_CHANGE) return false;
+  if (isProjectLoading() && !changeEvent.recordUndo) return false;
+  if (!rowInputEdited(block, changeEvent) && !rowsToggled(block, changeEvent)) return false;
+  if (isBlockLiveUpdateSuppressed(block.id)) {
+    noteSuppressedHit();
+    return true;
+  }
+  return flock._placeCollection(block.id, collectionRows(block));
 }
 
 function detachFromParent(mesh) {

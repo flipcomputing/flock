@@ -25,6 +25,7 @@ const LOOK_CATEGORIES = new Set(['colour', 'material', 'alpha', 'effects']);
 const linkOf = new WeakMap();
 const linkedCopiesOf = new WeakMap();
 const replayingConstruction = new WeakSet();
+const pendingLayouts = new WeakMap();
 let linkSync = null;
 
 const isInstance = (node) => node?.getClassName?.() === 'InstancedMesh';
@@ -283,7 +284,8 @@ function absoluteRotation(node, result) {
 }
 
 function sameRotation(a, b) {
-  return Math.abs(flock.BABYLON.Quaternion.Dot(a, b)) > 1 - LINK_EPSILON * LINK_EPSILON;
+  const dot = flock.BABYLON.Quaternion.Dot(a, b) / (a.length() * b.length());
+  return Math.abs(dot) > 1 - LINK_EPSILON * LINK_EPSILON;
 }
 
 function setAbsoluteRotation(node, rotation) {
@@ -369,15 +371,60 @@ function syncLinkedVisibility(link, copy, source) {
   }
 }
 
+function layoutTarget(link, source, result) {
+  const { Axis, Quaternion, Vector3 } = flock.BABYLON;
+  const { halfAxes } = flock._worldHalfAxes(source);
+  const frame = absoluteRotation(source, new Quaternion());
+  if (link.frame?.inner) frame.multiplyInPlace(Quaternion.Inverse(link.frame.inner));
+  const axes = [Axis.X, Axis.Y, Axis.Z].map((unit) => unit.applyRotationQuaternion(frame));
+  const [width, height, depth] = axes.map(
+    (axis) => 2 * halfAxes.reduce((sum, v) => sum + Math.abs(Vector3.Dot(v, axis)), 0)
+  );
+  const offset = link.layout({ width, height, depth });
+  result.copyFrom(source.getAbsolutePosition());
+  axes.forEach((axis, i) => result.addInPlace(axis.scale(offset[i])));
+  return result;
+}
+
+function placeInLayout(link, copy, source) {
+  const target = layoutTarget(link, source, new flock.BABYLON.Vector3());
+  if (target.equals(copy.getAbsolutePosition())) return;
+  copy.setAbsolutePosition(target);
+  copy.computeWorldMatrix(true);
+  teleportBodyToMesh(copy);
+}
+
+const freePosition = (link) =>
+  LINK_PROPERTY_KEYS.position.forEach((key) => link.overrides.add(key));
+const positionFree = (link) => LINK_PROPERTY_KEYS.position.some((key) => link.overrides.has(key));
+
+function followLayout(link, copy, source) {
+  if (!positionFree(link)) {
+    const moved = flock.BABYLON.Vector3.Distance(copy.getAbsolutePosition(), link.position);
+    if (moved > LINK_EPSILON) freePosition(link);
+    else placeInLayout(link, copy, source);
+  }
+  link.position.copyFrom(copy.getAbsolutePosition());
+}
+
+function sameExtent(link, source) {
+  if (!link.layout) return true;
+  const extent = source.getBoundingInfo().boundingBox.extendSize;
+  if (link.extent?.equals(extent)) return true;
+  link.extent = extent.clone();
+  return false;
+}
+
 function syncLinkedCopy(copy) {
   const link = linkOf.get(copy);
   const source = link?.source;
   if (!source || source.isDisposed() || copy.isDisposed()) return;
 
-  if (linkUnchanged(link, copy, source)) {
+  if (linkUnchanged(link, copy, source) && sameExtent(link, source)) {
     syncLinkedVisibility(link, copy, source);
     return;
   }
+  if (link.layout && replayingConstruction.has(copy)) snapshotLink(copy, link);
 
   const scaling = linkSync.scaling.copyFrom(copy.scaling);
   if (followAxes(link, 'size', scaling, source.scaling, link.scaling)) {
@@ -403,26 +450,33 @@ function syncLinkedCopy(copy) {
 
   source.computeWorldMatrix(true);
   copy.computeWorldMatrix(true);
-  const position = linkSync.position.copyFrom(copy.getAbsolutePosition());
-  if (followAxes(link, 'position', position, source.getAbsolutePosition(), link.position)) {
-    copy.setAbsolutePosition(position);
-    copy.computeWorldMatrix(true);
-    teleportBodyToMesh(copy);
+  if (link.layout) {
+    followLayout(link, copy, source);
+  } else {
+    const position = linkSync.position.copyFrom(copy.getAbsolutePosition());
+    if (followAxes(link, 'position', position, source.getAbsolutePosition(), link.position)) {
+      copy.setAbsolutePosition(position);
+      copy.computeWorldMatrix(true);
+      teleportBodyToMesh(copy);
+    }
+    link.position.copyFrom(copy.getAbsolutePosition());
   }
-  link.position.copyFrom(copy.getAbsolutePosition());
 
   syncLinkedVisibility(link, copy, source);
   if (link.localState) recordLocalState(copy, link.localState.copy);
 }
 
 function linkClone(source, copy) {
+  const { layout = null, frame = null } = pendingLayouts.get(copy) ?? {};
+  pendingLayouts.delete(copy);
   source.computeWorldMatrix(true);
   copy.computeWorldMatrix(true);
+  if (layout) placeInLayout({ layout, frame }, copy, source);
   const position = copy.getAbsolutePosition().clone();
   const sourcePosition = source.getAbsolutePosition();
   const overrides = new Set();
   for (const axis of ['x', 'y', 'z']) {
-    if (Math.abs(position[axis] - sourcePosition[axis]) > LINK_EPSILON) {
+    if (!layout && Math.abs(position[axis] - sourcePosition[axis]) > LINK_EPSILON) {
       overrides.add(`position.${axis}`);
     }
     if (Math.abs(copy.scaling[axis] - source.scaling[axis]) > LINK_EPSILON) {
@@ -438,6 +492,8 @@ function linkClone(source, copy) {
   linkOf.set(copy, {
     source,
     overrides,
+    layout,
+    frame,
     position,
     scaling: copy.scaling.clone(),
     rotation,
@@ -447,6 +503,10 @@ function linkClone(source, copy) {
   let siblings = linkedCopiesOf.get(source);
   if (!siblings) linkedCopiesOf.set(source, (siblings = new Set()));
   siblings.add(copy);
+  const physicsType = source.metadata?.physicsType;
+  if (physicsType && copy.metadata?.physicsType !== physicsType) {
+    flock.setPhysicsForMesh(copy, physicsType);
+  }
 
   if (linkSync?.scene !== flock.scene) {
     const scene = flock.scene;
@@ -1616,6 +1676,35 @@ export const flockScene = {
   },
   _linkToTemplate(template, copy) {
     linkToTemplate(template, copy);
+  },
+  _layoutLinked(copy, layout, frame = null) {
+    pendingLayouts.set(copy, { layout, frame });
+  },
+  _inLayout(mesh) {
+    const link = mesh && linkOf.get(mesh);
+    return !!(link?.layout && !positionFree(link));
+  },
+  _layoutSource(mesh) {
+    return flock._inLayout(mesh) && !linkOf.get(mesh).source.isDisposed()
+      ? linkOf.get(mesh).source
+      : null;
+  },
+  _snapLinked(name) {
+    const copy = flock.scene?.getMeshByName(name);
+    const link = copy && linkOf.get(copy);
+    if (!link?.layout || positionFree(link) || link.source.isDisposed()) return;
+    placeInLayout(link, copy, link.source);
+    snapshotLink(copy, link);
+  },
+  _claimDynamic(mesh) {
+    flock._claimLinked(mesh, 'physics');
+    flock._releaseLinkedPlacement(mesh);
+  },
+  _releaseLinkedPlacement(mesh) {
+    const link = linkOf.get(mesh);
+    if (!link) return;
+    freePosition(link);
+    link.overrides.add('rotation');
   },
   _claimLinked(mesh, category) {
     const link = linkOf.get(mesh);

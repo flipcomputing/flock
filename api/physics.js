@@ -1561,6 +1561,7 @@ export const flockPhysics = {
     const target = flock.scene.getMeshByName(meshName);
     if (target && speed !== 0 && target.metadata?.physicsType !== 'DYNAMIC') {
       flock.setPhysicsForMesh(target, 'DYNAMIC');
+      flock._claimDynamic(target);
     }
     const mesh = flock.ensureBody(target);
     if (!(mesh && isBodyAlive(mesh.physics))) {
@@ -1613,7 +1614,10 @@ export const flockPhysics = {
 
     endMoveToObject(mesh);
     if (!(speed > 0)) return;
-    if (mesh.metadata?.physicsType !== 'DYNAMIC') flock.setPhysicsForMesh(mesh, 'DYNAMIC');
+    if (mesh.metadata?.physicsType !== 'DYNAMIC') {
+      flock.setPhysicsForMesh(mesh, 'DYNAMIC');
+      flock._claimDynamic(mesh);
+    }
     flock.ensureBody(mesh);
     if (!isBodyAlive(mesh.physics)) {
       console.error(`Model '${meshName}' not loaded or missing physics (moveToObject)`);
@@ -1762,7 +1766,10 @@ export const flockPhysics = {
       mesh.refreshBoundingInfo?.();
     }
 
-    flock.setPhysicsForMesh(mesh, physicsType);
+    flock._applyLinked(mesh, 'physics', (target) => {
+      flock.setPhysicsForMesh(target, physicsType);
+      if (physicsType === 'DYNAMIC') flock._releaseLinkedPlacement(target);
+    });
   },
   setPhysicsShape(meshName, shapeType) {
     return new Promise((resolve) => {
@@ -2438,6 +2445,8 @@ export const flockPhysics = {
     return (Math.acos(dot) * 180) / Math.PI <= 50; // near-horizontal ground only
   },
   meshExists(name) {
+    const collection = flock._collectionExists?.(name);
+    if (collection !== undefined) return collection;
     return !!(flock.scene && flock.scene.getMeshByName(name));
   },
   // Toggle Physics V2 debug shapes, resilient to scene/engine reloads & reruns.

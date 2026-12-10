@@ -1889,6 +1889,35 @@ export function runPhysicsTests(flock) {
       expect(clone.isEnabled()).to.be.false;
     });
 
+    it('sets the physics type of linked clones with their source', async function () {
+      const source = createBox('afterDo_linkedPhysicsSrc');
+      const linkedName = flock.cloneMesh({
+        sourceMeshName: source.name,
+        cloneId: 'afterDo_linkedPhysics',
+        mode: 'linked',
+      });
+      const ownName = flock.cloneMesh({
+        sourceMeshName: source.name,
+        cloneId: 'afterDo_linkedPhysicsOwn',
+        mode: 'linked',
+      });
+      const copyName = flock.cloneMesh({
+        sourceMeshName: source.name,
+        cloneId: 'afterDo_linkedPhysicsCopy',
+      });
+      ids.push(linkedName, ownName, copyName);
+      const [linked, own, copy] = await Promise.all(
+        [linkedName, ownName, copyName].map((name) => flock.whenModelReady(name))
+      );
+      await flock.setPhysics(ownName, 'STATIC');
+      await flock.setPhysics(source.name, 'ANIMATED');
+
+      const { ANIMATED, STATIC } = flock.BABYLON.PhysicsMotionType;
+      expect(linked.physics.getMotionType()).to.equal(ANIMATED);
+      expect(own.physics.getMotionType()).to.equal(STATIC);
+      expect(copy.physics.getMotionType()).to.not.equal(ANIMATED);
+    });
+
     it('gives clones of an object with a body their own body', async function () {
       const source = createBox('afterDo_cloneBodySrc');
       const cloneName = flock.cloneMesh({

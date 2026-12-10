@@ -9,6 +9,7 @@ const GENERATED_ID = /^(.+)__([!#$%()*+,\-./:;=?@[\]^`{|}~\w]{20})$/;
 
 export const flockReadiness = {
   whenModelReady(id, callback) {
+    id = flock._collectionTemplate?.(id) ?? id;
     // Capture the signal now, never re-read flock.abortController at settle time: stopping a
     // run replaces the controller, so a late promise would see the new run's unaborted signal.
     const signal = flock.abortController?.signal;

@@ -19,6 +19,7 @@ import {
   mapSourceFromBlock,
   readLineFromBlock,
   readPieFromBlock,
+  collectionRows,
 } from './blockmesh.js';
 
 export function createMeshOnCanvas(block) {
@@ -1087,6 +1088,7 @@ function createCopiesInternal(block) {
       spacing: readNumberInput(block, 'SPACING', 1.2),
       perRow: readNumberInput(block, 'PER_ROW', 3),
       blockKey: block.id,
+      ...collectionRows(block),
     });
   });
 }

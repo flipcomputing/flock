@@ -2433,8 +2433,13 @@ function applyRotationHandles(mesh) {
   ]) {
     if (!g) continue;
     g.isEnabled = enabled && (!yOnly || axis === 'y');
-    if (g.isEnabled) g.attachedMesh = gizmoManager.attachedMesh;
+    if (g.isEnabled) g.attachedMesh = layoutGizmoTarget('rotation');
   }
+}
+
+function layoutGizmoTarget(property) {
+  const mesh = gizmoManager?.attachedMesh;
+  return flock._inLayout?.(mesh) ? linkedEditTarget(mesh, property) : mesh;
 }
 
 function startRotateKeyboardHandler(mesh, savedHudAxis = null, onHudAxisSaved = null) {
@@ -2473,8 +2478,11 @@ function startRotateKeyboardHandler(mesh, savedHudAxis = null, onHudAxisSaved = 
   // quaternion increments: a single-axis drag then changes only that axis,
   // and each axis stays a WORLD-axis rotation like the drag arcs, matching
   // exactly what rotate_to applies.
+  const collection = collectionEdit(mesh);
+  const readRotation = () =>
+    collection ? flock._collectionOf(mesh).rotation : getMeshRotationInDegrees(mesh);
   const working = (() => {
-    const e = getMeshRotationInDegrees(mesh);
+    const e = readRotation();
     return { x: e.x, y: e.y, z: e.z };
   })();
   // The mouse gizmo rotates the mesh without touching `working`; re-seed
@@ -2486,8 +2494,12 @@ function startRotateKeyboardHandler(mesh, savedHudAxis = null, onHudAxisSaved = 
       flock.BABYLON.Tools.ToRadians(working.x),
       flock.BABYLON.Tools.ToRadians(working.z)
     );
-    if (Math.abs(flock.BABYLON.Quaternion.Dot(q, mesh.rotationQuaternion)) < 0.99999) {
-      const e = getMeshRotationInDegrees(mesh);
+    const turned = collection && readRotation();
+    const current = turned
+      ? flock.eulerDegreesToQuat(turned.x, turned.y, turned.z)
+      : mesh.rotationQuaternion;
+    if (Math.abs(flock.BABYLON.Quaternion.Dot(q, current)) < 0.99999) {
+      const e = readRotation();
       working.x = e.x;
       working.y = e.y;
       working.z = e.z;
@@ -2502,6 +2514,11 @@ function startRotateKeyboardHandler(mesh, savedHudAxis = null, onHudAxisSaved = 
         working[axisKey] += flock.BABYLON.Tools.ToDegrees(deltas[axisKey]);
         changedAxes.push(axisKey);
       }
+    }
+    if (collection) {
+      flock._turnCollection(collection.template, working);
+      writeCollectionRotation(collection, working);
+      return;
     }
     mesh.rotationQuaternion = flock.BABYLON.Quaternion.RotationYawPitchRoll(
       flock.BABYLON.Tools.ToRadians(working.y),
@@ -2769,7 +2786,7 @@ function applyScaleAxisHandles(mesh) {
   ]) {
     if (!g) continue;
     g.isEnabled = enabled[axis];
-    if (enabled[axis]) g.attachedMesh = gizmoManager.attachedMesh;
+    if (enabled[axis]) g.attachedMesh = layoutGizmoTarget('size');
   }
 }
 
@@ -2793,7 +2810,61 @@ function trackGizmoCreated(ownerBlock, result) {
   return result?.block ?? null;
 }
 
+function collectionEdit(mesh) {
+  const collection = flock._collectionOf?.(mesh);
+  const block = collection && meshMap[collection.blockKey];
+  return block && !block.disposed && block.type === 'create_copies'
+    ? { ...collection, block }
+    : null;
+}
+
+function isFreeCopy(mesh) {
+  return Boolean(mesh?.metadata?.copiesId) && !flock._inLayout?.(mesh);
+}
+
+function writeCollectionPlace({ template, block }) {
+  if (block.positionShown_) {
+    writeClonePositionAxes(block, flock._getAnchor(template), { decimals: MEMBER_DECIMALS });
+  }
+}
+
+function writeCollectionRotation(collection, rotation = collection.rotation) {
+  const { template, block } = collection;
+  flock._collectionEdited(template);
+  inEventGroup(() => {
+    ensureInitialRotation(block, rotation);
+    setInitialRotationValues(block, rotation, { decimals: MEMBER_DECIMALS });
+    writeCollectionPlace(collection);
+  });
+}
+
+function writeCollectionSize(collection) {
+  const { template, block } = collection;
+  flock._collectionEdited(template);
+  template.computeWorldMatrix(true);
+  template.refreshBoundingInfo();
+  const size = measureInitialSize(template);
+  inEventGroup(() => {
+    ensureInitialSize(block, template, () => size);
+    setInitialSizeValues(block, size, { decimals: MEMBER_DECIMALS });
+    writeCollectionPlace(collection);
+  });
+}
+
 function findOrCreateRotateBlock(mesh) {
+  const collection = collectionEdit(mesh);
+  if (collection) {
+    return inEventGroup(() => {
+      const result = ensureInitialRotation(collection.block, collection.rotation);
+      if (result?.created) {
+        setInitialRotationValues(collection.block, collection.rotation, {
+          decimals: MEMBER_DECIMALS,
+        });
+      }
+      return result?.block;
+    });
+  }
+  if (isFreeCopy(mesh)) return null;
   const block = meshMap[mesh?.metadata?.blockKey];
   if (!block) return null;
   return inEventGroup(() => {
@@ -2849,6 +2920,11 @@ export function updateRotationBlock(mesh, axisFilter = null) {
     return;
   }
 
+  const collection = collectionEdit(mesh);
+  if (collection) {
+    writeCollectionRotation(collection);
+    return;
+  }
   const rotateBlock = findOrCreateRotateBlock(mesh);
   if (!rotateBlock) return;
 
@@ -2944,10 +3020,24 @@ function pickMeshFromScene(onPicked, persistent = false, prompt = null) {
 }
 
 function findExistingResizeBlock(mesh) {
+  const collection = collectionEdit(mesh);
+  if (collection) return collection.block.resizeShown_ ? collection.block : null;
   return findInitialSize(meshMap[mesh?.metadata?.blockKey], mesh);
 }
 
 function findOrCreateResizeBlock(mesh) {
+  const collection = collectionEdit(mesh);
+  if (collection) {
+    const { template, block } = collection;
+    return inEventGroup(() => {
+      const result = ensureInitialSize(block, template, () => measureInitialSize(template));
+      if (result?.created) {
+        setInitialSizeValues(block, measureInitialSize(template), { decimals: MEMBER_DECIMALS });
+      }
+      return result?.block;
+    });
+  }
+  if (isFreeCopy(mesh)) return null;
   const block = meshMap[mesh?.metadata?.blockKey];
   if (!supportsInitialSize(block, mesh)) return null;
   const measureSize = () => {
@@ -3453,6 +3543,18 @@ function commitLineScale(mesh, block, originalBottomY, ensureFreshBounds) {
 }
 
 export function updateScaleBlock(mesh, originalBottomY = null) {
+  const collection = collectionEdit(mesh);
+  if (collection) {
+    if (originalBottomY !== null) {
+      mesh.computeWorldMatrix(true);
+      mesh.refreshBoundingInfo();
+      mesh.position.y += originalBottomY - mesh.getBoundingInfo().boundingBox.minimumWorld.y;
+    }
+    flock.updatePhysics(mesh);
+    writeCollectionSize(collection);
+    return;
+  }
+  if (isFreeCopy(mesh)) return;
   const block = meshMap[mesh?.metadata?.blockKey];
   if (!block || isPrefab(mesh)) return;
 
@@ -3700,6 +3802,15 @@ function commitMoveToBlocks(mesh, startPosition) {
     return;
   }
 
+  const collection = collectionEdit(mesh);
+  if (collection) {
+    flock._collectionEdited(collection.template);
+    writeClonePositionAxes(collection.block, flock._getAnchor(collection.template), {
+      decimals: MEMBER_DECIMALS,
+    });
+    return;
+  }
+  if (isFreeCopy(mesh)) return;
   const block = meshMap[mesh?.metadata?.blockKey];
   let delta = null;
 
@@ -4357,7 +4468,7 @@ function handleScaleGizmo() {
   };
 
   const scaleDrag = gizmoManager.gizmos.scaleGizmo.onDragObservable.add(() => {
-    const mesh = gizmoManager.attachedMesh;
+    const mesh = layoutGizmoTarget('size');
 
     // Never scale about a stale origin (see the keyboard onMove).
     if (mesh?.metadata?.shapeType === 'Group') healGroupOrigin(mesh);
@@ -4424,7 +4535,7 @@ function handleScaleGizmo() {
   });
 
   const scaleDragStart = gizmoManager.gizmos.scaleGizmo.onDragStartObservable.add(() => {
-    const mesh = gizmoManager.attachedMesh;
+    const mesh = layoutGizmoTarget('size');
     linkedEdit = flock._beginLinkedEdit?.(mesh, 'size') ?? null;
     const blockMesh = linkedEdit?.owner ?? mesh;
     flock.ensureUniqueGeometry(mesh);
@@ -4462,7 +4573,7 @@ function handleScaleGizmo() {
   onExit(() => gizmoManager.gizmos.scaleGizmo.onDragStartObservable.remove(scaleDragStart));
 
   const scaleDragEnd = gizmoManager.gizmos.scaleGizmo.onDragEndObservable.add(() => {
-    const dragged = gizmoManager.attachedMesh;
+    const dragged = layoutGizmoTarget('size');
     scaleDragAxis = null;
     cancelRetileFrame();
     retileForScale(dragged);
@@ -4586,7 +4697,7 @@ function handleRotationGizmo() {
   });
 
   const rotDragStart = gizmoManager.gizmos.rotationGizmo.onDragStartObservable.add(() => {
-    const mesh = gizmoManager.attachedMesh;
+    const mesh = layoutGizmoTarget('rotation');
     if (!mesh) return;
     drivePrefabBodies(mesh);
     linkedEdit = flock._beginLinkedEdit?.(mesh, 'rotation') ?? null;
@@ -4618,14 +4729,14 @@ function handleRotationGizmo() {
 
   const rotDrag = gizmoManager.gizmos.rotationGizmo.onDragObservable.add(() => {
     linkedEdit?.update();
-    syncMirrorsDuringDrag(linkedEdit?.owner ?? gizmoManager.attachedMesh);
+    syncMirrorsDuringDrag(linkedEdit?.owner ?? layoutGizmoTarget('rotation'));
   });
 
   onExit(() => gizmoManager.gizmos.rotationGizmo.onDragObservable.remove(rotDrag));
 
   const rotDragEnd = gizmoManager.gizmos.rotationGizmo.onDragEndObservable.add(function () {
     releasePrefabBodies();
-    let mesh = gizmoManager.attachedMesh;
+    let mesh = layoutGizmoTarget('rotation');
     while (mesh?.parent && !mesh.parent.physics) {
       mesh = mesh.parent;
     }
@@ -4646,7 +4757,7 @@ function handleRotationGizmo() {
     // writing one axis would disagree with the mesh and jump on re-run.
     // A group's orientation lives in its members (see below), so no
     // rotate_to is written for the group itself - that would apply twice.
-    const rotated = owner ?? gizmoManager.attachedMesh;
+    const rotated = owner ?? layoutGizmoTarget('rotation');
     if (isCombine(rotated)) {
       syncCombineParts(rotated);
       return;

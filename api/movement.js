@@ -8,6 +8,7 @@ function ensureDynamicForMovement(mesh) {
   if (!mesh) return null;
   if (mesh.metadata?.physicsType !== 'DYNAMIC') {
     flock.setPhysicsForMesh(mesh, 'DYNAMIC');
+    flock._claimDynamic(mesh);
   }
   flock.ensureBody(mesh);
 }

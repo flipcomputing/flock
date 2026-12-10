@@ -15,7 +15,11 @@ import { isProjectLoading } from '../main/projectLoading.js';
 import { nextVariableName } from './variableNames.js';
 import { isInsideProcedureDefinition } from './variableScope.js';
 import { mapNames } from '../config.js';
-import { updateOrCreateMeshFromBlock, watchCloneSources } from '../ui/blockmesh.js';
+import {
+  handleCollectionRowsChange,
+  updateOrCreateMeshFromBlock,
+  watchCloneSources,
+} from '../ui/blockmesh.js';
 import { addInitialTransformRows, defineSameNumberBlock } from './initialTransformRows.js';
 import { translate, getTooltip, getOption } from '../main/translation.js';
 import { grabVariableOnDrag } from './procedureParams.js';
@@ -630,6 +634,7 @@ export function defineSceneBlocks() {
           if (changeEvent.blockId === this.id && handleMeshLifecycleChange(this, changeEvent)) {
             return;
           }
+          if (handleCollectionRowsChange(this, changeEvent)) return;
           if (handleFieldOrChildChange(this, changeEvent)) return;
           if (
             changeEvent.type === Blockly.Events.BLOCK_CREATE &&
@@ -644,14 +649,21 @@ export function defineSceneBlocks() {
 
       this.setHelpUrl(getHelpUrlFor(this.type));
       this.setStyle('scene_blocks');
-      this.syncOptionsRow_ = function () {
-        this.getInput('EACH').setVisible(Boolean(this.isDoOpen?.()));
-      };
       addDoMutatorWithToggleBehavior(this);
       grabVariableOnDrag(this, (field) => field.getValue());
       const toggle = this.getField('TOGGLE_BUTTON').getParentInput();
       this.inputList.splice(this.inputList.indexOf(toggle), 1);
       this.inputList.splice(this.inputList.indexOf(this.getInput('PER_ROW')) + 1, 0, toggle);
+      addInitialTransformRows(this, { resize: true, position: true });
+      const each = this.getInput('EACH');
+      const eachAt = this.inputList.indexOf(each);
+      const eachRow = this.inputList.splice(eachAt - 1, 2);
+      this.inputList.push(...eachRow);
+      const syncRows = this.syncOptionsRow_;
+      this.syncOptionsRow_ = function () {
+        syncRows.call(this);
+        eachRow.forEach((input) => input.setVisible(Boolean(this.isDoOpen?.())));
+      };
       this.syncOptionsRow_();
     },
   };
