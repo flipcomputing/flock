@@ -46,18 +46,24 @@ export function copyOffsets(layout, count, spacing, dims, perRow = 3) {
 export const TABLE_COPIES_TYPE = 'create_table_copies';
 export const COPIES_TYPES = new Set(['create_copies', TABLE_COPIES_TYPE]);
 export const NO_LINK = '__none__';
-export const COPY_LINKS = ['height', 'size', 'colour'];
-const TALLEST = 3;
+export const COPY_LINKS = ['width', 'height', 'depth', 'size', 'colour'];
+const AXIS_LINKS = { width: 'x', height: 'y', depth: 'z' };
+const LONGEST = 3;
 const SHORTEST = 0.01;
-const SMALLEST = 0.5;
-const LARGEST = 2;
+const BIGGEST = 2;
 const FALLBACK_COLOUR = PIE_PALETTE[1];
 const RESYNC_DELAY = 100;
 
 export function copyColumnDefaults(specs) {
   const numeric = specs.find((spec) => ['number', 'money'].includes(spec?.type))?.name;
   const untyped = specs.slice(1).find((spec) => spec?.name && !spec.type)?.name;
-  return { HEIGHT: numeric ?? untyped ?? NO_LINK, SIZE: NO_LINK, COLOR: NO_LINK };
+  return {
+    WIDTH: NO_LINK,
+    HEIGHT: numeric ?? untyped ?? NO_LINK,
+    DEPTH: NO_LINK,
+    SIZE: NO_LINK,
+    COLOR: NO_LINK,
+  };
 }
 
 export function copyLinks(links) {
@@ -145,8 +151,8 @@ function colourValues(cells, spec, base) {
   });
 }
 
-// One entry per row: the height factor (from zero), the size factor (lowest
-// to highest value) and the colour; a missing entry keeps the template's own.
+// One entry per row: the width, height, depth and size factors (from zero,
+// size by volume) and the colour; a missing entry keeps the template's own.
 export function copyLinkValues(table, links, count, baseColour) {
   const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
   const rows = (Array.isArray(table?.rows) ? table.rows : []).slice(0, Math.max(0, count));
@@ -155,26 +161,18 @@ export function copyLinkValues(table, links, count, baseColour) {
     const at = name ? columnIndex(columns, name) : -1;
     return at === -1 ? null : { cells: rows.map((row) => row?.[at]), spec: table.specs?.[at] };
   };
-  const height = cellsOf(links.height);
-  if (height && columnKind(height.spec, height.cells) === 'number') {
-    const numbers = height.cells.map(cellNumber);
-    const tallest = numberRange(numbers)?.[1] ?? 0;
-    if (tallest > 0) {
-      numbers.forEach((value, i) => {
-        if (value !== null) values[i].height = Math.max(value / tallest, SHORTEST) * TALLEST;
-      });
-    }
-  }
-  const size = cellsOf(links.size);
-  if (size && columnKind(size.spec, size.cells) === 'number') {
-    const numbers = size.cells.map(cellNumber);
-    const [low, high] = numberRange(numbers) ?? [0, 0];
+  const fromZero = (key, factor) => {
+    const column = cellsOf(links[key]);
+    if (!column || columnKind(column.spec, column.cells) !== 'number') return;
+    const numbers = column.cells.map(cellNumber);
+    const highest = numberRange(numbers)?.[1] ?? 0;
+    if (highest <= 0) return;
     numbers.forEach((value, i) => {
-      if (value === null) return;
-      values[i].size =
-        high > low ? SMALLEST + ((LARGEST - SMALLEST) * (value - low)) / (high - low) : 1;
+      if (value !== null) values[i][key] = factor(Math.max(value / highest, SHORTEST));
     });
-  }
+  };
+  for (const key of Object.keys(AXIS_LINKS)) fromZero(key, (share) => share * LONGEST);
+  fromZero('size', (share) => Math.cbrt(share) * BIGGEST);
   const colour = cellsOf(links.colour);
   if (colour) {
     colourValues(colour.cells, colour.spec, baseColour).forEach((value, i) => {
@@ -230,13 +228,23 @@ const tableSyncs = new Set();
 
 // Keeps a table collection's items in step with its table: one item per
 // row, with linked columns applied again whenever the table changes.
-function startTableSync({ template, table, links, blockKey, copiesId, addCopy, startTemplate }) {
+function startTableSync({
+  template,
+  table,
+  links,
+  blockKey,
+  copiesId,
+  addCopy,
+  startTemplate,
+}) {
   for (const other of tableSyncs) if (other.template === template) other.stop();
-  const scaled = Boolean(links.height || links.size);
+  const scales = (each) => ['size', ...Object.keys(AXIS_LINKS)].some((key) => each[key]);
+  let scaled = scales(links);
+  let coloured = Boolean(links.colour);
   const lastColour = new WeakMap();
   let own = null;
   let values = [];
-  let sizeMax = 1;
+  let extent = { x: 1, y: 1, z: 1 };
   let timer = null;
   const sync = {
     template,
@@ -257,7 +265,7 @@ function startTableSync({ template, table, links, blockKey, copiesId, addCopy, s
       template.computeWorldMatrix(true);
       const scaleY = template.scaling.y || 1;
       const bottom = flock.getEffectiveWorldBounds(template).min.y;
-      const colours = links.colour ? meshColours(template) : [];
+      const colours = coloured ? meshColours(template) : [];
       const keepColours = own?.colours && colours[0] === own.applied;
       const keepScaling = own?.scaled?.equalsWithEpsilon(template.scaling, 1e-6);
       own = {
@@ -271,16 +279,19 @@ function startTableSync({ template, table, links, blockKey, copiesId, addCopy, s
     compute() {
       const base = flock.getColorFromString(own.colours[0] ?? FALLBACK_COLOUR);
       values = copyLinkValues(liveTable(sync.table), links, sync.count(), base);
-      sizeMax = Math.max(1, ...values.map((value) => value.size ?? 1));
+      extent = {};
+      for (const [key, axis] of Object.entries(AXIS_LINKS)) {
+        extent[axis] = Math.max(1, ...values.map((value) => (value[key] ?? 1) * (value.size ?? 1)));
+      }
     },
     layoutDims({ width, height, depth }) {
       if (!own) return { width, height, depth };
       const ratio = (axis) =>
         template.scaling[axis] ? own.scaling[axis] / template.scaling[axis] : 1;
       return {
-        width: width * ratio('x') * sizeMax,
-        height: height * ratio('y') * sizeMax,
-        depth: depth * ratio('z') * sizeMax,
+        width: width * ratio('x') * extent.x,
+        height: height * ratio('y') * extent.y,
+        depth: depth * ratio('z') * extent.z,
       };
     },
     lift(mesh) {
@@ -292,7 +303,7 @@ function startTableSync({ template, table, links, blockKey, copiesId, addCopy, s
       const isTemplate = mesh === template;
       if (scaled) {
         const target = own.scaling.scale(value.size ?? 1);
-        target.y *= value.height ?? 1;
+        for (const [key, axis] of Object.entries(AXIS_LINKS)) target[axis] *= value[key] ?? 1;
         if (!mesh.scaling.equalsWithEpsilon(target, 1e-6)) {
           if (isTemplate) {
             keepBottom(mesh, () => mesh.scaling.copyFrom(target));
@@ -305,7 +316,7 @@ function startTableSync({ template, table, links, blockKey, copiesId, addCopy, s
         }
         if (isTemplate) own.scaled = target;
       }
-      if (links.colour) {
+      if (coloured) {
         const colour = linkedColour(value.colour, own.colours);
         const key = JSON.stringify(colour ?? null);
         if (colour && lastColour.get(mesh) !== key) {
@@ -333,7 +344,7 @@ function startTableSync({ template, table, links, blockKey, copiesId, addCopy, s
         own.scaled = null;
         resized(template);
       }
-      if (links.colour && own.applied && own.colours.length) {
+      if (coloured && own.applied && own.colours.length) {
         const colour = own.colours.length > 1 ? own.colours : own.colours[0];
         flock._applyLinked(template, 'colour', (target) => paint(target, colour));
         own.applied = null;
@@ -374,6 +385,13 @@ function startTableSync({ template, table, links, blockKey, copiesId, addCopy, s
     release() {
       sync.stop();
       sync.restore();
+    },
+    relink(next) {
+      links = next;
+      scaled ||= scales(links);
+      coloured ||= Boolean(links.colour);
+      sync.capture();
+      sync.applyAll();
     },
   };
   const stopTables = observeTables((name) => {
@@ -435,7 +453,7 @@ export const flockCopies = {
       then = null;
     }
     const fromTable = table != null;
-    const n = copyCount(count);
+    let n = copyCount(count);
     const signal = flock.abortController?.signal;
     let collection = collections.get(copiesId);
     if (!collection || collection.disposed) {
@@ -452,6 +470,8 @@ export const flockCopies = {
       template: null,
       blockKey,
       params: layoutParams({ layout, spacing, perRow }),
+      names: new Map(),
+      recount: () => false,
     };
     collection.sources.push(source);
     collection.pending++;
@@ -495,12 +515,32 @@ export const flockCopies = {
         then: then ? (copyName) => then(copyName, number, ...rowArgs(number)) : null,
       });
       if (!name || name.startsWith('error_')) return null;
+      source.names.set(number, name);
       sync?.names.set(number, name);
       return name;
     };
 
+    source.recount = (next) => {
+      if (fromTable || stopped() || !source.template || source.template.isDisposed()) return false;
+      const wanted = copyCount(next);
+      for (const [number, name] of [...source.names]) {
+        if (number <= wanted) continue;
+        source.names.delete(number);
+        const mesh = flock.scene?.getMeshByName(name);
+        if (mesh && !mesh.isDisposed()) flock.disposeMesh(mesh);
+      }
+      const before = n;
+      n = wanted;
+      for (let i = Math.max(before, 1); i < n; i++) makeCopy(i);
+      for (const name of source.names.values()) flock._snapLinked(name);
+      if (n > 0 && !templateStarted) startTemplate();
+      return true;
+    };
+
+    let templateStarted = false;
     const startTemplate = async () => {
       if (stopped() || source.template?.isDisposed()) return;
+      templateStarted = true;
       await callback?.(sourceMeshName, 1, ...rowArgs(1));
       if (stopped() || source.template?.isDisposed()) return;
       await then?.(sourceMeshName, 1, ...rowArgs(1));
@@ -564,6 +604,21 @@ export const flockCopies = {
       sync.capture();
       sync.applyAll();
     }
+  },
+  _relinkCollection(blockKey, links) {
+    const syncs = [...tableSyncs].filter((sync) => sync.blockKey === blockKey);
+    for (const sync of syncs) sync.relink(copyLinks(links));
+    return syncs.length > 0;
+  },
+  _recountCollection(blockKey, count) {
+    const found = [...collections.values()].filter((collection) =>
+      collection.sources.some((source) => source.blockKey === blockKey)
+    );
+    if (!found.length || found.some((collection) => collection.pending > 0)) return false;
+    const own = found.flatMap((collection) => collection.sources);
+    return own
+      .filter((source) => source.blockKey === blockKey)
+      .every((source) => source.recount(count));
   },
   _relayoutCollection(blockKey, params) {
     const found = [...collections].filter(([, collection]) =>

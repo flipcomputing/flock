@@ -978,13 +978,33 @@ export function updateOrCreateMeshFromBlock(block, changeEvent) {
 }
 
 const COPIES_LAYOUT_INPUTS = ['SPACING', 'PER_ROW'];
+const COPIES_LINK_FIELDS = {
+  WIDTH: 'width',
+  HEIGHT: 'height',
+  DEPTH: 'depth',
+  SIZE: 'size',
+  COLOR: 'colour',
+};
 
-// Layout edits move the existing copies, so whatever their DO section did stays.
+// Layout, link and count edits change the existing copies, so whatever their DO section did stays.
 function relayoutCopies(block, changeEvent) {
   if (changeEvent?.type !== Blockly.Events.BLOCK_CHANGE || changeEvent.element !== 'field') {
     return false;
   }
   const changed = block.workspace.getBlockById(changeEvent.blockId);
+  if (changed === block && changeEvent.name in COPIES_LINK_FIELDS) {
+    if (cloneRebuildTimers.has(block.id)) return false;
+    const links = {};
+    for (const [field, key] of Object.entries(COPIES_LINK_FIELDS)) {
+      links[key] = block.getFieldValue(field);
+    }
+    return flock._relinkCollection(block.id, links);
+  }
+  const countBlock = block.getInputTargetBlock('COUNT');
+  if (changed && changed === countBlock && changeEvent.name === 'NUM') {
+    if (cloneRebuildTimers.has(block.id)) return false;
+    return flock._recountCollection(block.id, readNumberInput(block, 'COUNT', 1));
+  }
   const layoutEdit =
     changed === block
       ? changeEvent.name === 'LAYOUT'

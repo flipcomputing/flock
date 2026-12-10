@@ -604,7 +604,9 @@ export function defineSceneBlocks() {
         this,
         [{ type: 'field_table_variable', name: 'TABLE', variable: 'table1' }],
         [
+          link('WIDTH', true),
           link('HEIGHT', true),
+          link('DEPTH', true),
           link('SIZE', true),
           link('COLOR', false),
           { type: 'input_dummy', name: 'LINKS' },

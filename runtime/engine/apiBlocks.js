@@ -854,7 +854,9 @@ export function registerApiExecutors(map) {
         ? [
             opt.constant('table', c.variableName(block.getFieldValue('TABLE'))),
             opt.constant('links', {
+              width: block.getFieldValue('WIDTH'),
               height: block.getFieldValue('HEIGHT'),
+              depth: block.getFieldValue('DEPTH'),
               size: block.getFieldValue('SIZE'),
               colour: block.getFieldValue('COLOR'),
             }),

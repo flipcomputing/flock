@@ -83,9 +83,28 @@ export function runCopiesTests(flock) {
         expect(values.map((value) => value.height)).to.deep.equal([3, 1.5, 0.03, undefined]);
       });
 
-      it('scales size from the lowest to the highest value', function () {
-        const values = copyLinkValues(table(['Pop'], [[1], [2], [3]]), { size: 'pop' }, 3, '');
-        expect(values.map((value) => value.size)).to.deep.equal([0.5, 1.25, 2]);
+      it('scales size from zero by volume so the largest is twice as big', function () {
+        const values = copyLinkValues(table(['Pop'], [[1], [2], [8]]), { size: 'pop' }, 3, '');
+        expect(values.map((value) => value.size)).to.deep.equal([1, Math.cbrt(0.25) * 2, 2]);
+      });
+
+      it('scales width and depth from zero like height', function () {
+        const values = copyLinkValues(
+          table(
+            ['W', 'D'],
+            [
+              [4, 1],
+              [2, 2],
+            ]
+          ),
+          { width: 'W', depth: 'D' },
+          2,
+          ''
+        );
+        expect(values).to.deep.equal([
+          { width: 3, depth: 1.5 },
+          { width: 1.5, depth: 3 },
+        ]);
       });
 
       it('ignores height and size for columns that are not numbers', function () {
@@ -144,7 +163,13 @@ export function runCopiesTests(flock) {
             { name: 'Name', type: 'text' },
             { name: 'Height', type: 'number' },
           ])
-        ).to.deep.equal({ HEIGHT: 'Height', SIZE: NO_LINK, COLOR: NO_LINK });
+        ).to.deep.equal({
+          WIDTH: NO_LINK,
+          HEIGHT: 'Height',
+          DEPTH: NO_LINK,
+          SIZE: NO_LINK,
+          COLOR: NO_LINK,
+        });
         expect(copyColumnDefaults([{ name: 'Name', type: 'text' }]).HEIGHT).to.equal(NO_LINK);
       });
     });
@@ -321,6 +346,43 @@ export function runCopiesTests(flock) {
         flock.dispose(boxId);
         flock.dispose(id);
         expect(copiesOf('copiesTest11')).to.have.length(0);
+      });
+
+      it('keeps the copies it has when the count changes', async function () {
+        const boxId = makeBox('copiesSrc__recount');
+        flock.createCopies({
+          sourceMeshName: boxId,
+          copiesId: 'copiesTestRecount',
+          count: 3,
+          blockKey: 'copiesTestRecountKey',
+        });
+        expect(await pollUntil(() => copiesOf('copiesTestRecount').length === 2)).to.be.true;
+        const [second] = copiesOf('copiesTestRecount').sort((a, b) => a.position.x - b.position.x);
+        expect(flock._recountCollection('copiesTestRecountKey', 2)).to.be.true;
+        expect(copiesOf('copiesTestRecount')).to.deep.equal([second]);
+        expect(flock._recountCollection('copiesTestRecountKey', 4)).to.be.true;
+        expect(await pollUntil(() => copiesOf('copiesTestRecount').length === 3)).to.be.true;
+        expect(copiesOf('copiesTestRecount')).to.include(second);
+      });
+
+      it('runs the first item once when the count goes up from zero', async function () {
+        const boxId = makeBox('copiesSrc__fromzero');
+        const numbers = [];
+        flock.createCopies({
+          sourceMeshName: boxId,
+          copiesId: 'copiesTestFromZero',
+          count: 0,
+          blockKey: 'copiesTestFromZeroKey',
+          callback: (name, number) => numbers.push(number),
+        });
+        expect(await pollUntil(() => flock._collectionExists('copiesTestFromZero'))).to.be.true;
+        expect(flock._recountCollection('copiesTestFromZeroKey', 2)).to.be.true;
+        expect(await pollUntil(() => numbers.length === 2)).to.be.true;
+        flock._recountCollection('copiesTestFromZeroKey', 0);
+        flock._recountCollection('copiesTestFromZeroKey', 2);
+        expect(await pollUntil(() => numbers.length === 3)).to.be.true;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(numbers.sort()).to.deep.equal([1, 2, 2]);
       });
 
       it('stops every run that shares a collection id', async function () {
@@ -641,6 +703,63 @@ export function runCopiesTests(flock) {
           for (const item of items) expect(bottomOf(item)).to.be.closeTo(bottomOf(template), 1e-4);
           expect(colourOf(items[0])).to.equal(colourOf(items[2]));
           expect(colourOf(items[0])).to.not.equal(colourOf(items[1]));
+        });
+
+        async function linkedScales(id, links, layout = 'ROW') {
+          const boxId = makeBox(`copiesSrc__${id}`);
+          const table = makeTable(`copiesTable${id}`, [
+            ['a', 4, 'x'],
+            ['b', 2, 'x'],
+          ]);
+          flock.createCopies({
+            sourceMeshName: boxId,
+            copiesId: id,
+            table,
+            links,
+            layout,
+            blockKey: `${id}Key`,
+          });
+          expect(await pollUntil(() => copiesOf(id).length === 1)).to.be.true;
+          const template = flock.scene.getMeshByName(boxId);
+          const [copy] = copiesOf(id);
+          await pollUntil(() => copy.scaling.x !== 1 || copy.scaling.y !== 1);
+          return { template, copy, scales: [template, copy].map((m) => m.scaling.asArray()) };
+        }
+
+        it('scales each linked axis from zero', async function () {
+          const { template, copy, scales } = await linkedScales(
+            'copiesTestWidth',
+            { width: 'Height' },
+            'STACK'
+          );
+          expect(scales).to.deep.equal([
+            [3, 1, 1],
+            [1.5, 1, 1],
+          ]);
+          const x = (mesh) => mesh.getAbsolutePosition().x;
+          expect(x(copy)).to.be.closeTo(x(template), 1e-4);
+          expect(copy.getAbsolutePosition().y).to.be.greaterThan(template.getAbsolutePosition().y);
+        });
+
+        it('scales size evenly by volume from zero', async function () {
+          const { scales } = await linkedScales('copiesTestSize', { size: 'Height' });
+          const half = Math.cbrt(0.5) * 2;
+          expect(scales[0]).to.deep.equal([2, 2, 2]);
+          for (const value of scales[1]) expect(value).to.be.closeTo(half, 1e-6);
+        });
+
+        it('changes links on the items it already made', async function () {
+          const { template, copy } = await linkedScales('copiesTestRelink', { height: 'Height' });
+          copy.metadata.marked = true;
+          expect(flock._relinkCollection('copiesTestRelinkKey', { size: 'Height' })).to.be.true;
+          expect(copiesOf('copiesTestRelink')).to.deep.equal([copy]);
+          expect(copy.metadata.marked).to.be.true;
+          expect(template.scaling.asArray()).to.deep.equal([2, 2, 2]);
+          flock._relinkCollection('copiesTestRelinkKey', {});
+          expect([template, copy].map((m) => m.scaling.asArray())).to.deep.equal([
+            [1, 1, 1],
+            [1, 1, 1],
+          ]);
         });
 
         it('follows rows being added, changed and deleted', async function () {

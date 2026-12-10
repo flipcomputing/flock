@@ -1087,7 +1087,9 @@ function createCopiesInternal(block) {
         ? {
             table: block.getField('TABLE')?.getText() ?? '',
             links: {
+              width: block.getFieldValue('WIDTH'),
               height: block.getFieldValue('HEIGHT'),
+              depth: block.getFieldValue('DEPTH'),
               size: block.getFieldValue('SIZE'),
               colour: block.getFieldValue('COLOR'),
             },

@@ -580,7 +580,9 @@ export function registerSceneGenerators(javascriptGenerator) {
     const source = fromTable
       ? `table: ${JSON.stringify(getVariableInfo(block, 'TABLE').userVariableName)},
 links: ${JSON.stringify({
+          width: block.getFieldValue('WIDTH'),
           height: block.getFieldValue('HEIGHT'),
+          depth: block.getFieldValue('DEPTH'),
           size: block.getFieldValue('SIZE'),
           colour: block.getFieldValue('COLOR'),
         })},`
