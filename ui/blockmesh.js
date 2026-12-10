@@ -963,6 +963,7 @@ export function updateOrCreateMeshFromBlock(block, changeEvent) {
     );
   }
   if (REBUILT_FROM_SOURCE_TYPES.has(block.type)) {
+    if (COPIES_TYPES.has(block.type) && relayoutCopies(block, changeEvent)) return;
     scheduleCloneRebuild(block);
     return;
   }
@@ -974,6 +975,30 @@ export function updateOrCreateMeshFromBlock(block, changeEvent) {
   ) {
     updateMeshFromBlock(meshes, block, changeEvent);
   }
+}
+
+const COPIES_LAYOUT_INPUTS = ['SPACING', 'PER_ROW'];
+
+// Layout edits move the existing copies, so whatever their DO section did stays.
+function relayoutCopies(block, changeEvent) {
+  if (changeEvent?.type !== Blockly.Events.BLOCK_CHANGE || changeEvent.element !== 'field') {
+    return false;
+  }
+  const changed = block.workspace.getBlockById(changeEvent.blockId);
+  const layoutEdit =
+    changed === block
+      ? changeEvent.name === 'LAYOUT'
+      : changeEvent.name === 'NUM' &&
+        COPIES_LAYOUT_INPUTS.some((name) => block.getInputTargetBlock(name) === changed);
+  if (!layoutEdit || cloneRebuildTimers.has(block.id)) return false;
+  if (COPIES_LAYOUT_INPUTS.some((name) => !block.getInputTargetBlock(name)?.getField('NUM'))) {
+    return false;
+  }
+  return flock._relayoutCollection(block.id, {
+    layout: block.getFieldValue('LAYOUT'),
+    spacing: readNumberInput(block, 'SPACING', 1.2),
+    perRow: readNumberInput(block, 'PER_ROW', 3),
+  });
 }
 
 function isInsideActiveCombine(block) {

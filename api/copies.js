@@ -392,6 +392,10 @@ function startTableSync({ template, table, links, blockKey, copiesId, addCopy, s
 // repeatedly reuses its id, so every run under one id shares the record.
 const collections = new Map();
 
+function layoutParams({ layout, spacing, perRow }) {
+  return { shape: COPY_LAYOUTS.includes(layout) ? layout : 'ROW', spacing, perRow };
+}
+
 function whenReady(name) {
   return new Promise((resolve) => flock.whenModelReady(name, () => resolve()));
 }
@@ -432,7 +436,6 @@ export const flockCopies = {
     }
     const fromTable = table != null;
     const n = copyCount(count);
-    const shape = COPY_LAYOUTS.includes(layout) ? layout : 'ROW';
     const signal = flock.abortController?.signal;
     let collection = collections.get(copiesId);
     if (!collection || collection.disposed) {
@@ -444,7 +447,12 @@ export const flockCopies = {
         if (collections.get(copiesId) === record) collections.delete(copiesId);
       });
     }
-    const source = { sourceMeshName, template: null };
+    const source = {
+      sourceMeshName,
+      template: null,
+      blockKey,
+      params: layoutParams({ layout, spacing, perRow }),
+    };
     collection.sources.push(source);
     collection.pending++;
     let sync = null;
@@ -466,6 +474,7 @@ export const flockCopies = {
           }
           clone.metadata.copiesId = copiesId;
           flock._layoutLinked(clone, (dims) => {
+            const { shape, spacing, perRow } = source.params;
             const offset = copyOffset(
               shape,
               i,
@@ -555,6 +564,22 @@ export const flockCopies = {
       sync.capture();
       sync.applyAll();
     }
+  },
+  _relayoutCollection(blockKey, params) {
+    const found = [...collections].filter(([, collection]) =>
+      collection.sources.some((source) => source.blockKey === blockKey)
+    );
+    if (!found.length || found.some(([, collection]) => collection.pending > 0)) return false;
+    for (const [copiesId, collection] of found) {
+      for (const source of collection.sources) {
+        if (source.blockKey === blockKey) source.params = layoutParams(params);
+      }
+      for (const mesh of [...(flock.scene?.meshes ?? [])]) {
+        if (mesh.metadata?.copiesId !== copiesId || mesh.isDisposed()) continue;
+        flock._snapLinked(mesh.name);
+      }
+    }
+    return true;
   },
   _collectionExists(copiesId) {
     const collection = collections.get(copiesId);
