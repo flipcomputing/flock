@@ -1,0 +1,564 @@
+{
+  "version": "2.0.0",
+  "blocks": {
+    "languageVersion": 0,
+    "blocks": [
+      {
+        "type": "start",
+        "x": 10,
+        "y": 10,
+        "inputs": {
+          "DO": {
+            "block": {
+              "type": "comment",
+              "inputs": {
+                "COMMENT": {
+                  "shadow": {
+                    "type": "text_multiline",
+                    "fields": {
+                      "TEXT": "One tree for each row. Height and color come from the table."
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "table_create",
+                  "fields": {
+                    "VAR": {
+                      "id": "tbl-trees-0001"
+                    }
+                  },
+                  "extraState": {
+                    "columns": [
+                      "Tree",
+                      "Height",
+                      "Color"
+                    ],
+                    "rows": [
+                      [
+                        "Apple",
+                        6,
+                        "#66bb6a"
+                      ],
+                      [
+                        "Willow",
+                        12,
+                        "#aed581"
+                      ],
+                      [
+                        "Birch",
+                        20,
+                        "#c0ca33"
+                      ],
+                      [
+                        "Oak",
+                        25,
+                        "#2e7d32"
+                      ],
+                      [
+                        "Pine",
+                        30,
+                        "#2f6f5e"
+                      ],
+                      [
+                        "Redwood",
+                        90,
+                        "#1e4d2b"
+                      ]
+                    ],
+                    "types": [
+                      [
+                        "Height",
+                        {
+                          "type": "number",
+                          "unit": "m"
+                        }
+                      ],
+                      [
+                        "Color",
+                        {
+                          "type": "color"
+                        }
+                      ]
+                    ]
+                  },
+                  "next": {
+                    "block": {
+                      "type": "set_sky_color",
+                      "inputs": {
+                        "COLOR": {
+                          "shadow": {
+                            "type": "colour",
+                            "fields": {
+                              "COLOR": "#87ceeb"
+                            }
+                          }
+                        }
+                      },
+                      "next": {
+                        "block": {
+                          "type": "create_map",
+                          "fields": {
+                            "MAP_NAME": "NONE"
+                          },
+                          "inputs": {
+                            "MATERIAL": {
+                              "block": {
+                                "type": "material",
+                                "fields": {
+                                  "TEXTURE_SET": "none.png"
+                                },
+                                "inputs": {
+                                  "BASE_COLOR": {
+                                    "shadow": {
+                                      "type": "colour",
+                                      "fields": {
+                                        "COLOR": "#7cb342"
+                                      }
+                                    }
+                                  },
+                                  "ALPHA": {
+                                    "shadow": {
+                                      "type": "math_number",
+                                      "fields": {
+                                        "NUM": 1
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "next": {
+                            "block": {
+                              "type": "button_controls",
+                              "fields": {
+                                "CONTROL": "BOTH",
+                                "ENABLED": "DISABLED"
+                              },
+                              "inputs": {
+                                "COLOR": {
+                                  "shadow": {
+                                    "type": "colour",
+                                    "fields": {
+                                      "COLOR": "#ffffff"
+                                    }
+                                  }
+                                }
+                              },
+                              "next": {
+                                "block": {
+                                  "type": "get_camera",
+                                  "fields": {
+                                    "VAR": {
+                                      "id": "camera-trees-0001"
+                                    }
+                                  },
+                                  "next": {
+                                    "block": {
+                                      "type": "move_to_xyz",
+                                      "fields": {
+                                        "MODEL": {
+                                          "id": "camera-trees-0001"
+                                        },
+                                        "USE_Y": true
+                                      },
+                                      "inputs": {
+                                        "X": {
+                                          "shadow": {
+                                            "type": "math_number",
+                                            "fields": {
+                                              "NUM": 5
+                                            }
+                                          }
+                                        },
+                                        "Y": {
+                                          "shadow": {
+                                            "type": "math_number",
+                                            "fields": {
+                                              "NUM": 6.5
+                                            }
+                                          }
+                                        },
+                                        "Z": {
+                                          "shadow": {
+                                            "type": "math_number",
+                                            "fields": {
+                                              "NUM": -28
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "next": {
+                                        "block": {
+                                          "type": "rotate_to",
+                                          "fields": {
+                                            "MODEL": {
+                                              "id": "camera-trees-0001"
+                                            }
+                                          },
+                                          "inputs": {
+                                            "X": {
+                                              "shadow": {
+                                                "type": "math_number",
+                                                "fields": {
+                                                  "NUM": 0
+                                                }
+                                              }
+                                            },
+                                            "Y": {
+                                              "shadow": {
+                                                "type": "math_number",
+                                                "fields": {
+                                                  "NUM": 0
+                                                }
+                                              }
+                                            },
+                                            "Z": {
+                                              "shadow": {
+                                                "type": "math_number",
+                                                "fields": {
+                                                  "NUM": 0
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "next": {
+                                            "block": {
+                                              "type": "load_multi_object",
+                                              "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"false\" has_then=\"false\"></mutation>",
+                                              "fields": {
+                                                "ID_VAR": {
+                                                  "id": "tree-model-0001"
+                                                },
+                                                "MODELS": "tree.glb"
+                                              },
+                                              "inputs": {
+                                                "SCALE": {
+                                                  "shadow": {
+                                                    "type": "math_number",
+                                                    "fields": {
+                                                      "NUM": 1
+                                                    }
+                                                  }
+                                                },
+                                                "X": {
+                                                  "shadow": {
+                                                    "type": "math_number",
+                                                    "fields": {
+                                                      "NUM": -9
+                                                    }
+                                                  }
+                                                },
+                                                "Y": {
+                                                  "shadow": {
+                                                    "type": "math_number",
+                                                    "fields": {
+                                                      "NUM": 0
+                                                    }
+                                                  }
+                                                },
+                                                "Z": {
+                                                  "shadow": {
+                                                    "type": "math_number",
+                                                    "fields": {
+                                                      "NUM": 0
+                                                    }
+                                                  }
+                                                },
+                                                "COLORS": {
+                                                  "shadow": {
+                                                    "type": "lists_create_with",
+                                                    "inline": true,
+                                                    "extraState": {
+                                                      "itemCount": 2
+                                                    },
+                                                    "inputs": {
+                                                      "ADD0": {
+                                                        "shadow": {
+                                                          "type": "colour",
+                                                          "fields": {
+                                                            "COLOR": "#66cdaa"
+                                                          }
+                                                        }
+                                                      },
+                                                      "ADD1": {
+                                                        "shadow": {
+                                                          "type": "colour",
+                                                          "fields": {
+                                                            "COLOR": "#cd853f"
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "next": {
+                                                "block": {
+                                                  "type": "create_table_copies",
+                                                  "fields": {
+                                                    "ID_VAR": {
+                                                      "id": "forest-coll-0001"
+                                                    },
+                                                    "SOURCE_MESH": {
+                                                      "id": "tree-model-0001"
+                                                    },
+                                                    "TABLE": {
+                                                      "id": "tbl-trees-0001"
+                                                    },
+                                                    "LAYOUT": "ROW",
+                                                    "HEIGHT": "Height",
+                                                    "SIZE": "__none__",
+                                                    "COLOR": "Color",
+                                                    "ITEM_VAR": {
+                                                      "id": "item-trees-0001"
+                                                    },
+                                                    "ROW_VAR": {
+                                                      "id": "row-trees-0001"
+                                                    },
+                                                    "INDEX": {
+                                                      "id": "count-trees-0001"
+                                                    }
+                                                  },
+                                                  "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"true\" has_then=\"false\"></mutation>",
+                                                  "inputs": {
+                                                    "SPACING": {
+                                                      "shadow": {
+                                                        "type": "math_number",
+                                                        "fields": {
+                                                          "NUM": 1.2
+                                                        }
+                                                      }
+                                                    },
+                                                    "PER_ROW": {
+                                                      "shadow": {
+                                                        "type": "math_number",
+                                                        "fields": {
+                                                          "NUM": 3
+                                                        }
+                                                      }
+                                                    },
+                                                    "DO": {
+                                                      "block": {
+                                                        "type": "say",
+                                                        "fields": {
+                                                          "MESH_VAR": {
+                                                            "id": "item-trees-0001"
+                                                          },
+                                                          "MODE": "ADD",
+                                                          "ASYNC": "START"
+                                                        },
+                                                        "inputs": {
+                                                          "TEXT": {
+                                                            "shadow": {
+                                                              "type": "text",
+                                                              "fields": {
+                                                                "TEXT": "Hello"
+                                                              }
+                                                            },
+                                                            "block": {
+                                                              "type": "table_row_value",
+                                                              "fields": {
+                                                                "AS": "TEXT"
+                                                              },
+                                                              "inputs": {
+                                                                "COLUMN": {
+                                                                  "shadow": {
+                                                                    "type": "table_column_menu",
+                                                                    "fields": {
+                                                                      "COLUMN": "Tree"
+                                                                    }
+                                                                  }
+                                                                },
+                                                                "ROW": {
+                                                                  "block": {
+                                                                    "type": "variables_get",
+                                                                    "fields": {
+                                                                      "VAR": {
+                                                                        "id": "row-trees-0001"
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          },
+                                                          "DURATION": {
+                                                            "shadow": {
+                                                              "type": "math_number",
+                                                              "fields": {
+                                                                "NUM": 0
+                                                              }
+                                                            }
+                                                          },
+                                                          "TEXT_COLOR": {
+                                                            "shadow": {
+                                                              "type": "colour",
+                                                              "fields": {
+                                                                "COLOR": "#000000"
+                                                              }
+                                                            }
+                                                          },
+                                                          "BACKGROUND_COLOR": {
+                                                            "shadow": {
+                                                              "type": "colour",
+                                                              "fields": {
+                                                                "COLOR": "#ffffff"
+                                                              }
+                                                            }
+                                                          },
+                                                          "ALPHA": {
+                                                            "shadow": {
+                                                              "type": "math_number",
+                                                              "fields": {
+                                                                "NUM": 1
+                                                              }
+                                                            }
+                                                          },
+                                                          "SIZE": {
+                                                            "shadow": {
+                                                              "type": "math_number",
+                                                              "fields": {
+                                                                "NUM": 16
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  },
+                                                  "next": {
+                                                    "block": {
+                                                      "type": "create_board",
+                                                      "fields": {
+                                                        "ID_VAR": {
+                                                          "id": "board-trees-0001"
+                                                        },
+                                                        "TABLE": {
+                                                          "id": "tbl-trees-0001"
+                                                        },
+                                                        "PLACEMENT": "WORLD"
+                                                      },
+                                                      "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"false\" has_then=\"false\"></mutation>",
+                                                      "inputs": {
+                                                        "COLOR": {
+                                                          "shadow": {
+                                                            "type": "colour",
+                                                            "fields": {
+                                                              "COLOR": "#263238"
+                                                            }
+                                                          }
+                                                        },
+                                                        "WIDTH": {
+                                                          "shadow": {
+                                                            "type": "math_number",
+                                                            "fields": {
+                                                              "NUM": 9
+                                                            }
+                                                          }
+                                                        },
+                                                        "HEIGHT": {
+                                                          "shadow": {
+                                                            "type": "math_number",
+                                                            "fields": {
+                                                              "NUM": 7
+                                                            }
+                                                          }
+                                                        },
+                                                        "ROWS": {
+                                                          "shadow": {
+                                                            "type": "math_number",
+                                                            "fields": {
+                                                              "NUM": 6
+                                                            }
+                                                          }
+                                                        },
+                                                        "X": {
+                                                          "shadow": {
+                                                            "type": "math_number",
+                                                            "fields": {
+                                                              "NUM": 18
+                                                            }
+                                                          }
+                                                        },
+                                                        "Y": {
+                                                          "shadow": {
+                                                            "type": "math_number",
+                                                            "fields": {
+                                                              "NUM": 0
+                                                            }
+                                                          }
+                                                        },
+                                                        "Z": {
+                                                          "shadow": {
+                                                            "type": "math_number",
+                                                            "fields": {
+                                                              "NUM": 0
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "variables": [
+    {
+      "name": "Trees",
+      "id": "tbl-trees-0001",
+      "type": "Table"
+    },
+    {
+      "name": "tree",
+      "id": "tree-model-0001"
+    },
+    {
+      "name": "forest",
+      "id": "forest-coll-0001"
+    },
+    {
+      "name": "item",
+      "id": "item-trees-0001"
+    },
+    {
+      "name": "row",
+      "id": "row-trees-0001"
+    },
+    {
+      "name": "count",
+      "id": "count-trees-0001"
+    },
+    {
+      "name": "camera",
+      "id": "camera-trees-0001"
+    },
+    {
+      "name": "board",
+      "id": "board-trees-0001"
+    }
+  ]
+}

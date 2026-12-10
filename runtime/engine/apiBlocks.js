@@ -836,24 +836,34 @@ export function registerApiExecutors(map) {
       if (group) c.apiCall('setParent', [group.get(f), target.get(f)]);
     });
   });
-  define('create_copies', (block, c) => {
+  const copiesBlock = (block, c) => {
     registerMesh(block);
     const sourceId = block.getFieldValue('SOURCE_MESH');
     const source = c.variable(sourceId);
     const collectionId = block.getFieldValue('ID_VAR');
     const target = c.variable(collectionId);
-    const copyId = block.getFieldValue('ITEM_VAR');
-    const indexId = block.getFieldValue('INDEX');
-    const params = indexId && indexId !== copyId ? [copyId, indexId] : [copyId];
+    const fromTable = block.type === 'create_table_copies';
+    const ids = ['ITEM_VAR', 'INDEX', ...(fromTable ? ['ROW_VAR'] : [])].map((name) =>
+      block.getFieldValue(name)
+    );
+    const params = ids.map((id, i) => (!id || ids.indexOf(id) < i ? `#unused${i}` : id));
     const entries = [
       opt.node('sourceMeshName', node.sync(source.get)),
       opt.constant('copiesId', `${c.variableName(collectionId).slice(0, 40)}_${generateUniqueId()}`),
-      opt.input('count', 'COUNT', 1),
+      ...(fromTable
+        ? [
+            opt.constant('table', c.variableName(block.getFieldValue('TABLE'))),
+            opt.constant('links', {
+              height: block.getFieldValue('HEIGHT'),
+              size: block.getFieldValue('SIZE'),
+              colour: block.getFieldValue('COLOR'),
+            }),
+          ]
+        : [opt.input('count', 'COUNT', 1)]),
       opt.constant('layout', block.getFieldValue('LAYOUT')),
       opt.input('spacing', 'SPACING', 1.2),
       opt.input('perRow', 'PER_ROW', 3),
       opt.constant('blockKey', block.id),
-      ...initialTransform(block),
     ];
     for (const [key, input] of [
       ['callback', 'DO'],
@@ -867,7 +877,9 @@ export function registerApiExecutors(map) {
     return statement(options.nodes, (vals, f) => {
       target.set(f, c.apiCall('createCopies', [options.build(vals, f)]));
     });
-  });
+  };
+  define('create_copies', copiesBlock);
+  define('create_table_copies', copiesBlock);
   define('mirror_mesh', (block, c) => {
     const mirrorVar = block.getFieldValue('ID_VAR');
     const target = c.variable(mirrorVar);

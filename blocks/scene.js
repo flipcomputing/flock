@@ -15,14 +15,12 @@ import { isProjectLoading } from '../main/projectLoading.js';
 import { nextVariableName } from './variableNames.js';
 import { isInsideProcedureDefinition } from './variableScope.js';
 import { mapNames } from '../config.js';
-import {
-  handleCollectionRowsChange,
-  updateOrCreateMeshFromBlock,
-  watchCloneSources,
-} from '../ui/blockmesh.js';
+import { updateOrCreateMeshFromBlock, watchCloneSources } from '../ui/blockmesh.js';
 import { addInitialTransformRows, defineSameNumberBlock } from './initialTransformRows.js';
 import { translate, getTooltip, getOption } from '../main/translation.js';
 import { grabVariableOnDrag } from './procedureParams.js';
+import { fillCopyColumnsOnTableChange } from './tables.js';
+import { NO_LINK, TABLE_COPIES_TYPE } from '../api/copies.js';
 
 function initSceneJsonBlock(block, { type, args0, inputsInline = true }) {
   block.jsonInit({
@@ -589,82 +587,100 @@ export function defineSceneBlocks() {
 
   Blockly.Blocks['create_copies'] = {
     init: function () {
-      const dropdown = (name, values) => ({
-        type: 'field_dropdown',
-        name,
-        options: values.map((value) => [getOption(`copies_${value}`), value]),
-      });
-      this.jsonInit({
-        message0: translate('create_copies'),
-        args0: [
-          {
-            type: 'field_variable',
-            name: 'ID_VAR',
-            variable: nextVariableName(this, 'collection'),
-          },
-          { type: 'field_variable', name: 'SOURCE_MESH', variable: window.currentMesh },
-          { type: 'input_value', name: 'COUNT', check: 'Number' },
-          dropdown('LAYOUT', ['ROW', 'STACK', 'GRID', 'CIRCLE']),
-          { type: 'input_value', name: 'SPACING', check: 'Number' },
-          { type: 'input_value', name: 'PER_ROW', check: 'Number' },
-          { type: 'field_grabbable_variable', name: 'ITEM_VAR', variable: 'item' },
-          { type: 'field_grabbable_variable', name: 'INDEX', variable: 'count' },
-          { type: 'input_dummy', name: 'EACH' },
-        ],
-        inputsInline: true,
-        colour: categoryColours['Scene'],
-        tooltip: getTooltip('create_copies'),
-        previousStatement: null,
-        nextStatement: null,
-      });
-      this.getField('ITEM_VAR').defaultVariableName = 'item';
-      const showPerRow = (layout) => {
-        this.getInput('PER_ROW')?.setVisible(layout === 'GRID');
-        if (this.rendered) this.queueRender();
-        return layout;
-      };
-      this.getField('LAYOUT').setValidator(showPerRow);
-      showPerRow(this.getFieldValue('LAYOUT'));
-      this.getField('INDEX').defaultVariableName = 'count';
-
-      registerBlockHandler(
-        this,
-        (changeEvent) => {
-          handleBlockCreateEvent(this, changeEvent, 'collection');
-          if (changeEvent.blockId === this.id && handleMeshLifecycleChange(this, changeEvent)) {
-            return;
-          }
-          if (handleCollectionRowsChange(this, changeEvent)) return;
-          if (handleFieldOrChildChange(this, changeEvent)) return;
-          if (
-            changeEvent.type === Blockly.Events.BLOCK_CREATE &&
-            changeEvent.ids?.includes(this.id)
-          ) {
-            updateOrCreateMeshFromBlock(this, changeEvent);
-          }
-          watchCloneSources(this, changeEvent);
-        },
-        { allEvents: true }
-      );
-
-      this.setHelpUrl(getHelpUrlFor(this.type));
-      this.setStyle('scene_blocks');
-      addDoMutatorWithToggleBehavior(this);
-      grabVariableOnDrag(this, (field) => field.getValue());
-      const toggle = this.getField('TOGGLE_BUTTON').getParentInput();
-      this.inputList.splice(this.inputList.indexOf(toggle), 1);
-      this.inputList.splice(this.inputList.indexOf(this.getInput('PER_ROW')) + 1, 0, toggle);
-      addInitialTransformRows(this, { resize: true, position: true });
-      const each = this.getInput('EACH');
-      const eachAt = this.inputList.indexOf(each);
-      const eachRow = this.inputList.splice(eachAt - 1, 2);
-      this.inputList.push(...eachRow);
-      const syncRows = this.syncOptionsRow_;
-      this.syncOptionsRow_ = function () {
-        syncRows.call(this);
-        eachRow.forEach((input) => input.setVisible(Boolean(this.isDoOpen?.())));
-      };
-      this.syncOptionsRow_();
+      initCopiesBlock(this, [{ type: 'input_value', name: 'COUNT', check: 'Number' }]);
     },
   };
+
+  Blockly.Blocks[TABLE_COPIES_TYPE] = {
+    init: function () {
+      const link = (name, numeric) => ({
+        type: 'field_table_chart_column',
+        name,
+        value: NO_LINK,
+        numeric,
+        special: { value: NO_LINK, label: 'copies_link_none', first: true },
+      });
+      initCopiesBlock(
+        this,
+        [{ type: 'field_table_variable', name: 'TABLE', variable: 'table1' }],
+        [
+          link('HEIGHT', true),
+          link('SIZE', true),
+          link('COLOR', false),
+          { type: 'input_dummy', name: 'LINKS' },
+        ],
+        [{ type: 'field_grabbable_variable', name: 'ROW_VAR', variable: 'row' }]
+      );
+    },
+  };
+}
+
+const COPIES_STYLE = { create_copies: 'scene_blocks', [TABLE_COPIES_TYPE]: 'list_blocks' };
+
+function initCopiesBlock(block, sourceArgs, linkArgs = [], rowArgs = []) {
+  const dropdown = (name, values) => ({
+    type: 'field_dropdown',
+    name,
+    options: values.map((value) => [getOption(`copies_${value}`), value]),
+  });
+  block.jsonInit({
+    message0: translate(block.type),
+    args0: [
+      { type: 'field_variable', name: 'ID_VAR', variable: nextVariableName(block, 'collection') },
+      { type: 'field_variable', name: 'SOURCE_MESH', variable: window.currentMesh },
+      ...sourceArgs,
+      dropdown('LAYOUT', ['ROW', 'STACK', 'GRID', 'CIRCLE']),
+      { type: 'input_value', name: 'SPACING', check: 'Number' },
+      { type: 'input_value', name: 'PER_ROW', check: 'Number' },
+      ...linkArgs,
+      { type: 'field_grabbable_variable', name: 'ITEM_VAR', variable: 'item' },
+      ...rowArgs,
+      { type: 'field_grabbable_variable', name: 'INDEX', variable: 'count' },
+      { type: 'input_dummy', name: 'EACH' },
+    ],
+    inputsInline: true,
+    colour: categoryColours['Scene'],
+    tooltip: getTooltip(block.type),
+    previousStatement: null,
+    nextStatement: null,
+  });
+  block.getField('ITEM_VAR').defaultVariableName = 'item';
+  const showPerRow = (layout) => {
+    block.getInput('PER_ROW')?.setVisible(layout === 'GRID');
+    if (block.rendered) block.queueRender();
+    return layout;
+  };
+  block.getField('LAYOUT').setValidator(showPerRow);
+  showPerRow(block.getFieldValue('LAYOUT'));
+  block.getField('INDEX').defaultVariableName = 'count';
+  if (block.getField('ROW_VAR')) block.getField('ROW_VAR').defaultVariableName = 'row';
+
+  registerBlockHandler(
+    block,
+    (changeEvent) => {
+      handleBlockCreateEvent(block, changeEvent, 'collection');
+      if (changeEvent.blockId === block.id && handleMeshLifecycleChange(block, changeEvent)) {
+        return;
+      }
+      if (block.type === TABLE_COPIES_TYPE) fillCopyColumnsOnTableChange(block, changeEvent);
+      if (handleFieldOrChildChange(block, changeEvent)) return;
+      if (changeEvent.type === Blockly.Events.BLOCK_CREATE && changeEvent.ids?.includes(block.id)) {
+        updateOrCreateMeshFromBlock(block, changeEvent);
+      }
+      watchCloneSources(block, changeEvent);
+    },
+    { allEvents: true }
+  );
+
+  block.setHelpUrl(getHelpUrlFor(block.type));
+  block.setStyle(COPIES_STYLE[block.type]);
+  block.syncOptionsRow_ = function () {
+    this.getInput('EACH').setVisible(Boolean(this.isDoOpen?.()));
+  };
+  addDoMutatorWithToggleBehavior(block);
+  grabVariableOnDrag(block, (field) => field.getValue());
+  const toggle = block.getField('TOGGLE_BUTTON').getParentInput();
+  block.inputList.splice(block.inputList.indexOf(toggle), 1);
+  block.inputList.splice(block.inputList.indexOf(block.getInput('PER_ROW')) + 1, 0, toggle);
+  block.syncOptionsRow_();
 }

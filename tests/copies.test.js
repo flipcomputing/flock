@@ -1,5 +1,14 @@
 import { expect } from 'chai';
-import { copyCount, copyOffsets, MAX_COPIES } from '../api/copies.js';
+import {
+  colourShade,
+  copyColumnDefaults,
+  copyCount,
+  copyLinkValues,
+  copyOffsets,
+  MAX_COPIES,
+  NO_LINK,
+} from '../api/copies.js';
+import { PIE_PALETTE } from '../api/piegeometry.js';
 
 const box = { width: 1, height: 2, depth: 3 };
 
@@ -58,6 +67,85 @@ export function runCopiesTests(flock) {
         expect(copyCount(2.7)).to.equal(2);
         expect(copyCount('lots')).to.equal(0);
         expect(copyCount(1e9)).to.equal(MAX_COPIES);
+      });
+    });
+
+    describe('copyLinkValues', function () {
+      const table = (columns, rows, specs = []) => ({ columns, rows, specs });
+
+      it('scales height from zero so the largest is three times as tall', function () {
+        const values = copyLinkValues(
+          table(['Height'], [[10], [5], [0], ['']]),
+          { height: 'Height' },
+          4,
+          '#ff0000'
+        );
+        expect(values.map((value) => value.height)).to.deep.equal([3, 1.5, 0.03, undefined]);
+      });
+
+      it('scales size from the lowest to the highest value', function () {
+        const values = copyLinkValues(table(['Pop'], [[1], [2], [3]]), { size: 'pop' }, 3, '');
+        expect(values.map((value) => value.size)).to.deep.equal([0.5, 1.25, 2]);
+      });
+
+      it('ignores height and size for columns that are not numbers', function () {
+        const values = copyLinkValues(
+          table(['Name'], [['a'], ['b']]),
+          { height: 'Name', size: 'Name' },
+          2,
+          ''
+        );
+        expect(values).to.deep.equal([{}, {}]);
+      });
+
+      it('gives each category a palette colour, in the column type order first', function () {
+        const values = copyLinkValues(
+          table(
+            ['Kind'],
+            [['oak'], ['ash'], ['oak'], ['']],
+            [{ name: 'Kind', type: 'category', values: ['ash', 'oak'] }]
+          ),
+          { colour: 'Kind' },
+          4,
+          ''
+        );
+        expect(values.map((value) => value.colour)).to.deep.equal([
+          PIE_PALETTE[1],
+          PIE_PALETTE[0],
+          PIE_PALETTE[1],
+          undefined,
+        ]);
+      });
+
+      it('uses colour columns as they are', function () {
+        const values = copyLinkValues(table(['C'], [['#00ff00'], ['red']]), { colour: 'C' }, 2, '');
+        expect(values.map((value) => value.colour)).to.deep.equal(['#00ff00', 'red']);
+      });
+
+      it('shades number colours from light to dark around the base colour', function () {
+        const values = copyLinkValues(
+          table(['N'], [[0], [5], [10]]),
+          { colour: 'N' },
+          3,
+          '#336699'
+        );
+        expect(values[0].colour).to.equal(colourShade('#336699', 0));
+        expect(values[1].colour).to.equal('#336699');
+        expect(values[2].colour).to.equal(colourShade('#336699', 1));
+      });
+
+      it('only covers the rows that get copies', function () {
+        expect(copyLinkValues(table(['N'], [[1], [2], [3]]), {}, 2, '')).to.have.length(2);
+      });
+
+      it('starts height on the first number column', function () {
+        expect(
+          copyColumnDefaults([
+            { name: 'Name', type: 'text' },
+            { name: 'Height', type: 'number' },
+          ])
+        ).to.deep.equal({ HEIGHT: 'Height', SIZE: NO_LINK, COLOR: NO_LINK });
+        expect(copyColumnDefaults([{ name: 'Name', type: 'text' }]).HEIGHT).to.equal(NO_LINK);
       });
     });
 
@@ -129,7 +217,7 @@ export function runCopiesTests(flock) {
         );
       });
 
-      it('turns each item like the template but keeps the layout along x', async function () {
+      it('turns each item and the layout with an already turned template', async function () {
         const boxId = makeBox('copiesSrc__3');
         const template = flock.scene.getMeshByName(boxId);
         template.rotationQuaternion = flock.eulerDegreesToQuat(0, 90, 0);
@@ -139,8 +227,8 @@ export function runCopiesTests(flock) {
         const start = flock._getAnchor(template);
         for (const copy of copiesOf('copiesTest3')) {
           const at = flock._getAnchor(copy);
-          expect(at.z - start.z).to.be.closeTo(0, 1e-6);
-          expect(at.x - start.x).to.be.greaterThan(1);
+          expect(at.x - start.x).to.be.closeTo(0, 1e-5);
+          expect(Math.abs(at.z - start.z)).to.be.greaterThan(1);
           const same = flock.BABYLON.Quaternion.Dot(
             copy.absoluteRotationQuaternion,
             template.absoluteRotationQuaternion
@@ -393,114 +481,10 @@ export function runCopiesTests(flock) {
         });
       });
 
-      const turnedBy = (mesh, degrees) =>
-        Math.abs(
-          flock.BABYLON.Quaternion.Dot(
-            mesh.absoluteRotationQuaternion,
-            flock.eulerDegreesToQuat(0, degrees, 0)
-          )
-        );
-
-      it('turns the whole collection with its rotation row', async function () {
-        const { template } = await makeCollection('copiesSrc__29', 'copiesTest29', {
-          rotation: { x: 0, y: 90, z: 0 },
-        });
-        await frames();
-        const [first, second] = offsetsFrom(template, copiesOf('copiesTest29'));
-        expect(Math.abs(first.x)).to.be.below(1e-4);
-        expect(Math.abs(first.z)).to.be.closeTo(1.2, 1e-4);
-        expect(Math.abs(second.z)).to.be.closeTo(2.4, 1e-4);
-        [template, ...copiesOf('copiesTest29')].forEach((m) =>
-          expect(turnedBy(m, 90), m.name).to.be.closeTo(1, 1e-4)
-        );
-      });
-
-      it('turns the collection on top of the template’s own turn', async function () {
-        const boxId = makeBox('copiesSrc__30');
-        const template = flock.scene.getMeshByName(boxId);
-        template.rotationQuaternion = flock.eulerDegreesToQuat(0, 30, 0);
-        template.computeWorldMatrix(true);
-        flock.createCopies({
-          sourceMeshName: boxId,
-          copiesId: 'copiesTest30',
-          count: 3,
-          rotation: { x: 0, y: 90, z: 0 },
-        });
-        expect(await pollUntil(() => flock.meshExists('copiesTest30'))).to.be.true;
-        await frames();
-        const offsets = offsetsFrom(template, copiesOf('copiesTest30'));
-        offsets.forEach((v) => expect(Math.abs(v.x), 'along the turned row').to.be.below(1e-4));
-        [template, ...copiesOf('copiesTest30')].forEach((m) =>
-          expect(turnedBy(m, 120), m.name).to.be.closeTo(1, 1e-4)
-        );
-      });
-
-      it('places and sizes the collection with its rows', async function () {
-        const { template } = await makeCollection('copiesSrc__31', 'copiesTest31', {
-          position: { x: 5, y: null, z: 2 },
-          size: { width: 2, height: 1, depth: 1 },
-        });
-        await frames();
-        const anchor = flock._getAnchor(template);
-        expect(anchor.x).to.be.closeTo(5, 1e-4);
-        expect(anchor.y).to.be.closeTo(0, 1e-4);
-        expect(anchor.z).to.be.closeTo(2, 1e-4);
-        const [first] = offsetsFrom(template, copiesOf('copiesTest31'));
-        expect(first.x).to.be.closeTo(2.4, 1e-4);
-      });
-
-      it('applies changed rows to the template’s own place, not on top', async function () {
-        const { template } = await makeCollection('copiesSrc__32', 'copiesTest32', {
-          blockKey: 'copiesBlock32',
-          rotation: { x: 0, y: 90, z: 0 },
-          position: { x: 3, y: null, z: null },
-        });
-        flock._placeCollection('copiesBlock32', { rotation: { x: 0, y: 45, z: 0 } });
-        await frames();
-        expect(turnedBy(template, 45)).to.be.closeTo(1, 1e-4);
-        expect(flock._getAnchor(template).x).to.be.closeTo(0, 1e-4);
-        expect(flock._collectionOf(copiesOf('copiesTest32')[0]).rotation.y).to.be.closeTo(45, 1e-3);
-      });
-
-      it('keeps the collection turn when the template’s own turn changes', async function () {
-        const { template } = await makeCollection('copiesSrc__33', 'copiesTest33', {
-          blockKey: 'copiesBlock33',
-          rotation: { x: 0, y: 90, z: 0 },
-        });
-        template.rotationQuaternion = flock.eulerDegreesToQuat(0, 30, 0);
-        flock._refreshCollection('copiesBlock33');
-        await frames();
-        expect(turnedBy(template, 120)).to.be.closeTo(1, 1e-4);
-        offsetsFrom(template, copiesOf('copiesTest33')).forEach((v) =>
-          expect(Math.abs(v.x)).to.be.below(1e-4)
-        );
-      });
-
-      it('turns an animated template once when its rows are applied after a gizmo turn', async function () {
-        const { boxId, template } = await makeCollection('copiesSrc__34', 'copiesTest34', {
-          blockKey: 'copiesBlock34',
-        });
-        template.rotationQuaternion = flock.eulerDegreesToQuat(0, 30, 0);
-        flock._refreshCollection('copiesBlock34');
-        flock.setPhysics(boxId, 'ANIMATED');
-        await frames();
-        flock._turnCollection(template, { x: 0, y: 45, z: 0 });
-        flock._collectionEdited(template);
-        await frames();
-        flock._placeCollection('copiesBlock34', {
-          position: null,
-          rotation: { x: 0, y: 45, z: 0 },
-          size: null,
-        });
-        expect(turnedBy(template, 75)).to.be.closeTo(1, 1e-4);
-      });
-
-      it('keeps every item turning with the template through a gradual gizmo turn', async function () {
-        const { template, items } = await makeCollection('copiesSrc__35', 'copiesTest35', {
-          blockKey: 'copiesBlock35',
-        });
+      it('keeps every item turning with the template through a gradual turn', async function () {
+        const { template, items } = await makeCollection('copiesSrc__35', 'copiesTest35');
         for (let degrees = 5; degrees <= 45; degrees += 5) {
-          flock._turnCollection(template, { x: degrees, y: 0, z: 0 });
+          template.rotationQuaternion = flock.eulerDegreesToQuat(degrees, 0, 0);
           await frames(2);
         }
         const target = flock.eulerDegreesToQuat(45, 0, 0);
@@ -614,6 +598,120 @@ export function runCopiesTests(flock) {
           expect(colourOf(copy)).to.equal(colourOf(template));
           expect(copy.scaling.asArray()).to.deep.equal(template.scaling.asArray());
         }
+      });
+
+      describe('from a table', function () {
+        const tables = [];
+        afterEach(function () {
+          tables.forEach((name) => flock.tables?.delete(name));
+          tables.length = 0;
+        });
+
+        function makeTable(name, rows) {
+          tables.push(name);
+          flock.createTable(name, ['Name', 'Height', 'Kind'], rows, {
+            Height: { type: 'number' },
+          });
+          return name;
+        }
+
+        const bottomOf = (mesh) => flock.getEffectiveWorldBounds(mesh).min.y;
+
+        it('makes one item per row with heights from the column', async function () {
+          const boxId = makeBox('copiesSrc__t1');
+          const table = makeTable('copiesTable1', [
+            ['a', 4, 'x'],
+            ['b', 2, 'y'],
+            ['c', 1, 'x'],
+          ]);
+          flock.createCopies({
+            sourceMeshName: boxId,
+            copiesId: 'copiesTestT1',
+            table,
+            links: { height: 'Height', size: NO_LINK, colour: 'Kind' },
+          });
+          expect(await pollUntil(() => copiesOf('copiesTestT1').length === 2)).to.be.true;
+          const template = flock.scene.getMeshByName(boxId);
+          await pollUntil(() => copiesOf('copiesTestT1').every((m) => m.scaling.y < 3));
+          const items = [template, ...copiesOf('copiesTestT1')].sort(
+            (a, b) => flock._getAnchor(a).x - flock._getAnchor(b).x
+          );
+          expect(items.map((m) => m.scaling.y)).to.deep.equal([3, 1.5, 0.75]);
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          for (const item of items) expect(bottomOf(item)).to.be.closeTo(bottomOf(template), 1e-4);
+          expect(colourOf(items[0])).to.equal(colourOf(items[2]));
+          expect(colourOf(items[0])).to.not.equal(colourOf(items[1]));
+        });
+
+        it('follows rows being added, changed and deleted', async function () {
+          const boxId = makeBox('copiesSrc__t2');
+          const table = makeTable('copiesTable2', [
+            ['a', 2, 'x'],
+            ['b', 1, 'x'],
+          ]);
+          flock.createCopies({
+            sourceMeshName: boxId,
+            copiesId: 'copiesTestT2',
+            table,
+            links: { height: 'Height' },
+          });
+          expect(await pollUntil(() => copiesOf('copiesTestT2').length === 1)).to.be.true;
+          flock.addTableRow(table, ['c', 4, 'x']);
+          expect(await pollUntil(() => copiesOf('copiesTestT2').length === 2)).to.be.true;
+          const template = flock.scene.getMeshByName(boxId);
+          expect(await pollUntil(() => template.scaling.y === 1.5)).to.be.true;
+          flock.setTableValue(table, 1, 'Height', 8);
+          expect(await pollUntil(() => template.scaling.y === 3)).to.be.true;
+          flock.deleteTableRow(table, 3);
+          flock.deleteTableRow(table, 2);
+          expect(await pollUntil(() => copiesOf('copiesTestT2').length === 0)).to.be.true;
+          flock.deleteAllTableRows(table);
+          expect(await pollUntil(() => template.scaling.y === 1)).to.be.true;
+        });
+
+        it('passes each item its row', async function () {
+          const boxId = makeBox('copiesSrc__t3');
+          const table = makeTable('copiesTable3', [
+            ['a', 1, 'x'],
+            ['b', 2, 'y'],
+          ]);
+          const seen = [];
+          flock.createCopies({
+            sourceMeshName: boxId,
+            copiesId: 'copiesTestT3',
+            table,
+            links: {},
+            callback: (name, number, row) => {
+              seen.push([number, flock.getRowValue(row, 'Name')]);
+            },
+          });
+          expect(await pollUntil(() => seen.length === 2)).to.be.true;
+          expect(seen.sort()).to.deep.equal([
+            [1, 'a'],
+            [2, 'b'],
+          ]);
+        });
+
+        it('puts the template back when the collection is released', async function () {
+          const boxId = makeBox('copiesSrc__t4');
+          const table = makeTable('copiesTable4', [['a', 5, 'x']]);
+          flock.createCopies({
+            sourceMeshName: boxId,
+            copiesId: 'copiesTestT4',
+            table,
+            blockKey: 'copiesBlockT4',
+            links: { height: 'Height' },
+          });
+          const template = flock.scene.getMeshByName(boxId);
+          expect(await pollUntil(() => template.scaling.y === 3)).to.be.true;
+          const bottom = bottomOf(template);
+          flock._releaseCollection('copiesBlockT4');
+          expect(template.scaling.y).to.equal(1);
+          expect(bottomOf(template)).to.be.closeTo(bottom, 1e-4);
+          flock.addTableRow(table, ['b', 1, 'x']);
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          expect(copiesOf('copiesTestT4')).to.have.length(0);
+        });
       });
     });
   });

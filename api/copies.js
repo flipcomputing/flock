@@ -1,3 +1,7 @@
+import { cellNumber, liveTable, observeTableRenames, observeTables } from './tables.js';
+import { PIE_PALETTE } from './piegeometry.js';
+import { normaliseColourInput } from '../blocks/colourvalidation.js';
+
 let flock;
 
 export function setFlockReference(ref) {
@@ -39,6 +43,351 @@ export function copyOffsets(layout, count, spacing, dims, perRow = 3) {
   );
 }
 
+export const TABLE_COPIES_TYPE = 'create_table_copies';
+export const COPIES_TYPES = new Set(['create_copies', TABLE_COPIES_TYPE]);
+export const NO_LINK = '__none__';
+export const COPY_LINKS = ['height', 'size', 'colour'];
+const TALLEST = 3;
+const SHORTEST = 0.01;
+const SMALLEST = 0.5;
+const LARGEST = 2;
+const FALLBACK_COLOUR = PIE_PALETTE[1];
+const RESYNC_DELAY = 100;
+
+export function copyColumnDefaults(specs) {
+  const numeric = specs.find((spec) => ['number', 'money'].includes(spec?.type))?.name;
+  const untyped = specs.slice(1).find((spec) => spec?.name && !spec.type)?.name;
+  return { HEIGHT: numeric ?? untyped ?? NO_LINK, SIZE: NO_LINK, COLOR: NO_LINK };
+}
+
+export function copyLinks(links) {
+  const clean = {};
+  for (const key of COPY_LINKS) {
+    const column = links?.[key];
+    if (typeof column === 'string' && column !== '' && column !== NO_LINK) clean[key] = column;
+  }
+  return clean;
+}
+
+function columnIndex(columns, name) {
+  const exact = columns.indexOf(name);
+  if (exact !== -1) return exact;
+  const lower = name.toLowerCase();
+  return columns.findIndex((column) => String(column).toLowerCase() === lower);
+}
+
+const isBlank = (value) => value === '' || value === null || value === undefined;
+
+function columnKind(spec, cells) {
+  if (['number', 'money'].includes(spec?.type)) return 'number';
+  if (spec?.type === 'color') return 'colour';
+  if (spec?.type) return 'category';
+  const filled = cells.filter((value) => !isBlank(value));
+  if (filled.length && filled.every((value) => cellNumber(value) !== null)) return 'number';
+  if (filled.length && filled.every((value) => normaliseColourInput(String(value)))) {
+    return 'colour';
+  }
+  return 'category';
+}
+
+function hexChannels(hex) {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+}
+
+function mixHex(from, to, t) {
+  const a = hexChannels(from);
+  const b = hexChannels(to);
+  return `#${a
+    .map((channel, i) =>
+      Math.round(channel + (b[i] - channel) * t)
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')}`;
+}
+
+export function colourShade(base, t) {
+  const colour = /^#[0-9a-f]{6}$/i.test(base ?? '') ? base.toLowerCase() : FALLBACK_COLOUR;
+  const light = mixHex(colour, '#ffffff', 0.75);
+  const dark = mixHex(colour, '#000000', 0.5);
+  return t <= 0.5 ? mixHex(light, colour, t * 2) : mixHex(colour, dark, (t - 0.5) * 2);
+}
+
+function numberRange(values) {
+  const numbers = values.filter((value) => value !== null);
+  return numbers.length ? [Math.min(...numbers), Math.max(...numbers)] : null;
+}
+
+function colourValues(cells, spec, base) {
+  const kind = columnKind(spec, cells);
+  if (kind === 'colour') {
+    return cells.map((value) => normaliseColourInput(String(value ?? '')) || undefined);
+  }
+  if (kind === 'number') {
+    const numbers = cells.map(cellNumber);
+    const range = numberRange(numbers);
+    if (!range) return cells.map(() => undefined);
+    const [low, high] = range;
+    return numbers.map((value) =>
+      value === null
+        ? undefined
+        : colourShade(base, high > low ? (value - low) / (high - low) : 0.5)
+    );
+  }
+  const keys = spec?.type === 'category' ? [...spec.values] : [];
+  for (const value of cells) {
+    const key = String(value ?? '');
+    if (key !== '' && !keys.includes(key)) keys.push(key);
+  }
+  return cells.map((value) => {
+    const key = String(value ?? '');
+    return key === '' ? undefined : PIE_PALETTE[keys.indexOf(key) % PIE_PALETTE.length];
+  });
+}
+
+// One entry per row: the height factor (from zero), the size factor (lowest
+// to highest value) and the colour; a missing entry keeps the template's own.
+export function copyLinkValues(table, links, count, baseColour) {
+  const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
+  const rows = (Array.isArray(table?.rows) ? table.rows : []).slice(0, Math.max(0, count));
+  const values = rows.map(() => ({}));
+  const cellsOf = (name) => {
+    const at = name ? columnIndex(columns, name) : -1;
+    return at === -1 ? null : { cells: rows.map((row) => row?.[at]), spec: table.specs?.[at] };
+  };
+  const height = cellsOf(links.height);
+  if (height && columnKind(height.spec, height.cells) === 'number') {
+    const numbers = height.cells.map(cellNumber);
+    const tallest = numberRange(numbers)?.[1] ?? 0;
+    if (tallest > 0) {
+      numbers.forEach((value, i) => {
+        if (value !== null) values[i].height = Math.max(value / tallest, SHORTEST) * TALLEST;
+      });
+    }
+  }
+  const size = cellsOf(links.size);
+  if (size && columnKind(size.spec, size.cells) === 'number') {
+    const numbers = size.cells.map(cellNumber);
+    const [low, high] = numberRange(numbers) ?? [0, 0];
+    numbers.forEach((value, i) => {
+      if (value === null) return;
+      values[i].size =
+        high > low ? SMALLEST + ((LARGEST - SMALLEST) * (value - low)) / (high - low) : 1;
+    });
+  }
+  const colour = cellsOf(links.colour);
+  if (colour) {
+    colourValues(colour.cells, colour.spec, baseColour).forEach((value, i) => {
+      if (value) values[i].colour = value;
+    });
+  }
+  return values;
+}
+
+const hexOf = (material) =>
+  (material?.diffuseColor ?? material?.albedoColor)?.toHexString().toLowerCase();
+
+// The template's colours in the order a colour list is given to its parts.
+function meshColours(mesh) {
+  const colours = [];
+  const slots = flock.getColorSlots(mesh, { includeInstances: false });
+  for (const { mesh: part, index } of slots) {
+    const hex = hexOf(part.material);
+    if (hex && colours[index] === undefined) colours[index] = hex;
+  }
+  const own = colours.filter(Boolean);
+  if (own.length) return own;
+  const nodes = [...new Set([flock._lookTarget(mesh), ...(mesh.getDescendants?.() ?? [])])];
+  return nodes.map((node) => hexOf(node.material)).filter(Boolean);
+}
+
+function paint(mesh, colour) {
+  if (!Array.isArray(colour)) {
+    flock.changeColorMesh(mesh, colour);
+    return;
+  }
+  flock.applyMaterialToHierarchy(mesh, colour, { applyColor: true, lineColours: true });
+}
+
+function linkedColour(colour, own) {
+  return colour ?? (own.length > 1 ? own : own[0]);
+}
+
+function keepBottom(mesh, change) {
+  const bottom = flock.getEffectiveWorldBounds(mesh).min.y;
+  change();
+  mesh.computeWorldMatrix(true);
+  mesh.position.y += bottom - flock.getEffectiveWorldBounds(mesh).min.y;
+  mesh.computeWorldMatrix(true);
+}
+
+function resized(mesh) {
+  flock.retileTextures?.(mesh);
+  flock.updatePhysics?.(mesh);
+}
+
+const tableSyncs = new Set();
+
+// Keeps a table collection's items in step with its table: one item per
+// row, with linked columns applied again whenever the table changes.
+function startTableSync({ template, table, links, blockKey, copiesId, addCopy, startTemplate }) {
+  for (const other of tableSyncs) if (other.template === template) other.stop();
+  const scaled = Boolean(links.height || links.size);
+  const lastColour = new WeakMap();
+  let own = null;
+  let values = [];
+  let sizeMax = 1;
+  let timer = null;
+  const sync = {
+    template,
+    table,
+    blockKey,
+    copiesId,
+    names: new Map(),
+    made: 0,
+    stopped: false,
+    count() {
+      const live = liveTable(sync.table);
+      return live ? copyCount(live.rows.length) : 0;
+    },
+    row(number) {
+      return number <= sync.count() ? flock.getTableRow(sync.table, number) : '';
+    },
+    capture() {
+      template.computeWorldMatrix(true);
+      const scaleY = template.scaling.y || 1;
+      const bottom = flock.getEffectiveWorldBounds(template).min.y;
+      const colours = links.colour ? meshColours(template) : [];
+      const keepColours = own?.colours && colours[0] === own.applied;
+      const keepScaling = own?.scaled?.equalsWithEpsilon(template.scaling, 1e-6);
+      own = {
+        scaling: keepScaling ? own.scaling : template.scaling.clone(),
+        scaled: keepScaling ? own.scaled : null,
+        k: (bottom - template.getAbsolutePosition().y) / scaleY,
+        colours: keepColours ? own.colours : colours,
+        applied: keepColours ? own.applied : null,
+      };
+    },
+    compute() {
+      const base = flock.getColorFromString(own.colours[0] ?? FALLBACK_COLOUR);
+      values = copyLinkValues(liveTable(sync.table), links, sync.count(), base);
+      sizeMax = Math.max(1, ...values.map((value) => value.size ?? 1));
+    },
+    layoutDims({ width, height, depth }) {
+      if (!own) return { width, height, depth };
+      const ratio = (axis) =>
+        template.scaling[axis] ? own.scaling[axis] / template.scaling[axis] : 1;
+      return {
+        width: width * ratio('x') * sizeMax,
+        height: height * ratio('y') * sizeMax,
+        depth: depth * ratio('z') * sizeMax,
+      };
+    },
+    lift(mesh) {
+      return own ? own.k * (template.scaling.y - mesh.scaling.y) : 0;
+    },
+    applyTo(mesh, number) {
+      if (!own || !mesh || mesh.isDisposed()) return;
+      const value = values[number - 1] ?? {};
+      const isTemplate = mesh === template;
+      if (scaled) {
+        const target = own.scaling.scale(value.size ?? 1);
+        target.y *= value.height ?? 1;
+        if (!mesh.scaling.equalsWithEpsilon(target, 1e-6)) {
+          if (isTemplate) {
+            keepBottom(mesh, () => mesh.scaling.copyFrom(target));
+          } else {
+            for (const axis of ['x', 'y', 'z']) flock._claimLinked(mesh, `size.${axis}`);
+            mesh.scaling.copyFrom(target);
+            mesh.computeWorldMatrix(true);
+          }
+          resized(mesh);
+        }
+        if (isTemplate) own.scaled = target;
+      }
+      if (links.colour) {
+        const colour = linkedColour(value.colour, own.colours);
+        const key = JSON.stringify(colour ?? null);
+        if (colour && lastColour.get(mesh) !== key) {
+          lastColour.set(mesh, key);
+          flock._applyLinked(mesh, 'colour', (target) => paint(target, colour));
+        }
+        if (isTemplate) own.applied = meshColours(template)[0] ?? null;
+      }
+    },
+    applyCopy(name, number) {
+      sync.applyTo(flock.scene?.getMeshByName(name), number);
+    },
+    applyAll() {
+      if (!own || template.isDisposed()) return;
+      sync.compute();
+      for (const [number, name] of sync.names) sync.applyCopy(name, number);
+      if (sync.made > 0) sync.applyTo(template, 1);
+      else sync.restore();
+      for (const name of sync.names.values()) flock._snapLinked(name);
+    },
+    restore() {
+      if (!own || template.isDisposed()) return;
+      if (scaled && !template.scaling.equalsWithEpsilon(own.scaling, 1e-6)) {
+        keepBottom(template, () => template.scaling.copyFrom(own.scaling));
+        own.scaled = null;
+        resized(template);
+      }
+      if (links.colour && own.applied && own.colours.length) {
+        const colour = own.colours.length > 1 ? own.colours : own.colours[0];
+        flock._applyLinked(template, 'colour', (target) => paint(target, colour));
+        own.applied = null;
+        lastColour.delete(template);
+      }
+    },
+    resync() {
+      timer = null;
+      if (sync.stopped) return;
+      if (template.isDisposed() || flock.abortController?.signal?.aborted) {
+        sync.stop();
+        return;
+      }
+      const count = sync.count();
+      for (const [number, name] of [...sync.names]) {
+        if (number <= count) continue;
+        sync.names.delete(number);
+        const mesh = flock.scene?.getMeshByName(name);
+        if (mesh && !mesh.isDisposed()) flock.disposeMesh(mesh);
+      }
+      const before = sync.made;
+      sync.made = count;
+      sync.applyAll();
+      if (before === 0 && count > 0) startTemplate();
+      for (let number = Math.max(before, 1) + 1; number <= count; number++) addCopy(number - 1);
+    },
+    schedule() {
+      if (!sync.stopped) timer ??= setTimeout(sync.resync, RESYNC_DELAY);
+    },
+    stop() {
+      sync.stopped = true;
+      clearTimeout(timer);
+      timer = null;
+      stopTables();
+      stopRenames();
+      tableSyncs.delete(sync);
+    },
+    release() {
+      sync.stop();
+      sync.restore();
+    },
+  };
+  const stopTables = observeTables((name) => {
+    if (name === null || name === sync.table) sync.schedule();
+  });
+  const stopRenames = observeTableRenames((from, to) => {
+    if (from === sync.table) sync.table = to;
+  });
+  template.onDisposeObservable.addOnce(() => sync.stop());
+  flock.scene?.onDisposeObservable.addOnce(() => sync.stop());
+  tableSyncs.add(sync);
+  return sync;
+}
+
 // Collection id -> { sources, pending, disposed }, so a collection can be disposed as a whole. A block run
 // repeatedly reuses its id, so every run under one id shares the record.
 const collections = new Map();
@@ -47,111 +396,17 @@ function whenReady(name) {
   return new Promise((resolve) => flock.whenModelReady(name, () => resolve()));
 }
 
-const placements = new WeakMap();
-const placedByBlock = new Map();
-
-function worldRotation(mesh) {
-  const rotation = new flock.BABYLON.Quaternion();
-  mesh.computeWorldMatrix(true);
-  mesh.getWorldMatrix().decompose(undefined, rotation);
-  return rotation;
-}
-
-function setWorldRotation(mesh, rotation) {
-  const { Quaternion } = flock.BABYLON;
-  mesh.rotationQuaternion = mesh.parent
-    ? Quaternion.Inverse(worldRotation(mesh.parent)).multiply(rotation)
-    : rotation;
-  mesh.computeWorldMatrix(true);
-}
-
-function transformOf(mesh) {
-  return {
-    position: mesh.position.clone(),
-    rotation: rotationOf(mesh).clone(),
-    scaling: mesh.scaling.clone(),
-  };
-}
-
-function rotationOf(mesh) {
-  return mesh.rotationQuaternion ?? flock.BABYLON.Quaternion.FromEulerVector(mesh.rotation);
-}
-
-function sameRotation(a, b) {
-  const dot = flock.BABYLON.Quaternion.Dot(a, b) / (a.length() * b.length());
-  return Math.abs(dot) > 1 - 1e-8;
-}
-
-function restoreUnchanged(mesh, { own, applied }) {
-  if (!own || !applied) return;
-  if (mesh.position.equalsWithEpsilon(applied.position, 1e-4)) {
-    mesh.position.copyFrom(own.position);
-  }
-  if (sameRotation(rotationOf(mesh), applied.rotation)) {
-    mesh.rotationQuaternion = own.rotation.clone();
-  }
-  if (mesh.scaling.equalsWithEpsilon(applied.scaling, 1e-4)) {
-    const resized = !mesh.scaling.equalsWithEpsilon(own.scaling, 1e-6);
-    mesh.scaling.copyFrom(own.scaling);
-    if (resized) {
-      mesh.computeWorldMatrix(true);
-      flock.retileTextures?.(mesh);
-      flock.updatePhysics?.(mesh);
-    }
-  }
-  mesh.computeWorldMatrix(true);
-}
-
-const degreesToQuat = (rotation) =>
-  flock.eulerDegreesToQuat(
-    Number(rotation.x) || 0,
-    Number(rotation.y) || 0,
-    Number(rotation.z) || 0
-  );
-
-function placeTemplate(template, placement, rows) {
-  restoreUnchanged(template, placement);
-  placement.own = transformOf(template);
-  placement.inner = worldRotation(template);
-  placement.rows = rows;
-  const { position, rotation, size } = rows;
-  const anchor = flock._getAnchor(template);
-  if (size) flock._applyInitialTransform(template, { size });
-  if (rotation) setWorldRotation(template, degreesToQuat(rotation).multiply(placement.inner));
-  const target =
-    position || rotation || size
-      ? { x: position?.x ?? anchor.x, y: position?.y ?? anchor.y, z: position?.z ?? anchor.z }
-      : null;
-  flock._applyInitialTransform(template, { position: target });
-  placement.applied = transformOf(template);
-}
-
-function placeCollection(template, blockKey, rows) {
-  let placement = placements.get(template);
-  if (!placement) placements.set(template, (placement = {}));
-  placement.blockKey = blockKey;
-  placedByBlock.set(blockKey, template);
-  placeTemplate(template, placement, rows);
-  return placement;
-}
-
-function placedTemplate(blockKey) {
-  const template = placedByBlock.get(blockKey);
-  return template && !template.isDisposed() && placements.has(template) ? template : null;
-}
-
 export const flockCopies = {
   createCopies({
     sourceMeshName,
     copiesId,
     count = 1,
+    table = null,
+    links = null,
     layout = 'ROW',
     spacing = 1.2,
     perRow = 3,
     blockKey = copiesId,
-    position = null,
-    rotation = null,
-    size = null,
     callback = null,
     then = null,
   } = {}) {
@@ -163,6 +418,10 @@ export const flockCopies = {
       console.warn('createCopies: invalid copiesId');
       return null;
     }
+    if (table != null && (typeof table !== 'string' || table.length > 100)) {
+      console.warn('createCopies: invalid table');
+      return null;
+    }
     if (callback != null && typeof callback !== 'function') {
       console.warn('createCopies: callback must be a function');
       callback = null;
@@ -171,6 +430,7 @@ export const flockCopies = {
       console.warn('createCopies: then must be a function');
       then = null;
     }
+    const fromTable = table != null;
     const n = copyCount(count);
     const shape = COPY_LAYOUTS.includes(layout) ? layout : 'ROW';
     const signal = flock.abortController?.signal;
@@ -187,43 +447,81 @@ export const flockCopies = {
     const source = { sourceMeshName, template: null };
     collection.sources.push(source);
     collection.pending++;
-    const stopped = () => signal?.aborted || collection.disposed;
+    let sync = null;
+    const stopped = () => signal?.aborted || collection.disposed || Boolean(sync?.stopped);
+    const rowArgs = (number) => (sync ? [sync.row(number)] : []);
+    const total = () => (sync ? sync.made : n);
+
+    const makeCopy = (i) => {
+      const number = i + 1;
+      const name = flock.cloneMesh({
+        sourceMeshName,
+        cloneId: `${copiesId}_${number}`,
+        blockKey,
+        mode: 'linked',
+        transform: (clone) => {
+          if (stopped()) {
+            flock.disposeMesh(clone);
+            return false;
+          }
+          clone.metadata.copiesId = copiesId;
+          flock._layoutLinked(clone, (dims) => {
+            const offset = copyOffset(
+              shape,
+              i,
+              total(),
+              spacing,
+              sync ? sync.layoutDims(dims) : dims,
+              perRow
+            );
+            if (sync) offset[1] += sync.lift(clone);
+            return offset;
+          });
+        },
+        callback: (copyName) => {
+          sync?.applyCopy(copyName, number);
+          flock._snapLinked(copyName);
+          return callback?.(copyName, number, ...rowArgs(number));
+        },
+        then: then ? (copyName) => then(copyName, number, ...rowArgs(number)) : null,
+      });
+      if (!name || name.startsWith('error_')) return null;
+      sync?.names.set(number, name);
+      return name;
+    };
+
+    const startTemplate = async () => {
+      if (stopped() || source.template?.isDisposed()) return;
+      await callback?.(sourceMeshName, 1, ...rowArgs(1));
+      if (stopped() || source.template?.isDisposed()) return;
+      await then?.(sourceMeshName, 1, ...rowArgs(1));
+    };
 
     const makeCopies = async (template) => {
       if (!template || template.isDisposed?.() || stopped()) return false;
       source.template = template;
       await flock._whenHierarchySettled(template);
       if (stopped() || template.isDisposed()) return false;
-      const frame = placeCollection(template, blockKey, { position, rotation, size });
-      if (n === 0) return false;
+      if (fromTable) {
+        sync = startTableSync({
+          template,
+          table,
+          links: copyLinks(links),
+          blockKey,
+          copiesId,
+          addCopy: makeCopy,
+          startTemplate,
+        });
+        sync.made = sync.count();
+        sync.capture();
+        sync.applyAll();
+      }
+      if (total() === 0) return false;
 
       const copies = [];
-      for (let i = 1; i < n; i++) {
-        const number = i + 1;
-        const name = flock.cloneMesh({
-          sourceMeshName,
-          cloneId: `${copiesId}_${number}`,
-          blockKey,
-          mode: 'linked',
-          transform: (clone) => {
-            if (collection.disposed) {
-              flock.disposeMesh(clone);
-              return false;
-            }
-            clone.metadata.copiesId = copiesId;
-            flock._layoutLinked(
-              clone,
-              (dims) => copyOffset(shape, i, n, spacing, dims, perRow),
-              frame
-            );
-          },
-          callback: (copyName) => {
-            flock._snapLinked(copyName);
-            return callback?.(copyName, number);
-          },
-          then: then ? (copyName) => then(copyName, number) : null,
-        });
-        if (!name || name.startsWith('error_')) break;
+      for (let i = 1; i < total(); i++) {
+        const name = makeCopy(i);
+        if (!name) break;
         copies.push(name);
       }
 
@@ -239,48 +537,24 @@ export const flockCopies = {
         collection.pending--;
       }
       if (!made || stopped() || template.isDisposed()) return;
-      await callback?.(sourceMeshName, 1);
-      if (stopped() || template.isDisposed()) return;
-      await then?.(sourceMeshName, 1);
+      await startTemplate();
     });
 
     return copiesId;
+  },
+  _releaseCollection(blockKey) {
+    for (const sync of [...tableSyncs]) if (sync.blockKey === blockKey) sync.release();
   },
   _collectionTemplate(copiesId) {
     const sources = collections.get(copiesId)?.sources;
     return sources?.[sources.length - 1]?.sourceMeshName;
   },
-  _collectionOf(mesh) {
-    const template = mesh && placements.has(mesh) ? mesh : flock._layoutSource?.(mesh);
-    const placement = template && !template.isDisposed() && placements.get(template);
-    if (!placement) return null;
-    const own = worldRotation(template).multiply(flock.BABYLON.Quaternion.Inverse(placement.inner));
-    return { template, blockKey: placement.blockKey, rotation: flock.quatToEulerDegrees(own) };
-  },
-  _turnCollection(template, rotation) {
-    const placement = placements.get(template);
-    if (!placement || template.isDisposed()) return;
-    const anchor = flock._getAnchor(template);
-    setWorldRotation(template, degreesToQuat(rotation).multiply(placement.inner));
-    flock._applyInitialTransform(template, { position: anchor });
-    placement.applied = transformOf(template);
-  },
-  _collectionEdited(template) {
-    const placement = placements.get(template);
-    if (placement && !template.isDisposed()) placement.applied = transformOf(template);
-  },
-  _placeCollection(blockKey, rows) {
-    const template = placedTemplate(blockKey);
-    if (!template) return false;
-    placeTemplate(template, placements.get(template), rows);
-    return true;
-  },
   _refreshCollection(blockKey) {
-    const template = placedTemplate(blockKey);
-    if (!template) return false;
-    const placement = placements.get(template);
-    placeTemplate(template, placement, placement.rows);
-    return true;
+    for (const sync of [...tableSyncs]) {
+      if (sync.blockKey !== blockKey) continue;
+      sync.capture();
+      sync.applyAll();
+    }
   },
   _collectionExists(copiesId) {
     const collection = collections.get(copiesId);
@@ -292,6 +566,7 @@ export const flockCopies = {
     if (!collection) return false;
     collections.delete(copiesId);
     collection.disposed = true;
+    for (const sync of [...tableSyncs]) if (sync.copiesId === copiesId) sync.stop();
     for (const mesh of [...(flock.scene?.meshes ?? [])]) {
       if (mesh.metadata?.copiesId === copiesId && !mesh.isDisposed()) flock.disposeMesh(mesh);
     }

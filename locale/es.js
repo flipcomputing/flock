@@ -1323,6 +1323,7 @@ export default {
   tallest_buildings_ui: 'Edificios Más Altos', // human
   tallest_buildings_tables_ui: 'Edificios Más Altos (tablas)', // ai
   letter_frequency_ui: 'Frecuencia de letras', // ai
+  tree_heights_ui: 'Altura de los árboles', // ai
   reaction_time_ui: 'Prueba de tiempo de reacción', // ai
   hut_builder_ui: 'Constructor de cabañas', // ai
   tally_counting_ui: 'Contar con palotes', // ai

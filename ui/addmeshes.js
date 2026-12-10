@@ -1,5 +1,6 @@
 import { meshMap, meshBlockIdMap } from '../generators/generators.js';
 import { flock } from '../flock.js';
+import { COPIES_TYPES, TABLE_COPIES_TYPE } from '../api/copies.js';
 import { GROUND_LEVEL_SENTINEL, GROUND_LEVEL_TYPE } from './groundLevel.js';
 import {
   extractMaterialInfo,
@@ -19,7 +20,6 @@ import {
   mapSourceFromBlock,
   readLineFromBlock,
   readPieFromBlock,
-  collectionRows,
 } from './blockmesh.js';
 
 export function createMeshOnCanvas(block) {
@@ -86,7 +86,7 @@ export function createMeshOnCanvas(block) {
     return;
   }
 
-  if (block.type === 'create_copies') {
+  if (COPIES_TYPES.has(block.type)) {
     createCopiesInternal(block);
     return;
   }
@@ -1083,12 +1083,20 @@ function createCopiesInternal(block) {
     flock.createCopies({
       sourceMeshName: sourceName,
       copiesId: (block.getField('ID_VAR')?.getText() || 'collection').slice(0, 40),
-      count: readNumberInput(block, 'COUNT', 1),
+      ...(block.type === TABLE_COPIES_TYPE
+        ? {
+            table: block.getField('TABLE')?.getText() ?? '',
+            links: {
+              height: block.getFieldValue('HEIGHT'),
+              size: block.getFieldValue('SIZE'),
+              colour: block.getFieldValue('COLOR'),
+            },
+          }
+        : { count: readNumberInput(block, 'COUNT', 1) }),
       layout: block.getFieldValue('LAYOUT'),
       spacing: readNumberInput(block, 'SPACING', 1.2),
       perRow: readNumberInput(block, 'PER_ROW', 3),
       blockKey: block.id,
-      ...collectionRows(block),
     });
   });
 }

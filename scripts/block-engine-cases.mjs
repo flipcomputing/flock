@@ -579,37 +579,6 @@ export const cases = {
       }),
     ]
   ),
-  copies_rows: project(
-    ['cube', 'cubes', 'item', 'n'],
-    [
-      start(box('cube', 0), {
-        type: 'create_copies',
-        fields: {
-          ID_VAR: varRef('cubes'),
-          SOURCE_MESH: varRef('cube'),
-          ITEM_VAR: varRef('item'),
-          INDEX: varRef('n'),
-          LAYOUT: 'ROW',
-        },
-        extraState:
-          '<mutation has_do="false" has_then="false" options="true" position="true" rotate="true" resize="true"></mutation>',
-        inputs: {
-          COUNT: num(3),
-          SPACING: num(1.2),
-          PER_ROW: num(3),
-          POSITION_X: num(2),
-          POSITION_Y: { shadow: { type: 'same_number', fields: { NUM: '' } } },
-          POSITION_Z: num(-1),
-          ROTATE_X: num(0),
-          ROTATE_Y: num(90),
-          ROTATE_Z: num(0),
-          SIZE_X: num(2),
-          SIZE_Y: num(1),
-          SIZE_Z: num(1),
-        },
-      }),
-    ]
-  ),
   copies_dispose: project(
     ['cube', 'cubes', 'item', 'n'],
     [
@@ -692,6 +661,72 @@ export const cases = {
       ),
     ]
   ),
+  copies_table: {
+    ...project(
+      ['cube', 'forest', 'item', 'n', 'row'],
+      [
+        start(
+          {
+            type: 'table_create',
+            fields: { VAR: { id: 'v_Trees' } },
+            extraState: { columns: ['Name', 'Height'] },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Trees' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Oak'), num(4)) },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Trees' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Ash'), num(2)) },
+          },
+          box('cube', 0),
+          {
+            type: 'create_table_copies',
+            fields: {
+              ID_VAR: varRef('forest'),
+              SOURCE_MESH: varRef('cube'),
+              TABLE: { id: 'v_Trees' },
+              HEIGHT: 'Height',
+              SIZE: '__none__',
+              COLOR: 'Name',
+              ITEM_VAR: varRef('item'),
+              ROW_VAR: varRef('row'),
+              INDEX: varRef('n'),
+              LAYOUT: 'ROW',
+            },
+            extraState: '<mutation has_do="true" has_then="false"></mutation>',
+            inputs: {
+              SPACING: num(1.2),
+              PER_ROW: num(3),
+              DO: {
+                block: print(
+                  join(get('n'), {
+                    block: {
+                      type: 'table_row_value',
+                      fields: { AS: 'TEXT' },
+                      inputs: { COLUMN: txt('Name'), ROW: get('row') },
+                    },
+                  })
+                ),
+              },
+            },
+          },
+          waitSeconds(0.5),
+          print(prop('cube', 'MAX_Y'))
+        ),
+      ]
+    ),
+    variables: [
+      { name: 'cube', id: 'v_cube' },
+      { name: 'forest', id: 'v_forest' },
+      { name: 'item', id: 'v_item' },
+      { name: 'n', id: 'v_n' },
+      { name: 'row', id: 'v_row' },
+      { name: 'Trees', id: 'v_Trees', type: 'Table' },
+    ],
+  },
   pie_chart: {
     ...project(
       ['pie'],

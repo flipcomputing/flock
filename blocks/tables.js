@@ -13,8 +13,15 @@ import { addInitialTransformRows } from './initialTransformRows.js';
 import { addBoardPlacement, addPlacementOption, handleBoardBlockEvent } from './boardPlacement.js';
 import { nextVariableName } from './variableNames.js';
 import { translate, getTooltip } from '../main/translation.js';
-import { UNIT_LENGTH, columnSpec, normaliseDate, normaliseMoney } from '../api/tables.js';
+import {
+  UNIT_LENGTH,
+  cellNumber,
+  columnSpec,
+  normaliseDate,
+  normaliseMoney,
+} from '../api/tables.js';
 import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, pieColumnDefaults } from '../api/piegeometry.js';
+import { NO_LINK, TABLE_COPIES_TYPE, copyColumnDefaults } from '../api/copies.js';
 import { isProjectLoading } from '../main/projectLoading.js';
 import {
   CURRENCIES,
@@ -285,14 +292,15 @@ class FieldTableColumn extends Blockly.FieldDropdown {
 Blockly.fieldRegistry.register(COLUMN_FIELD, FieldTableColumn);
 
 class FieldChartColumn extends FieldTableColumn {
-  constructor(value, special = null) {
+  constructor(value, special = null, numeric = false) {
     super();
     this.special = special;
+    this.numeric = numeric;
     if (value) this.setValue(value);
   }
 
   static fromJson(options) {
-    return new FieldChartColumn(options.value, options.special ?? null);
+    return new FieldChartColumn(options.value, options.special ?? null, Boolean(options.numeric));
   }
 
   columnOwner() {
@@ -300,7 +308,18 @@ class FieldChartColumn extends FieldTableColumn {
   }
 
   columnOptions() {
-    const options = super.columnOptions().filter(([, value]) => value !== this.special?.value);
+    let options = super.columnOptions().filter(([, value]) => value !== this.special?.value);
+    if (this.numeric) {
+      const block = this.getSourceBlock();
+      const workspace = block?.isInFlyout ? block.workspace.targetWorkspace : block?.workspace;
+      const table = columnTableName(block);
+      const { specs } = tableColumnInfo(workspace, table);
+      const data = startDataIn(workspace, table);
+      options = options.filter(
+        ([, value]) =>
+          value === this.getValue() || (isNumberSpec(specs.get(value)) && mayBeNumbers(data, value))
+      );
+    }
     if (!this.special) return options;
     const item = [translate(this.special.label), this.special.value];
     return this.special.first ? [item, ...options] : [...options, item];
@@ -311,6 +330,56 @@ Blockly.fieldRegistry.register(CHART_COLUMN_FIELD, FieldChartColumn);
 
 export const PIE_CHART_TYPE = 'create_pie_chart';
 const PIE_COLUMN_FIELDS = ['LABELS', 'SIZES', 'COLOURS'];
+const COPY_COLUMN_FIELDS = ['HEIGHT', 'SIZE', 'COLOR'];
+const CHART_COLUMN_FIELDS = {
+  [PIE_CHART_TYPE]: PIE_COLUMN_FIELDS,
+  [TABLE_COPIES_TYPE]: COPY_COLUMN_FIELDS,
+};
+
+const isNumberSpec = (spec) => !spec?.type || ['number', 'money'].includes(spec.type);
+
+function startDataIn(workspace, tableName) {
+  const creator = workspace
+    ?.getBlocksByType('table_create', false)
+    .find((each) => each.isEnabled() && sameName(each.getField('VAR')?.getText(), tableName));
+  if (!creator) return null;
+  const columns = startColumns(creator);
+  return { columns, rows: startRows(creator, columns) };
+}
+
+function mayBeNumbers(data, column) {
+  const at = data?.columns.indexOf(column) ?? -1;
+  if (at === -1) return true;
+  const cells = data.rows.map((row) => row[at]).filter((cell) => cell !== '' && cell != null);
+  return cells.every((cell) => cellNumber(cell) !== null);
+}
+
+function fillCopyColumns(block) {
+  const workspace = block.isInFlyout ? block.workspace.targetWorkspace : block.workspace;
+  const { columns, specs } = tableColumnInfo(workspace, block.getField('TABLE')?.getText());
+  const defaults = copyColumnDefaults(columns.map((name) => specs.get(name) ?? { name }));
+  for (const name of COPY_COLUMN_FIELDS) {
+    const value = block.getFieldValue(name);
+    if (value === NO_LINK || columns.includes(value)) continue;
+    block.setFieldValue(defaults[name], name);
+  }
+}
+
+export function fillCopyColumnsOnTableChange(block, event) {
+  const tableChanged =
+    event.type === Blockly.Events.BLOCK_CHANGE &&
+    event.blockId === block.id &&
+    event.element === 'field' &&
+    event.name === 'TABLE';
+  if (!tableChanged || !event.recordUndo || isProjectLoading()) return;
+  const previousGroup = Blockly.Events.getGroup();
+  Blockly.Events.setGroup(event.group || true);
+  try {
+    fillCopyColumns(block);
+  } finally {
+    Blockly.Events.setGroup(previousGroup || false);
+  }
+}
 
 function fillPieColumns(block) {
   const workspace = block.isInFlyout ? block.workspace.targetWorkspace : block.workspace;
@@ -556,11 +625,13 @@ function setColumnMenus(workspace, tableName, renames) {
     if (!sameName(columnTableName(menu.getParent()), tableName)) continue;
     menu.setFieldValue(renamed, 'COLUMN');
   }
-  for (const chart of workspace.getBlocksByType(PIE_CHART_TYPE, false)) {
-    if (!sameName(columnTableName(chart), tableName)) continue;
-    for (const name of PIE_COLUMN_FIELDS) {
-      const renamed = renames.get(chart.getFieldValue(name));
-      if (renamed !== undefined) chart.setFieldValue(renamed, name);
+  for (const [type, fields] of Object.entries(CHART_COLUMN_FIELDS)) {
+    for (const chart of workspace.getBlocksByType(type, false)) {
+      if (!sameName(columnTableName(chart), tableName)) continue;
+      for (const name of fields) {
+        const renamed = renames.get(chart.getFieldValue(name));
+        if (renamed !== undefined) chart.setFieldValue(renamed, name);
+      }
     }
   }
 }

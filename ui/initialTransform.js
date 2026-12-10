@@ -16,7 +16,6 @@ const SIZE_OWNER_TYPES = new Set([
   'create_group',
   'create_marker',
   'clone_mesh',
-  'create_copies',
 ]);
 
 export function isInitialTransformBlock(block) {

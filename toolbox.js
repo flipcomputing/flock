@@ -6,6 +6,7 @@ import { getPlaceOnGroundEnabled, onControlPreferenceChange } from './ui/control
 import { isFeatureEnabled } from './main/features.js';
 import { translate } from './main/translation.js';
 import { pieColumnDefaults } from './api/piegeometry.js';
+import { copyColumnDefaults } from './api/copies.js';
 import { showVariableShadows } from './blocks/monitorOptions.js';
 
 export const categoryColours = {
@@ -4717,6 +4718,16 @@ export function tableFlyoutBlocks(
         X: numberShadow(0),
         Y: numberShadow(0),
         Z: numberShadow(0),
+      },
+    },
+    {
+      kind: 'block',
+      type: 'create_table_copies',
+      keyword: 'marks',
+      fields: { TABLE, ...copyColumnDefaults(specs) },
+      inputs: {
+        SPACING: numberShadow(1.2),
+        PER_ROW: numberShadow(3),
       },
     },
   ];

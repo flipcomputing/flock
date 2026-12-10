@@ -18,6 +18,7 @@ import { tableStartData, tableStartRows } from '../blocks/tables.js';
 import { lineBlockOptions } from '../blocks/lineOptions.js';
 import { tableLine } from '../api/linegeometry.js';
 import { shapeError } from '../api/freeformgeometry.js';
+import { COPIES_TYPES } from '../api/copies.js';
 import { markPendingBodyStale, releaseShape } from '../api/physics.js';
 import {
   createMeshOnCanvas,
@@ -388,6 +389,7 @@ export function deleteMeshFromBlock(blockId) {
     }
   }
 
+  flock._releaseCollection?.(blockKey);
   const meshes = getMeshesFromBlockKey(blockKey);
   meshes.forEach((mesh) => {
     if (!mesh || mesh.name === '__root__') return;
@@ -424,7 +426,7 @@ export function getMeshesFromBlockKey(blockKey) {
 }
 
 const CLONE_LIKE_TYPES = new Set(['clone_mesh', 'mirror_mesh']);
-const REBUILT_FROM_SOURCE_TYPES = new Set([...CLONE_LIKE_TYPES, 'create_copies']);
+const REBUILT_FROM_SOURCE_TYPES = new Set([...CLONE_LIKE_TYPES, ...COPIES_TYPES]);
 
 // move_to_xyz / change_color only update live under a clone or mirror,
 // whose own block has no position or colour inputs.
@@ -1816,7 +1818,7 @@ export function watchCloneSources(block, changeEvent) {
   if (!changed.length) return;
   const changedBlock = block.workspace.getBlockById(changeEvent.blockId);
   if (
-    block.type === 'create_copies' &&
+    COPIES_TYPES.has(block.type) &&
     changeEvent.type === Blockly.Events.BLOCK_CHANGE &&
     changed.every((root) => !isInsideSection(changedBlock, root))
   ) {
@@ -2132,31 +2134,6 @@ export function handleInitialTransformRowsChange(block, changeEvent) {
   const aboutCentre = toggled.before[1] !== toggled.after[1] && changeEvent.recordUndo !== false;
   inEventGroupOf(changeEvent, () => applyInitialTransformRows(block, undefined, { aboutCentre }));
   return true;
-}
-
-export function collectionRows(block) {
-  const finite = (value) => (Number.isFinite(value) ? value : null);
-  const position = block.positionShown_ ? getClonePositionValues(block) : null;
-  return {
-    position: position && {
-      x: finite(position.x),
-      y: finite(position.y),
-      z: finite(position.z),
-    },
-    rotation: block.rotateShown_ ? getInitialRotationValues(block) : null,
-    size: readInitialSize(block),
-  };
-}
-
-export function handleCollectionRowsChange(block, changeEvent) {
-  if (changeEvent.type !== Blockly.Events.BLOCK_CHANGE) return false;
-  if (isProjectLoading() && !changeEvent.recordUndo) return false;
-  if (!rowInputEdited(block, changeEvent) && !rowsToggled(block, changeEvent)) return false;
-  if (isBlockLiveUpdateSuppressed(block.id)) {
-    noteSuppressedHit();
-    return true;
-  }
-  return flock._placeCollection(block.id, collectionRows(block));
 }
 
 function detachFromParent(mesh) {

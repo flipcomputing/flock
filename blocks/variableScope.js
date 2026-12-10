@@ -12,9 +12,13 @@ const LOOP_TYPES = new Set([
   'controls_forEach',
   'table_for_each_row',
   'create_copies',
+  'create_table_copies',
 ]);
-const LOOP_FIELDS = { create_copies: ['ITEM_VAR', 'INDEX'] };
-const SECTION_SCOPED = { create_copies: ['DO', 'THEN'] };
+const LOOP_FIELDS = {
+  create_copies: ['ITEM_VAR', 'INDEX'],
+  create_table_copies: ['ITEM_VAR', 'ROW_VAR', 'INDEX'],
+};
+const SECTION_SCOPED = { create_copies: ['DO', 'THEN'], create_table_copies: ['DO', 'THEN'] };
 const WRITING_FIELDS = { variables_set: ['VAR'], math_change: ['VAR'] };
 
 function procedureParamIds(block) {

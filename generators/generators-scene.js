@@ -554,7 +554,7 @@ export function registerSceneGenerators(javascriptGenerator) {
                   });\n${maybeParentToGroup(cloneVariableName)}`;
   };
 
-  javascriptGenerator.forBlock['create_copies'] = function (block, generator) {
+  const copiesGenerator = function (block, generator) {
     const sourceMeshName = generator.nameDB_.getName(
       block.getFieldValue('SOURCE_MESH'),
       Blockly.Names.NameType.VARIABLE
@@ -565,10 +565,11 @@ export function registerSceneGenerators(javascriptGenerator) {
       block,
       'ID_VAR'
     );
-    const copyId = block.getFieldValue('ITEM_VAR');
-    const indexId = block.getFieldValue('INDEX');
-    const params = [generator.getVariableName(copyId)];
-    if (indexId && indexId !== copyId) params.push(generator.getVariableName(indexId));
+    const fromTable = block.type === 'create_table_copies';
+    const ids = ['ITEM_VAR', 'INDEX', ...(fromTable ? ['ROW_VAR'] : [])].map((name) =>
+      block.getFieldValue(name)
+    );
+    const params = callbackParams(ids, (id) => generator.getVariableName(id));
     meshMap[block.id] = block;
     meshBlockIdMap[block.id] = block.id;
 
@@ -576,17 +577,27 @@ export function registerSceneGenerators(javascriptGenerator) {
     const thenCode = block.getInput('THEN') ? generator.statementToCode(block, 'THEN') : '';
     const fn = (key, code) =>
       code ? `,\n${key}: async function(${params.join(', ')}) {\n${code}}` : '';
+    const source = fromTable
+      ? `table: ${JSON.stringify(getVariableInfo(block, 'TABLE').userVariableName)},
+links: ${JSON.stringify({
+          height: block.getFieldValue('HEIGHT'),
+          size: block.getFieldValue('SIZE'),
+          colour: block.getFieldValue('COLOR'),
+        })},`
+      : `count: ${value('COUNT', '1')},`;
 
     return `${collection} = createCopies({
 sourceMeshName: ${sourceMeshName},
 copiesId: ${JSON.stringify(`${collectionName.slice(0, 40)}_${generateUniqueId()}`)},
-count: ${value('COUNT', '1')},
+${source}
 layout: ${JSON.stringify(block.getFieldValue('LAYOUT'))},
 spacing: ${value('SPACING', '1.2')},
 perRow: ${value('PER_ROW', '3')},
-blockKey: ${JSON.stringify(block.id)}${initialTransform(block)}${fn('callback', doCode)}${fn('then', thenCode)}
+blockKey: ${JSON.stringify(block.id)}${fn('callback', doCode)}${fn('then', thenCode)}
 });\n`;
   };
+  javascriptGenerator.forBlock['create_copies'] = copiesGenerator;
+  javascriptGenerator.forBlock['create_table_copies'] = copiesGenerator;
   // -------------------------------
   // EFFECTS
   // -------------------------------
@@ -919,4 +930,10 @@ blockKey: ${JSON.stringify(block.id)}${initialTransform(block)}${fn('callback', 
     // Generate the code that calls the helper function
     return `exportMesh(${meshVar}, ${JSON.stringify(format)}, { unitSize: ${unitSize}, unit: ${JSON.stringify(unit)} });\n`;
   };
+}
+
+// Callback parameters in argument order; when one variable fills two places,
+// the first argument wins.
+export function callbackParams(ids, nameOf) {
+  return ids.map((id, i) => (!id || ids.indexOf(id) < i ? `_unused${i}` : nameOf(id)));
 }

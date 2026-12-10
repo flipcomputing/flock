@@ -99,6 +99,12 @@ const ALL_EXAMPLES = [
     feature: 'dataScience',
   },
   {
+    i18nKey: 'tree_heights',
+    file: 'examples/tree_heights.flock',
+    category: 'data',
+    feature: 'dataScience',
+  },
+  {
     i18nKey: 'letter_frequency',
     file: 'examples/letter_frequency.flock',
     category: 'data',
