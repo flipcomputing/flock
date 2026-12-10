@@ -53,7 +53,10 @@ export function boardFont(fontSize, bold = false) {
 
 const MIN_TEXT_SCALE = 0.6;
 
+const isSwatch = (spec, value) => spec?.type === 'color' && value !== '';
+
 export function cellMark(spec, value) {
+  if (isSwatch(spec, value)) return { width: 1, align: 'left', swatch: true };
   if (isCheckbox(spec) && typedCell(spec, value).ok) {
     const ticked = value === true;
     return {
@@ -104,12 +107,25 @@ export function fitColumns(ctx, layout, columns, texts, marks) {
   }
   const padded = widths.map((w) => w + cellPadding * 2);
   const sum = padded.reduce((acc, w) => acc + w, 0);
-  if (sum === 0) return { widths: padded, fontSize, cellPadding };
+  const fitted = { natural: padded, fontSize, cellPadding };
+  if (sum === 0) return { ...fitted, widths: padded };
   if (sum > innerWidth) {
-    return { widths: padded.map((w) => (w * innerWidth) / sum), fontSize, cellPadding };
+    return { ...fitted, widths: padded.map((w) => (w * innerWidth) / sum) };
   }
-  const extra = (innerWidth - sum) / padded.length;
-  return { widths: padded.map((w) => w + extra), fontSize, cellPadding };
+  return { ...fitted, widths: evenWidths(padded, innerWidth) };
+}
+
+function evenWidths(natural, total) {
+  const wide = new Set();
+  let share = total / natural.length;
+  for (;;) {
+    const grown = natural.findIndex((w, c) => !wide.has(c) && w > share);
+    if (grown === -1 || wide.size === natural.length - 1) break;
+    wide.add(grown);
+    const taken = [...wide].reduce((sum, c) => sum + natural[c], 0);
+    share = (total - taken) / (natural.length - wide.size);
+  }
+  return natural.map((w, c) => (wide.has(c) ? w : share));
 }
 
 export function drawBoard(
@@ -124,6 +140,7 @@ export function drawBoard(
   const marks = shown.map((row) => columns.map((_, c) => cellMark(specs[c], row[c] ?? '')));
   const {
     widths,
+    natural,
     fontSize: cellFont,
     cellPadding,
   } = fitColumns(ctx, layout, columns, texts, marks);
@@ -151,17 +168,19 @@ export function drawBoard(
   ctx.fillRect(padding, padding + lineHeight, layout.innerWidth, lineHeight);
   ctx.globalAlpha = 1;
 
-  const drawCell = (text, x, w, line, align) => {
+  const drawCell = (text, x, c, line, align) => {
+    const w = widths[c];
     const fitted = fitText(ctx, text, w - cellPadding * 2);
     ctx.textAlign = align;
-    const tx = { right: x + w - cellPadding, center: x + w / 2 }[align] ?? x + cellPadding;
+    const right = x + (w + Math.min(natural[c], w)) / 2 - cellPadding;
+    const tx = { right, center: x + w / 2 }[align] ?? x + cellPadding;
     ctx.fillText(fitted, tx, middle(line));
   };
 
   ctx.font = boardFont(cellFont, true);
   let x = padding;
   columns.forEach((name, c) => {
-    drawCell(String(name), x, widths[c], 1, columnAlign(specs[c]));
+    drawCell(String(name), x, c, 1, columnAlign(specs[c]));
     x += widths[c];
   });
 
@@ -176,12 +195,10 @@ export function drawBoard(
     row.forEach((text, c) => {
       const spec = specs[c];
       const value = shown[r][c];
-      if (spec?.type === 'color' && value !== '') {
+      if (marks[r][c]?.swatch) {
         const inset = Math.max(1, Math.round(lineHeight * 0.08));
         ctx.fillStyle = String(value);
         ctx.fillRect(x + inset, top + inset, widths[c] - inset * 2, lineHeight - inset * 2);
-        ctx.fillStyle = textColourOn(String(value)) ?? ink;
-        drawCell(text, x, widths[c], line, 'left');
         ctx.fillStyle = ink;
       } else if (marks[r][c] && marks[r][c].width * cellFont <= widths[c] - cellPadding * 2) {
         const mark = marks[r][c];
@@ -190,10 +207,10 @@ export function drawBoard(
         mark.draw(ctx, left, middle(line), cellFont);
       } else if (spec?.type === 'emoji') {
         ctx.font = `${cellFont}px ${EMOJI_FONT_FAMILY}`;
-        drawCell(text, x, widths[c], line, 'left');
+        drawCell(text, x, c, line, 'left');
         ctx.font = boardFont(cellFont);
       } else {
-        drawCell(text, x, widths[c], line, columnAlign(spec));
+        drawCell(text, x, c, line, columnAlign(spec));
       }
       x += widths[c];
     });

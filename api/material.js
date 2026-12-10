@@ -1016,6 +1016,7 @@ export const flockMaterial = {
     }
 
     if (flock._applyPieColours?.(mesh, normalizeColorInput(color))) return;
+    flock._recolourBoard?.(mesh, color);
 
     if (flock._applyTextLetterColors(mesh, color)) {
       if (mesh.metadata?.glow) flock.glowMesh(mesh);
@@ -1055,7 +1056,8 @@ export const flockMaterial = {
     };
 
     const isCharacterLike = isCharacterMesh(mesh) || isCharacterLikeMesh(mesh);
-    const isTextPlaneMesh = (part) => part?.name === 'textPlane' || part?.metadata?.isTextPlane;
+    const isTextPlaneMesh = (part) =>
+      part?.name === 'textPlane' || part?.metadata?.isTextPlane || part?.metadata?.boardFace;
 
     if (isCharacterLike) {
       const root = getRootMesh(mesh);
@@ -2235,7 +2237,8 @@ export const flockMaterial = {
       (n instanceof flock.BABYLON.Mesh ||
         (includeInstances && n instanceof flock.BABYLON.InstancedMesh)) &&
       n.getTotalVertices() > 0 &&
-      !isTextPlaneMesh(n);
+      !isTextPlaneMesh(n) &&
+      !n.metadata?.boardFace;
 
     const descendants = ownOnly ? flock._ownDescendants(rootMesh) : rootMesh.getDescendants(false);
     const geometryMeshes = descendants

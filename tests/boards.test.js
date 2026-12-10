@@ -93,7 +93,12 @@ export function runBoardsTests(flock) {
       expect(total).to.be.closeTo(layout.innerWidth, 0.001);
       const roomy = fitColumns(ctx, layout, ['A'], [['b']]);
       expect(roomy.fontSize).to.equal(layout.fontSize);
-    });
+      const even = fitColumns(ctx, layout, ['Tree', 'Height', 'C'], [['Redwood', '90 m', '']]);
+      expect(even.widths[0]).to.be.closeTo(even.widths[1], 0.001);
+      expect(even.widths[1]).to.be.closeTo(even.widths[2], 0.001);
+      const long = fitColumns(ctx, layout, ['A', 'B', 'C'], [['x'.repeat(25), '1', '2']]);
+      expect(long.widths[0]).to.be.above(long.widths[1]);
+      expect(long.widths[1]).to.be.closeTo(long.widths[2], 0.001);    });
 
     it('draws tallies in gates of five and leaves other numbers as digits', function () {
       expect(tallyStrokes(0).lines).to.have.length(0);
@@ -107,13 +112,15 @@ export function runBoardsTests(flock) {
       const ctx = document.createElement('canvas').getContext('2d');
       const layout = boardLayout({ width: 400, height: 300, maxRows: 5 });
       const plain = fitColumns(ctx, layout, ['A', 'B'], [['1', '1']]);
-      const marks = [[null, cellMark({ type: 'number', format: 'tally' }, 20)]];
-      const tally = fitColumns(ctx, layout, ['A', 'B'], [['1', '20']], marks);
+      const marks = [[null, cellMark({ type: 'number', format: 'tally' }, MAX_TALLY)]];
+      const tally = fitColumns(ctx, layout, ['A', 'B'], [['1', String(MAX_TALLY)]], marks);
       expect(tally.widths[1]).to.be.above(plain.widths[1]);
       const checkbox = { type: 'checkbox' };
       expect(cellMark(checkbox, true)).to.include({ width: 1, align: 'center' });
       expect(cellMark(checkbox, false)).to.include({ width: 1, align: 'center' });
       expect(cellMark(checkbox, 'maybe')).to.equal(null);
+      expect(cellMark({ type: 'color' }, '#ff0000')).to.include({ swatch: true });
+      expect(cellMark({ type: 'color' }, '')).to.equal(null);
     });
 
     it('sizes a fixed board so its text matches the on-screen controls', function () {
@@ -286,6 +293,20 @@ export function runBoardsTests(flock) {
       flock.createTable('Later', ['A'], [['x']]);
       await settle();
       expect(twinRows(mesh)).to.deep.equal([['x']]);
+    });
+
+    it('reshapes a board live without stretching its text', function () {
+      const mesh = board({ width: 4, height: 3, rows: 3 });
+      const [face] = mesh.getChildMeshes();
+      const before = { ...face.material.emissiveTexture.getSize() };
+      flock.setBoardShape(mesh, { width: 8, height: 3, rows: 1, color: '#7b1fa2' });
+      expect(face.scaling.x).to.be.closeTo(2, 0.001);
+      expect(face.scaling.y).to.be.closeTo(1, 0.001);
+      const after = face.material.emissiveTexture.getSize();
+      expect(after.width).to.be.above(before.width);
+      expect(twinRows(mesh)).to.have.length(1);
+      flock.changeColor(mesh.name, { color: '#00ff00' });
+      expect(face.material.emissiveTexture).to.exist;
     });
 
     it('keeps the row count between 1 and the most a board shows', function () {

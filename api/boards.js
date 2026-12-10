@@ -35,6 +35,7 @@ export const SCREEN_BOARD_FONT = 20;
 const SCREEN_EDGE = 8;
 
 const boards = new Set();
+const boardsByMesh = new WeakMap();
 const dirty = new Set();
 let redrawTimer = null;
 let stopObserving = null;
@@ -388,6 +389,8 @@ export const flockBoards = {
       twinId: `board:${box.uniqueId}`,
     };
     Object.assign(board, addFace(box, board));
+    board.faceSize = { width, height };
+    boardsByMesh.set(box, board);
     board.context = () => board.texture.getContext();
     board.commit = () => board.texture.update();
     board.rect = () => meshRect(board.face);
@@ -406,6 +409,32 @@ export const flockBoards = {
     box.onDisposeObservable.add(() => removeBoard(board));
     trackBoard(board);
     return name;
+  },
+
+  setBoardShape(mesh, { table, width, height, rows, color } = {}) {
+    const board = boardsByMesh.get(mesh);
+    if (!board || !boards.has(board)) return;
+    if (table !== undefined && String(table) !== board.table) {
+      board.table = String(table);
+      board.renamed(board.table);
+    }
+    if (rows !== undefined) board.rows = rowCount(rows);
+    if (color !== undefined) board.background = background(color);
+    const newWidth = size(width, board.width);
+    const newHeight = size(height, board.height);
+    if (newWidth !== board.width || newHeight !== board.height) {
+      board.width = newWidth;
+      board.height = newHeight;
+      board.face.scaling.set(newWidth / board.faceSize.width, newHeight / board.faceSize.height, 1);
+      board.pixels = textureSize(newWidth, newHeight);
+      board.texture.scaleTo(board.pixels.width, board.pixels.height);
+    }
+    draw(board);
+    whenFontReady(board);
+  },
+
+  _recolourBoard(mesh, color) {
+    if (typeof color === 'string') flockBoards.setBoardShape(mesh, { color });
   },
 
   createScreenBoard({

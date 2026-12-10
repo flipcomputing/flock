@@ -17,6 +17,7 @@ import { terrainGrid } from '../api/terrain.js';
 import { tableStartData, tableStartRows } from '../blocks/tables.js';
 import { lineBlockOptions } from '../blocks/lineOptions.js';
 import { tableLine } from '../api/linegeometry.js';
+import { BOARD_DEPTH } from '../api/boards.js';
 import { shapeError } from '../api/freeformgeometry.js';
 import { COPIES_TYPES } from '../api/copies.js';
 import { markPendingBodyStale, releaseShape } from '../api/physics.js';
@@ -101,6 +102,7 @@ const LATE_BOUND_CREATE_TYPES = new Set([
 
 const PIE_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS']);
 const PIE_CHANGES = new Set([...PIE_FIELDS, 'RADIUS', 'THICKNESS']);
+const BOARD_CHANGES = new Set(['TABLE', 'WIDTH', 'HEIGHT', 'ROWS']);
 
 const LINE_CHANGES = new Set([
   'COLOR',
@@ -712,6 +714,19 @@ export function readLineFromBlock(block, current = null) {
     width: literalWidth ? readNumberOrList(block, 'WIDTH', 0.1) : (current?.widths ?? 0.1),
     ...Object.fromEntries(lineBlockOptions(block)),
   });
+}
+
+function readBoardFromBlock(block) {
+  const board = {
+    table: block.getField('TABLE')?.getVariable?.()?.name ?? '',
+    width: literalNumber(block, 'WIDTH'),
+    height: literalNumber(block, 'HEIGHT'),
+    rows: literalNumber(block, 'ROWS'),
+  };
+  for (const key of ['width', 'height', 'rows']) {
+    if (!Number.isFinite(board[key])) delete board[key];
+  }
+  return board;
 }
 
 export function readPieFromBlock(block) {
@@ -1546,6 +1561,18 @@ function handlePrimitiveGeometryChange(mesh, block, changed) {
       break;
     }
 
+    case 'create_board': {
+      if (!BOARD_CHANGES.has(changed)) break;
+      const board = readBoardFromBlock(block);
+      if (['WIDTH', 'HEIGHT'].includes(changed)) {
+        if (![board.width, board.height].every(Number.isFinite)) break;
+        setAbsoluteSize(mesh, board.width, board.height, BOARD_DEPTH);
+      }
+      flock.setBoardShape(mesh, board);
+      if (['WIDTH', 'HEIGHT'].includes(changed)) repositionPrimitiveFromBlock();
+      break;
+    }
+
     case 'create_3d_text': {
       const horizontal = block.getFieldValue('HORIZONTAL') === 'TRUE';
       const newSize = literalNumber(block, 'SIZE');
@@ -2344,6 +2371,8 @@ export function updateMeshFromBlock(meshesOrMesh, block, changeEvent) {
       changed = changeEvent.name;
     } else if (block.type === 'create_pie_chart' && PIE_FIELDS.has(changeEvent.name)) {
       changed = changeEvent.name;
+    } else if (block.type === 'create_board' && changeEvent.name === 'TABLE') {
+      changed = 'TABLE';
     } else if (
       CAMERA_BLOCK_TYPES.has(block.type) &&
       ['TARGET', 'VISIBLE', 'MODE'].includes(changeEvent.name)
@@ -2579,6 +2608,9 @@ export function updateMeshFromBlock(meshesOrMesh, block, changeEvent) {
     }
 
     handleMaterialOrColorChange(mesh, block, changed, meshColour, meshMaterial);
+    if (block.type === 'create_board' && changed === 'COLOR' && typeof meshColour === 'string') {
+      flock.setBoardShape(mesh, { color: meshColour });
+    }
   });
 
   if (['X', 'Y', 'Z'].includes(changed)) {
