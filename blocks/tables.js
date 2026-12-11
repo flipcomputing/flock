@@ -381,6 +381,25 @@ export function fillCopyColumnsOnTableChange(block, event) {
   }
 }
 
+export function clearAxisLinksForVolume(block, event) {
+  const picked =
+    event.type === Blockly.Events.BLOCK_CHANGE &&
+    event.blockId === block.id &&
+    event.element === 'field' &&
+    event.name === 'SIZE' &&
+    event.newValue !== NO_LINK;
+  if (!picked || !event.recordUndo || isProjectLoading()) return;
+  const previousGroup = Blockly.Events.getGroup();
+  Blockly.Events.setGroup(event.group || true);
+  try {
+    for (const name of ['WIDTH', 'HEIGHT', 'DEPTH']) {
+      if (block.getFieldValue(name) !== NO_LINK) block.setFieldValue(NO_LINK, name);
+    }
+  } finally {
+    Blockly.Events.setGroup(previousGroup || false);
+  }
+}
+
 function fillPieColumns(block) {
   const workspace = block.isInFlyout ? block.workspace.targetWorkspace : block.workspace;
   const { columns, specs } = tableColumnInfo(workspace, block.getField('TABLE')?.getText());

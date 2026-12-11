@@ -19,7 +19,7 @@ import { updateOrCreateMeshFromBlock, watchCloneSources } from '../ui/blockmesh.
 import { addInitialTransformRows, defineSameNumberBlock } from './initialTransformRows.js';
 import { translate, getTooltip, getOption } from '../main/translation.js';
 import { grabVariableOnDrag } from './procedureParams.js';
-import { fillCopyColumnsOnTableChange } from './tables.js';
+import { clearAxisLinksForVolume, fillCopyColumnsOnTableChange } from './tables.js';
 import { NO_LINK, TABLE_COPIES_TYPE } from '../api/copies.js';
 
 function initSceneJsonBlock(block, { type, args0, inputsInline = true }) {
@@ -613,6 +613,19 @@ export function defineSceneBlocks() {
         ],
         [{ type: 'field_grabbable_variable', name: 'ROW_VAR', variable: 'row' }]
       );
+      const showAxisLinks = (volume) => {
+        for (const name of ['WIDTH', 'HEIGHT', 'DEPTH']) {
+          const field = this.getField(name);
+          const row = field.getParentInput().fieldRow;
+          const label = row[row.indexOf(field) - 1];
+          field.setVisible(volume === NO_LINK);
+          label?.setVisible(volume === NO_LINK);
+        }
+        if (this.rendered) this.queueRender();
+        return volume;
+      };
+      this.getField('SIZE').setValidator(showAxisLinks);
+      showAxisLinks(this.getFieldValue('SIZE'));
     },
   };
 }
@@ -664,7 +677,10 @@ function initCopiesBlock(block, sourceArgs, linkArgs = [], rowArgs = []) {
       if (changeEvent.blockId === block.id && handleMeshLifecycleChange(block, changeEvent)) {
         return;
       }
-      if (block.type === TABLE_COPIES_TYPE) fillCopyColumnsOnTableChange(block, changeEvent);
+      if (block.type === TABLE_COPIES_TYPE) {
+        fillCopyColumnsOnTableChange(block, changeEvent);
+        clearAxisLinksForVolume(block, changeEvent);
+      }
       if (handleFieldOrChildChange(block, changeEvent)) return;
       if (changeEvent.type === Blockly.Events.BLOCK_CREATE && changeEvent.ids?.includes(block.id)) {
         updateOrCreateMeshFromBlock(block, changeEvent);
