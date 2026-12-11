@@ -61,7 +61,7 @@ export function storeLiveTable(workspace, name) {
   let stored = false;
   for (const block of tableBlocks(workspace)) {
     if (!sameName(nameOf(block), name)) continue;
-    stored = storeTableData(block, table.columns, table.rows) || stored;
+    stored = storeTableData(block, table.columns, table.rows, table.specs) || stored;
   }
   return stored;
 }

@@ -4,9 +4,11 @@ import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { defineTableBlocks } from '../blocks/tables.js';
 import { PIE_COUNT_ROWS, PIE_PALETTE } from '../api/piegeometry.js';
 import {
+  columnTypeFor,
   insertStartColumn,
   renameStartColumn,
   setStartCell,
+  setStartColumnType,
   startColumns,
   startData,
   startRows,
@@ -476,6 +478,34 @@ export function runChartsTests(flock) {
           const data = startData(creator);
           expect(data.columns).to.deep.equal(['Pet', 'Count', 'Colour', 'Note']);
           expect(data.rows[0]).to.deep.equal(['Cat', 7, '#ff0000', 'purrs']);
+        });
+      });
+
+      it('stores the type of a column added by code, so the next run keeps it', async function () {
+        await withGrid(async (workspace, creator) => {
+          const percent = { type: 'number', format: 'percent' };
+          flock.addTableColumn('Votes', 'Share', [75, 25], percent);
+          await settle();
+          expect(columnTypeFor(creator, 'Share')).to.deep.equal({ name: 'Share', ...percent });
+          resetTables();
+          await settle();
+          const share = () => flock.tables.get('Votes').specs.at(-1);
+          expect(share()).to.deep.equal({ name: 'Share', ...percent });
+          expect(columnTypeFor(creator, 'Share')).to.deep.equal({ name: 'Share', ...percent });
+          flock.addTableColumn('Votes', 'Share', undefined, percent);
+          expect(share()).to.deep.equal({ name: 'Share', ...percent });
+        });
+      });
+
+      it('drops the stored type of a column deleted by code', async function () {
+        await withGrid(async (workspace, creator) => {
+          setStartColumnType(creator, 2, 'color');
+          await settle();
+          expect(Object.keys(startData(creator).types)).to.include('Colour');
+          flock.deleteTableColumn('Votes', 'Colour');
+          await settle();
+          expect(startColumns(creator)).to.not.include('Colour');
+          expect(Object.keys(startData(creator).types)).to.not.include('Colour');
         });
       });
 

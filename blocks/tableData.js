@@ -338,14 +338,25 @@ export function onTableDataStored(callback) {
   return () => storedListeners.delete(callback);
 }
 
-export function storeTableData(block, columns, rows) {
+function typesFromSpecs(specs) {
+  const types = {};
+  for (const spec of specs) {
+    const kept = spec?.type && typeState(spec);
+    if (kept) setOwn(types, String(spec.name), kept);
+  }
+  return types;
+}
+
+export function storeTableData(block, columns, rows, specs = null) {
   const data = startData(block);
+  const types = specs ? typesFromSpecs(specs) : data.types;
   const same =
     sameList(data.columns, columns) &&
+    typesText(data.types) === typesText(types) &&
     data.rows.length === rows.length &&
     data.rows.every((row, i) => sameRow(row, rows[i]));
   if (same) return false;
-  block.tableData_ = { columns: [...columns], rows: copyRows(rows), types: data.types };
+  block.tableData_ = { columns: [...columns], rows: copyRows(rows), types };
   Blockly.Events.disable();
   try {
     block.updateSummary_?.();
