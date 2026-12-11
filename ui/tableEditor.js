@@ -1324,7 +1324,10 @@ class TableEditor {
   opensOnClick(row, column) {
     if (column < 0) return false;
     const type = this.specs[column]?.type;
-    return row === NAME_ROW || (row >= 0 && (type === 'category' || type === 'checkbox'));
+    if (row === NAME_ROW) return true;
+    if (row < 0) return false;
+    if (type === 'color') return Boolean(window.flockColorPicker);
+    return ['category', 'checkbox', 'material', 'emoji'].includes(type);
   }
 
   checkboxLabel(row, column, ticked) {
