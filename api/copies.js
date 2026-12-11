@@ -30,7 +30,7 @@ export function copyOffset(layout, i, count, spacing, { width, height, depth }, 
     case 'CIRCLE': {
       const radius = (n * step * width) / (2 * Math.PI);
       const angle = (2 * Math.PI * i) / n;
-      return [radius * Math.sin(angle), 0, radius * (1 - Math.cos(angle))];
+      return [-radius * Math.sin(angle), 0, radius * (1 - Math.cos(angle))];
     }
     default:
       return [i * step * width, 0, 0];
