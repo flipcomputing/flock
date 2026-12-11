@@ -365,6 +365,11 @@ body.color-picker-open .custom-color-picker {
   z-index: 10001;
 }
 
+body.color-picker-open .table-editor-grid tbody [data-type='color'],
+body.color-picker-open .table-editor-grid tbody [data-type='color'] * {
+  cursor: crosshair;
+}
+
 .table-editor .table-editor-small-button path {
   fill: none;
 }

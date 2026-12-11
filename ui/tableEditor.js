@@ -1238,6 +1238,7 @@ class TableEditor {
     this.touch = event.pointerType !== 'mouse';
     const row = Number(cell.dataset.row);
     const column = Number(cell.dataset.column);
+    if (this.paintColour(row, column)) return;
     const again =
       !this.editing &&
       !this.anchor &&
@@ -1259,6 +1260,21 @@ class TableEditor {
     if (row === LETTER_ROW || column < 0) this.startDrag(event);
     else if (mouse) this.startSelect(event);
     else if (again && !opens) this.startEdit();
+  }
+
+  paintColour(row, column) {
+    const picker = window.flockColorPicker;
+    if (!picker?.isOpen || this.view) return false;
+    if (row < 0 || column < 0 || this.specs[column]?.type !== 'color') return false;
+    picker._colourFieldPointerDown = true;
+    if (this.editing) this.finishEdit(true);
+    this.pressed = null;
+    const paint = () => setStartCell(this.liveBlock(), row, column, picker.currentColor);
+    if (this.colourConfirm) this.colourConfirm.keepAcross(paint);
+    else paint();
+    this.render();
+    this.setActive(row, column);
+    return true;
   }
 
   startSelect(
@@ -1726,8 +1742,8 @@ class TableEditor {
   openColourPicker(row, column) {
     const picker = window.flockColorPicker;
     const blockId = this.liveBlock()?.id;
-    const stamp = this.dataStamp();
-    const record = this.record(row);
+    let stamp = this.dataStamp();
+    let record = this.record(row);
     const current = this.rows[row][column];
     const rgb = current === '' ? null : colourRgb(String(current));
     const start = rgb
@@ -1747,12 +1763,21 @@ class TableEditor {
       if (this.colourConfirm !== onConfirm) return;
       this.colourConfirm = null;
       const block = this.liveBlock();
-      if (!block || this.container.hidden) return;
-      if (block.id !== blockId || this.dataStamp() !== stamp) return;
-      if (!this.sameRecord(row, record)) return;
+      if (!block || this.container.hidden || !unchanged()) return;
       setStartCell(block, row, column, colour);
       this.render();
       this.setActive(row, column);
+    };
+    const unchanged = () =>
+      this.liveBlock()?.id === blockId &&
+      this.dataStamp() === stamp &&
+      this.sameRecord(row, record);
+    onConfirm.keepAcross = (change) => {
+      const fresh = unchanged();
+      change();
+      if (!fresh) return;
+      stamp = this.dataStamp();
+      record = this.record(row);
     };
     this.colourConfirm = onConfirm;
     window.addEventListener('keydown', onEscape, true);

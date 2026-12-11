@@ -3216,6 +3216,65 @@ export function runTablesTests(flock) {
         }
       });
 
+      it('paints a colour cell with the open picker colour when clicked', function () {
+        Blockly.serialization.workspaces.load(
+          project(
+            creatorOf(['Colour', 'Name'], {
+              columns: ['Colour', 'Name'],
+              rows: [['#ff0000', 'a'], ['#0000ff', 'b']],
+              types: { Colour: { type: 'color' } },
+            })
+          ),
+          workspace
+        );
+        const [shop] = workspace.getBlocksByType('table_create', false);
+        const original = window.flockColorPicker;
+        let opened = 0;
+        const picker = {
+          isOpen: true,
+          currentColor: '#00ff00',
+          open(start, { onConfirm }) {
+            opened += 1;
+            this.confirm = onConfirm;
+          },
+        };
+        window.flockColorPicker = picker;
+        const press = (row, column) =>
+          document
+            .querySelector(`.table-editor-grid [data-row="${row}"][data-column="${column}"]`)
+            .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+        try {
+          openTableEditor(shop);
+          press(1, 0);
+          expect(startRows(shop)).to.deep.equal([
+            ['#ff0000', 'a'],
+            ['#00ff00', 'b'],
+          ]);
+          expect(picker._colourFieldPointerDown).to.equal(true);
+          expect(opened).to.equal(0);
+          picker._colourFieldPointerDown = false;
+          press(0, 1);
+          expect(startRows(shop)[0]).to.deep.equal(['#ff0000', 'a']);
+          expect(picker._colourFieldPointerDown).to.equal(false);
+
+          press(0, 0);
+          document.activeElement.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+          );
+          expect(opened).to.equal(1);
+          picker.currentColor = '#ffff00';
+          press(1, 0);
+          picker.confirm('#00ffff');
+          expect(startRows(shop)).to.deep.equal([
+            ['#00ffff', 'a'],
+            ['#ffff00', 'b'],
+          ]);
+        } finally {
+          window.flockColorPicker = original;
+          document.querySelector('.table-editor').hidden = true;
+        }
+      });
+
       it('shows colours with an alpha by their solid colour', function () {
         Blockly.serialization.workspaces.load(
           project(
