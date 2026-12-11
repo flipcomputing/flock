@@ -468,7 +468,7 @@ export default {
   create_copies:
     'add collection %1 from %2 count: %3 \nlayout: %4 spacing: %5 per row: %6 \neach: %7 number: %8 %9',
   create_table_copies:
-    'add collection %1 from %2 rows of %3 \nlayout: %4 spacing: %5 per row: %6 \nvolume: %10 width: %7 height: %8 depth: %9 \ncolor: %11 %12 \neach: %13 row: %14 number: %15 %16',
+    'add collection %1 from %2 rows of %3 \nlayout: %4 spacing: %5 per row: %6 \nvolume: %10 width: %7 height: %8 depth: %9 \ncolor: %11 label: %12 %13 \neach: %14 row: %15 number: %16 %17',
   create_board: 'add board %1 showing %2 %3 width: %4 height: %5 rows: %6 \n%10 x: %7 y: %8 z: %9',
   create_pie_chart:
     'add pie chart %1 showing %2 labels: %3 sizes: %4 colors: %5 \nradius: %6 thickness: %7 %11 x: %8 y: %9 z: %10',
@@ -1648,7 +1648,7 @@ export default {
   create_copies_tooltip:
     'Add a collection of copies of an object in a row, stack, grid or circle. The object is the first item. The first section runs for each item, with its number.',
   create_table_copies_tooltip:
-    'Add one copy of an object for each row of a table. Volume, width, height, depth and color can come from columns. The object is the first item. It changes when the table changes.',
+    'Add one copy of an object for each row of a table. Volume, width, height, depth, color and label can come from columns. The object is the first item. It changes when the table changes.',
   copies_link_none: 'none',
   create_pie_chart_tooltip:
     'Add a 3D pie chart of a table. Each label gets one slice, sized by a number column or by counting rows. It changes when the table changes.',

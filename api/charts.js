@@ -18,7 +18,17 @@ import {
   unregisterUIControl,
 } from '../accessibility/uiA11y.js';
 import { translate } from '../main/translation.js';
-import { drawCheckbox } from '../ui/checkboxMarks.js';
+import {
+  createLabel,
+  disposeLabel,
+  fitLabel,
+  LABEL_GAP_SHARE,
+  LABEL_HIDE_DISTANCE,
+  labelPixels,
+  paintLabel,
+  whenLabelFontReady,
+  worldPerPixel,
+} from './dataLabels.js';
 
 let flock;
 
@@ -26,15 +36,6 @@ export function setFlockReference(ref) {
   flock = ref;
 }
 
-const LABEL_FONT_FAMILY = 'Atkinson Hyperlegible Next';
-const LABEL_SCREEN_PIXELS = 18;
-const LABEL_GAP_SHARE = 0.7;
-const LABEL_HIDE_DISTANCE = 40;
-const LABEL_FRONT_SHARE = 0.02;
-const BUBBLE_FILL = 'rgba(255, 255, 255, 0.95)';
-const BUBBLE_TEXT = '#333333';
-const BUBBLE_HEIGHT_SHARE = 1.7;
-const BUBBLE_MARGIN_SHARE = 0.6;
 const REDRAW_INTERVAL = 100;
 
 const pies = new Map();
@@ -46,9 +47,6 @@ const size = (value, fallback) => {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : fallback;
 };
-
-const labelFont = (font = LABEL_SCREEN_PIXELS) =>
-  `400 ${font}px "${LABEL_FONT_FAMILY}", sans-serif`;
 
 function pieData(pie) {
   return liveTable(pie.table) ?? { columns: [], rows: [] };
@@ -72,152 +70,30 @@ function vertexColours(pie, slices, sliceIndex) {
   return data;
 }
 
-function roundedRect(context, x, y, width, height, r) {
-  context.beginPath();
-  context.moveTo(x + r, y);
-  context.arcTo(x + width, y, x + width, y + height, r);
-  context.arcTo(x + width, y + height, x, y + height, r);
-  context.arcTo(x, y + height, x, y, r);
-  context.arcTo(x, y, x + width, y, r);
-  context.closePath();
-}
-
-let measureContext = null;
-
-const LABEL_BOX_SHARE = 1.15;
-
 const isBoxed = (slice) => typeof slice.ticked === 'boolean';
+
+function sliceContent(slice) {
+  const percent = percentText(slice.fraction);
+  return isBoxed(slice)
+    ? { text: percent, ticked: slice.ticked }
+    : { text: `${slice.label} ${percent}` };
+}
 
 function sliceName(slice) {
   if (!isBoxed(slice)) return slice.label;
   return translate(slice.ticked ? 'table_checkbox_ticked' : 'table_checkbox_unticked');
 }
 
-function bubbleLayout(slice, font) {
-  const boxed = isBoxed(slice);
-  const percent = percentText(slice.fraction);
-  const text = boxed ? percent : `${slice.label} ${percent}`;
-  const box = boxed ? font * LABEL_BOX_SHARE : 0;
-  measureContext ??= document.createElement('canvas').getContext('2d');
-  measureContext.font = labelFont(font);
-  const textWidth = measureContext.measureText(text).width;
-  const margin = font * BUBBLE_MARGIN_SHARE;
-  const bubbleWidth = Math.ceil(textWidth + box + margin * 2);
-  const bubbleHeight = Math.round(font * BUBBLE_HEIGHT_SHARE);
-  return {
-    text,
-    box,
-    margin,
-    bubbleWidth,
-    bubbleHeight,
-    width: bubbleWidth,
-    height: bubbleHeight,
-  };
-}
-
-function paintLabel(label, font) {
-  const { slice, texture } = label;
-  const layout = bubbleLayout(slice, font);
-  const size = texture.getSize();
-  if (size.width !== layout.width || size.height !== layout.height) {
-    texture.scaleTo(layout.width, layout.height);
-  }
-  const { text, box, margin, bubbleWidth, bubbleHeight } = layout;
-  const context = texture.getContext();
-  context.clearRect(0, 0, layout.width, layout.height);
-  roundedRect(context, 0, 0, bubbleWidth, bubbleHeight, bubbleHeight / 2);
-  context.fillStyle = BUBBLE_FILL;
-  context.fill();
-  const middle = bubbleHeight / 2;
-  context.fillStyle = BUBBLE_TEXT;
-  if (box) drawCheckbox(context, slice.ticked, margin, middle, font);
-  context.font = labelFont(font);
-  context.textBaseline = 'middle';
-  context.textAlign = 'left';
-  context.fillText(text, margin + box, middle);
-  texture.update();
-  label.font = font;
-  label.layout = layout;
-}
-
-function excludeFromEffects(plane) {
-  try {
-    flock.highlighter?.addExcludedMesh?.(plane);
-  } catch {
-    // Highlight layer may not exist yet.
-  }
-  try {
-    flock.glowLayer?.addExcludedMesh?.(plane);
-  } catch {
-    // Glow layer is created lazily.
-  }
-}
-
 function addLabel(pie, slice, index) {
-  const { BABYLON, scene } = flock;
-  const texture = new BABYLON.DynamicTexture(
-    `${pie.mesh.name}_label${index}`,
-    { width: 1, height: 1 },
-    scene,
-    false,
-    BABYLON.Texture.BILINEAR_SAMPLINGMODE
-  );
-  texture.hasAlpha = true;
-  const label = { slice, texture };
-  paintLabel(label, LABEL_SCREEN_PIXELS * (flock.displayScale ?? 1));
-
-  const material = new BABYLON.StandardMaterial(`${pie.mesh.name}_label${index}`, scene);
-  material.diffuseTexture = texture;
-  material.useAlphaFromDiffuseTexture = true;
-  material.emissiveColor = BABYLON.Color3.White();
-  material.specularColor = BABYLON.Color3.Black();
-  material.disableLighting = true;
-  material.backFaceCulling = false;
-
-  const anchor = new BABYLON.TransformNode(`${pie.mesh.name}_labelAnchor${index}`, scene);
-  anchor.parent = pie.mesh;
-
-  const plane = BABYLON.MeshBuilder.CreatePlane(
-    `${pie.mesh.name}_label${index}`,
-    { width: 1, height: 1 },
-    scene
-  );
-  plane.parent = anchor;
-  plane.material = material;
-  plane.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
-  plane.isPickable = false;
-  plane.checkCollisions = false;
-  plane.receiveShadows = false;
-  plane.metadata = { isTextPlane: true, pieLabel: true };
-  excludeFromEffects(plane);
-  return Object.assign(label, { anchor, plane, material });
+  const label = createLabel(`${pie.mesh.name}_label${index}`, sliceContent(slice), {
+    parent: pie.mesh,
+    metadata: { pieLabel: true },
+  });
+  return Object.assign(label, { slice });
 }
 
-let viewPoint = null;
 let worldScale = null;
 let basePoint = null;
-
-function worldPerPixel(camera, engine, point) {
-  const { Camera, Vector3 } = flock.BABYLON;
-  const viewport = camera.viewport;
-  if (camera.mode === Camera.ORTHOGRAPHIC_CAMERA) {
-    const pixels = engine.getRenderHeight() * viewport.height;
-    if (!pixels) return null;
-    const half = engine.getRenderHeight() / 2;
-    const top = camera.orthoTop ?? half;
-    const bottom = camera.orthoBottom ?? -half;
-    return { unit: Math.abs(top - bottom) / pixels, depth: 0 };
-  }
-  const horizontal = camera.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED;
-  const pixels = horizontal
-    ? engine.getRenderWidth() * viewport.width
-    : engine.getRenderHeight() * viewport.height;
-  if (!pixels) return null;
-  viewPoint ??= new Vector3();
-  Vector3.TransformCoordinatesToRef(point, camera.getViewMatrix(), viewPoint);
-  if (!(viewPoint.z > 0)) return null;
-  return { unit: (2 * viewPoint.z * Math.tan(camera.fov / 2)) / pixels, depth: viewPoint.z };
-}
 
 function sizeLabels(pie) {
   const scene = flock.scene;
@@ -229,7 +105,7 @@ function sizeLabels(pie) {
   worldScale ??= new flock.BABYLON.Vector3();
   pie.mesh.getWorldMatrix().decompose(worldScale);
   const across = (Math.abs(worldScale.x) + Math.abs(worldScale.y)) / 2 || 1;
-  const font = LABEL_SCREEN_PIXELS * (flock.displayScale ?? 1);
+  const font = labelPixels();
   const near = view.depth <= LABEL_HIDE_DISTANCE;
   for (const label of pie.labelParts) {
     const front = pie.frontLabel !== undefined && sliceName(label.slice) === pie.frontLabel;
@@ -244,7 +120,7 @@ function sizeLabels(pie) {
     );
     const own = worldPerPixel(camera, engine, basePoint);
     const unit = (own ?? view).unit;
-    const { width, height, bubbleWidth, bubbleHeight } = label.layout;
+    const { bubbleWidth, bubbleHeight } = label.layout;
     const [x, y] = labelAnchor(label.slice, {
       radius: pie.radius,
       width: (bubbleWidth * unit) / across,
@@ -253,29 +129,12 @@ function sizeLabels(pie) {
     });
     label.base.set(x, y, -pie.thickness / 2);
     label.anchor.position.copyFrom(label.base);
-    let size = unit;
-    if (front) {
-      label.anchor.computeWorldMatrix(true);
-      const at = label.anchor.getAbsolutePosition();
-      const toCamera = camera.globalPosition.subtract(at).scaleInPlace(LABEL_FRONT_SHARE);
-      label.anchor.setAbsolutePosition(at.add(toCamera));
-      if (view.depth) size = unit * (1 - LABEL_FRONT_SHARE);
-    }
-    label.plane.scaling.set(
-      (width * size) / (worldScale.x || 1),
-      (height * size) / (worldScale.y || 1),
-      (height * size) / (worldScale.z || 1)
-    );
+    fitLabel(label, { unit, front, camera, perspective: Boolean(view.depth), scale: worldScale });
   }
 }
 
 function clearLabels(pie) {
-  for (const label of pie.labelParts) {
-    if (!label.plane.isDisposed()) label.plane.dispose();
-    if (!label.anchor.isDisposed()) label.anchor.dispose();
-    label.material.dispose();
-    label.texture.dispose();
-  }
+  for (const label of pie.labelParts) disposeLabel(label);
   pie.labelParts = [];
 }
 
@@ -367,16 +226,11 @@ function tableChanged(name) {
 }
 
 function whenFontReady(pie) {
-  const fonts = globalThis.document?.fonts;
-  if (!fonts?.load || fonts.check?.(labelFont())) return;
-  fonts
-    .load(labelFont())
-    .then(() => {
-      if (!pies.has(pie.mesh)) return;
-      pie.builtKey = null;
-      markDirty(pie);
-    })
-    .catch(() => {});
+  whenLabelFontReady(() => {
+    if (!pies.has(pie.mesh)) return;
+    pie.builtKey = null;
+    markDirty(pie);
+  });
 }
 
 function disposeOwnMaterial(mesh) {

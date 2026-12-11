@@ -42,6 +42,7 @@ import * as tables from './api/tables';
 import * as tableText from './api/tableText';
 import * as boards from './api/boards.js';
 import * as monitors from './api/monitors.js';
+import * as dataLabels from './api/dataLabels.js';
 import * as charts from './api/charts.js';
 import * as copies from './api/copies.js';
 import * as sandbox from './runtime/sandbox.js';
@@ -93,6 +94,7 @@ const flockModules = [
   tables,
   boards,
   monitors,
+  dataLabels,
   charts,
   copies,
   sandbox,

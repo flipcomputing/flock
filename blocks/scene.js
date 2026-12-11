@@ -609,6 +609,7 @@ export function defineSceneBlocks() {
           link('DEPTH', true),
           link('SIZE', true),
           link('COLOR', false),
+          link('LABEL', false),
           { type: 'input_dummy', name: 'LINKS' },
         ],
         [{ type: 'field_grabbable_variable', name: 'ROW_VAR', variable: 'row' }]

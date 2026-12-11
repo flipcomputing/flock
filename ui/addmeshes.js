@@ -1092,6 +1092,7 @@ function createCopiesInternal(block) {
               depth: block.getFieldValue('DEPTH'),
               size: block.getFieldValue('SIZE'),
               colour: block.getFieldValue('COLOR'),
+              label: block.getFieldValue('LABEL'),
             },
           }
         : { count: readNumberInput(block, 'COUNT', 1) }),

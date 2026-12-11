@@ -984,6 +984,7 @@ const COPIES_LINK_FIELDS = {
   DEPTH: 'depth',
   SIZE: 'size',
   COLOR: 'colour',
+  LABEL: 'label',
 };
 
 // Layout, link and count edits change the existing copies, so whatever their DO section did stays.

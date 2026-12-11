@@ -859,6 +859,7 @@ export function registerApiExecutors(map) {
               depth: block.getFieldValue('DEPTH'),
               size: block.getFieldValue('SIZE'),
               colour: block.getFieldValue('COLOR'),
+              label: block.getFieldValue('LABEL'),
             }),
           ]
         : [opt.input('count', 'COUNT', 1)]),

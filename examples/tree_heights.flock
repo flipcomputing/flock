@@ -16,7 +16,7 @@
                   "shadow": {
                     "type": "text_multiline",
                     "fields": {
-                      "TEXT": "One tree for each row. Height and color come from the table."
+                      "TEXT": "One tree for each row. Height, color and label come from the table."
                     }
                   }
                 }
@@ -312,6 +312,7 @@
                                                     "HEIGHT": "Height",
                                                     "SIZE": "__none__",
                                                     "COLOR": "Color",
+                                                    "LABEL": "Tree",
                                                     "ITEM_VAR": {
                                                       "id": "item-trees-0001"
                                                     },
@@ -322,7 +323,7 @@
                                                       "id": "count-trees-0001"
                                                     }
                                                   },
-                                                  "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"true\" has_then=\"false\"></mutation>",
+                                                  "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" has_do=\"false\" has_then=\"false\"></mutation>",
                                                   "inputs": {
                                                     "SPACING": {
                                                       "shadow": {
@@ -337,94 +338,6 @@
                                                         "type": "math_number",
                                                         "fields": {
                                                           "NUM": 3
-                                                        }
-                                                      }
-                                                    },
-                                                    "DO": {
-                                                      "block": {
-                                                        "type": "say",
-                                                        "fields": {
-                                                          "MESH_VAR": {
-                                                            "id": "item-trees-0001"
-                                                          },
-                                                          "MODE": "ADD",
-                                                          "ASYNC": "START"
-                                                        },
-                                                        "inputs": {
-                                                          "TEXT": {
-                                                            "shadow": {
-                                                              "type": "text",
-                                                              "fields": {
-                                                                "TEXT": "Hello"
-                                                              }
-                                                            },
-                                                            "block": {
-                                                              "type": "table_row_value",
-                                                              "fields": {
-                                                                "AS": "TEXT"
-                                                              },
-                                                              "inputs": {
-                                                                "COLUMN": {
-                                                                  "shadow": {
-                                                                    "type": "table_column_menu",
-                                                                    "fields": {
-                                                                      "COLUMN": "Tree"
-                                                                    }
-                                                                  }
-                                                                },
-                                                                "ROW": {
-                                                                  "block": {
-                                                                    "type": "variables_get",
-                                                                    "fields": {
-                                                                      "VAR": {
-                                                                        "id": "row-trees-0001"
-                                                                      }
-                                                                    }
-                                                                  }
-                                                                }
-                                                              }
-                                                            }
-                                                          },
-                                                          "DURATION": {
-                                                            "shadow": {
-                                                              "type": "math_number",
-                                                              "fields": {
-                                                                "NUM": 0
-                                                              }
-                                                            }
-                                                          },
-                                                          "TEXT_COLOR": {
-                                                            "shadow": {
-                                                              "type": "colour",
-                                                              "fields": {
-                                                                "COLOR": "#000000"
-                                                              }
-                                                            }
-                                                          },
-                                                          "BACKGROUND_COLOR": {
-                                                            "shadow": {
-                                                              "type": "colour",
-                                                              "fields": {
-                                                                "COLOR": "#ffffff"
-                                                              }
-                                                            }
-                                                          },
-                                                          "ALPHA": {
-                                                            "shadow": {
-                                                              "type": "math_number",
-                                                              "fields": {
-                                                                "NUM": 1
-                                                              }
-                                                            }
-                                                          },
-                                                          "SIZE": {
-                                                            "shadow": {
-                                                              "type": "math_number",
-                                                              "fields": {
-                                                                "NUM": 16
-                                                              }
-                                                            }
-                                                          }
                                                         }
                                                       }
                                                     }

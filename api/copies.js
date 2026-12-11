@@ -1,6 +1,18 @@
 import { cellNumber, liveTable, observeTableRenames, observeTables } from './tables.js';
 import { PIE_PALETTE } from './piegeometry.js';
 import { normaliseColourInput } from '../blocks/colourvalidation.js';
+import {
+  createLabel,
+  disposeLabel,
+  fitLabel,
+  LABEL_GAP_SHARE,
+  LABEL_HIDE_DISTANCE,
+  labelPixels,
+  paintLabel,
+  sameContent,
+  whenLabelFontReady,
+  worldPerPixel,
+} from './dataLabels.js';
 
 let flock;
 
@@ -30,7 +42,7 @@ export function copyOffset(layout, i, count, spacing, { width, height, depth }, 
     case 'CIRCLE': {
       const radius = (n * step * width) / (2 * Math.PI);
       const angle = (2 * Math.PI * i) / n;
-      return [-radius * Math.sin(angle), 0, radius * (1 - Math.cos(angle))];
+      return [radius * Math.sin(-angle) + 0, 0, radius * (1 - Math.cos(angle))];
     }
     default:
       return [i * step * width, 0, 0];
@@ -46,7 +58,7 @@ export function copyOffsets(layout, count, spacing, dims, perRow = 3) {
 export const TABLE_COPIES_TYPE = 'create_table_copies';
 export const COPIES_TYPES = new Set(['create_copies', TABLE_COPIES_TYPE]);
 export const NO_LINK = '__none__';
-export const COPY_LINKS = ['width', 'height', 'depth', 'size', 'colour'];
+export const COPY_LINKS = ['width', 'height', 'depth', 'size', 'colour', 'label'];
 const AXIS_LINKS = { width: 'x', height: 'y', depth: 'z' };
 const LONGEST = 3;
 const SHORTEST = 0.01;
@@ -63,6 +75,7 @@ export function copyColumnDefaults(specs) {
     DEPTH: NO_LINK,
     SIZE: NO_LINK,
     COLOR: NO_LINK,
+    LABEL: NO_LINK,
   };
 }
 
@@ -151,8 +164,15 @@ function colourValues(cells, spec, base) {
   });
 }
 
+function labelContent(cell) {
+  if (typeof cell === 'boolean') return { text: '', ticked: cell };
+  const text = String(cell ?? '').trim();
+  return text ? { text } : null;
+}
+
 // One entry per row: the width, height, depth and size factors (from zero,
-// size by volume) and the colour; a missing entry keeps the template's own.
+// size by volume), the colour and the label; a missing entry keeps the
+// template's own.
 export function copyLinkValues(table, links, count, baseColour) {
   const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
   const rows = (Array.isArray(table?.rows) ? table.rows : []).slice(0, Math.max(0, count));
@@ -179,6 +199,10 @@ export function copyLinkValues(table, links, count, baseColour) {
       if (value) values[i].colour = value;
     });
   }
+  cellsOf(links.label)?.cells.forEach((cell, i) => {
+    const content = labelContent(cell);
+    if (content) values[i].label = content;
+  });
   return values;
 }
 
@@ -246,6 +270,107 @@ function startTableSync({
   let values = [];
   let extent = { x: 1, y: 1, z: 1 };
   let timer = null;
+  const labels = new Map();
+  let frontNumber = null;
+  let labelWatchers = null;
+  let labelPoint = null;
+  const sizeLabels = () => {
+    const scene = flock.scene;
+    const camera = scene?.activeCamera;
+    const engine = scene?.getEngine();
+    if (!camera || !engine || !labels.size) return;
+    const { Vector3 } = flock.BABYLON;
+    labelPoint ??= new Vector3();
+    const font = labelPixels();
+    for (const [number, label] of labels) {
+      const item = label.item;
+      if (!item || item.isDisposed()) {
+        disposeLabel(label);
+        labels.delete(number);
+        continue;
+      }
+      if (label.font !== font) paintLabel(label, font);
+      if (!label.rise) {
+        item.computeWorldMatrix(true);
+        const { min, max } = flock.getEffectiveWorldBounds(item);
+        const at = item.getAbsolutePosition();
+        label.rise = new Vector3(
+          (min.x + max.x) / 2 - at.x,
+          max.y - at.y,
+          (min.z + max.z) / 2 - at.z
+        );
+      }
+      item.getAbsolutePosition().addToRef(label.rise, labelPoint);
+      const view = worldPerPixel(camera, engine, labelPoint);
+      const shown = Boolean(view) && view.depth <= LABEL_HIDE_DISTANCE && flock._isShown(item);
+      label.plane.isVisible = shown;
+      if (!shown) continue;
+      labelPoint.y += (font * LABEL_GAP_SHARE + label.layout.bubbleHeight / 2) * view.unit;
+      label.anchor.position.copyFrom(labelPoint);
+      fitLabel(label, {
+        unit: view.unit,
+        front: number === frontNumber,
+        camera,
+        perspective: Boolean(view.depth),
+      });
+    }
+  };
+  const itemNumber = (mesh) => {
+    for (let node = mesh; node; node = node.parent) {
+      for (const [number, label] of labels) if (label.item === node) return number;
+    }
+    return null;
+  };
+  const watchLabels = () => {
+    const scene = flock.scene;
+    if (labelWatchers || !scene) return;
+    const { PointerEventTypes } = flock.BABYLON;
+    labelWatchers = {
+      sizer: scene.onBeforeRenderObservable.add(sizeLabels),
+      picker: scene.onPointerObservable.add((info) => {
+        const pick = info.pickInfo?.hit
+          ? info.pickInfo
+          : scene.pick(scene.pointerX, scene.pointerY);
+        const number = itemNumber(pick?.pickedMesh);
+        if (number !== null) frontNumber = number;
+      }, PointerEventTypes.POINTERTAP),
+    };
+    whenLabelFontReady(() => {
+      for (const label of labels.values()) label.font = null;
+    });
+  };
+  const dropLabel = (number) => {
+    const label = labels.get(number);
+    if (!label) return;
+    disposeLabel(label);
+    labels.delete(number);
+  };
+  const clearLabels = () => {
+    for (const number of [...labels.keys()]) dropLabel(number);
+    if (labelWatchers) {
+      flock.scene?.onBeforeRenderObservable.remove(labelWatchers.sizer);
+      flock.scene?.onPointerObservable.remove(labelWatchers.picker);
+      labelWatchers = null;
+    }
+  };
+  const labelItem = (mesh, number, content) => {
+    let label = labels.get(number);
+    if (label && !sameContent(label.content, content)) {
+      dropLabel(number);
+      label = null;
+    }
+    if (!content) return;
+    if (!label) {
+      label = createLabel(`${copiesId}_label${number}`, content, {
+        metadata: { collectionLabel: true },
+      });
+      label.plane.isVisible = false;
+      labels.set(number, label);
+      watchLabels();
+    }
+    label.item = mesh;
+    label.rise = null;
+  };
   const sync = {
     template,
     table,
@@ -325,6 +450,7 @@ function startTableSync({
         }
         if (isTemplate) own.applied = meshColours(template)[0] ?? null;
       }
+      labelItem(mesh, number, value.label);
     },
     applyCopy(name, number) {
       sync.applyTo(flock.scene?.getMeshByName(name), number);
@@ -332,6 +458,7 @@ function startTableSync({
     applyAll() {
       if (!own || template.isDisposed()) return;
       sync.compute();
+      for (const number of [...labels.keys()]) if (number > sync.made) dropLabel(number);
       for (const [number, name] of sync.names) sync.applyCopy(name, number);
       if (sync.made > 0) sync.applyTo(template, 1);
       else sync.restore();
@@ -380,6 +507,7 @@ function startTableSync({
       timer = null;
       stopTables();
       stopRenames();
+      clearLabels();
       tableSyncs.delete(sync);
     },
     release() {

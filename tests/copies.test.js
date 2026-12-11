@@ -107,6 +107,25 @@ export function runCopiesTests(flock) {
         ]);
       });
 
+      it('labels each row from its cell, with a box for checkboxes and none when blank', function () {
+        const values = copyLinkValues(
+          table(['Name', 'Done'], [[' Oak ', true], ['', false], [7, '']]),
+          { label: 'Name' },
+          3,
+          ''
+        );
+        expect(values.map((value) => value.label)).to.deep.equal([
+          { text: 'Oak' },
+          undefined,
+          { text: '7' },
+        ]);
+        const boxes = copyLinkValues(table(['Done'], [[true], [false]]), { label: 'Done' }, 2, '');
+        expect(boxes.map((value) => value.label)).to.deep.equal([
+          { text: '', ticked: true },
+          { text: '', ticked: false },
+        ]);
+      });
+
       it('ignores height and size for columns that are not numbers', function () {
         const values = copyLinkValues(
           table(['Name'], [['a'], ['b']]),
@@ -169,6 +188,7 @@ export function runCopiesTests(flock) {
           DEPTH: NO_LINK,
           SIZE: NO_LINK,
           COLOR: NO_LINK,
+          LABEL: NO_LINK,
         });
         expect(copyColumnDefaults([{ name: 'Name', type: 'text' }]).HEIGHT).to.equal(NO_LINK);
       });
