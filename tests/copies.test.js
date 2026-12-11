@@ -474,6 +474,20 @@ export function runCopiesTests(flock) {
         expect(copiesOf('copiesTest12')).to.have.length(0);
       });
 
+      it('forgets a run whose template was disposed, so the count can still change', async function () {
+        const firstId = makeBox('copiesSrc__gone1');
+        const secondId = makeBox('copiesSrc__gone2');
+        const options = { copiesId: 'copiesTestGone', count: 2, blockKey: 'copiesTestGoneKey' };
+        flock.createCopies({ ...options, sourceMeshName: firstId });
+        flock.createCopies({ ...options, sourceMeshName: secondId, count: 1 });
+        expect(await pollUntil(() => flock._collectionExists('copiesTestGone'))).to.be.true;
+        flock.disposeMesh(flock.scene.getMeshByName(secondId));
+        const moved = () => flock._collectionTemplate('copiesTestGone') === firstId;
+        expect(await pollUntil(moved)).to.be.true;
+        expect(flock._recountCollection('copiesTestGoneKey', 3)).to.be.true;
+        flock._disposeCollection('copiesTestGone');
+      });
+
       it('exists once every item is in the scene, and not after dispose', async function () {
         const boxId = makeBox('copiesSrc__14');
         const id = flock.createCopies({
@@ -773,6 +787,30 @@ export function runCopiesTests(flock) {
           for (const item of items) expect(bottomOf(item)).to.be.closeTo(bottomOf(template), 1e-4);
           expect(colourOf(items[0])).to.equal(colourOf(items[2]));
           expect(colourOf(items[0])).to.not.equal(colourOf(items[1]));
+        });
+
+        it('leaves no scene or template watchers behind once disposed', async function () {
+          const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+          const boxId = makeBox('copiesSrc__watch');
+          const template = flock.scene.getMeshByName(boxId);
+          await tick();
+          const sceneWatchers = flock.scene.onDisposeObservable.observers.length;
+          const templateWatchers = () => template.onDisposeObservable.observers.length;
+          const before = templateWatchers();
+          const table = makeTable('copiesTableWatch', [
+            ['a', 4, 'x'],
+            ['b', 2, 'y'],
+          ]);
+          const options = { sourceMeshName: boxId, copiesId: 'copiesTestWatch', table };
+          flock.createCopies({ ...options, links: { height: 'Height' } });
+          expect(await pollUntil(() => flock._collectionExists('copiesTestWatch'))).to.be.true;
+          flock.createCopies({ ...options, links: { colour: 'Kind' } });
+          expect(await pollUntil(() => flock._collectionExists('copiesTestWatch'))).to.be.true;
+          await tick();
+          expect(templateWatchers()).to.equal(before + 3);
+          flock._disposeCollection('copiesTestWatch');
+          await tick();
+          expect(flock.scene.onDisposeObservable.observers.length).to.equal(sceneWatchers);
         });
 
         it('applies a percent alpha column when it is linked later', async function () {

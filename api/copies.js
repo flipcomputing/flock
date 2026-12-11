@@ -334,6 +334,7 @@ function startTableSync({
   let values = [];
   let extent = { x: 1, y: 1, z: 1 };
   let timer = null;
+  let stopWatchers = () => {};
   const labels = new Map();
   let frontNumber = null;
   let labelWatchers = null;
@@ -573,6 +574,7 @@ function startTableSync({
       timer = null;
       stopTables();
       stopRenames();
+      stopWatchers();
       clearLabels();
       tableSyncs.delete(sync);
     },
@@ -594,8 +596,13 @@ function startTableSync({
   const stopRenames = observeTableRenames((from, to) => {
     if (from === sync.table) sync.table = to;
   });
-  template.onDisposeObservable.addOnce(() => sync.stop());
-  flock.scene?.onDisposeObservable.addOnce(() => sync.stop());
+  const scene = flock.scene;
+  const templateGone = template.onDisposeObservable.addOnce(() => sync.stop());
+  const sceneGone = scene?.onDisposeObservable.addOnce(() => sync.stop());
+  stopWatchers = () => {
+    template.onDisposeObservable.remove(templateGone);
+    scene?.onDisposeObservable.remove(sceneGone);
+  };
   tableSyncs.add(sync);
   return sync;
 }
@@ -655,9 +662,10 @@ export const flockCopies = {
       const record = { sources: [], pending: 0, disposed: false };
       collection = record;
       collections.set(copiesId, record);
-      scene?.onDisposeObservable.addOnce(() => {
+      const gone = scene?.onDisposeObservable.addOnce(() => {
         if (collections.get(copiesId) === record) collections.delete(copiesId);
       });
+      record.stopWatching = () => scene?.onDisposeObservable.remove(gone);
     }
     const source = {
       sourceMeshName,
@@ -743,6 +751,10 @@ export const flockCopies = {
     const makeCopies = async (template) => {
       if (!template || template.isDisposed?.() || stopped()) return false;
       source.template = template;
+      template.onDisposeObservable.addOnce(() => {
+        const at = collection.sources.indexOf(source);
+        if (at !== -1) collection.sources.splice(at, 1);
+      });
       await flock._whenHierarchySettled(template);
       if (stopped() || template.isDisposed()) return false;
       if (fromTable) {
@@ -840,11 +852,12 @@ export const flockCopies = {
     if (!collection) return false;
     collections.delete(copiesId);
     collection.disposed = true;
+    collection.stopWatching?.();
     for (const sync of [...tableSyncs]) if (sync.copiesId === copiesId) sync.stop();
     for (const mesh of [...(flock.scene?.meshes ?? [])]) {
       if (mesh.metadata?.copiesId === copiesId && !mesh.isDisposed()) flock.disposeMesh(mesh);
     }
-    for (const { sourceMeshName, template } of collection.sources) {
+    for (const { sourceMeshName, template } of [...collection.sources]) {
       if (!template) flock.dispose(sourceMeshName);
       else if (!template.isDisposed()) flock.disposeMesh(template);
     }
