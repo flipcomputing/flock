@@ -1,4 +1,10 @@
-import { cellNumber, liveTable, observeTableRenames, observeTables } from './tables.js';
+import {
+  cellNumber,
+  liveTable,
+  materialFile,
+  observeTableRenames,
+  observeTables,
+} from './tables.js';
 import { PIE_PALETTE } from './piegeometry.js';
 import { normaliseColourInput } from '../blocks/colourvalidation.js';
 import {
@@ -58,7 +64,7 @@ export function copyOffsets(layout, count, spacing, dims, perRow = 3) {
 export const TABLE_COPIES_TYPE = 'create_table_copies';
 export const COPIES_TYPES = new Set(['create_copies', TABLE_COPIES_TYPE]);
 export const NO_LINK = '__none__';
-export const COPY_LINKS = ['width', 'height', 'depth', 'size', 'colour', 'label'];
+export const COPY_LINKS = ['width', 'height', 'depth', 'size', 'colour', 'material', 'label'];
 const AXIS_LINKS = { width: 'x', height: 'y', depth: 'z' };
 const LONGEST = 3;
 const SHORTEST = 0.01;
@@ -75,6 +81,7 @@ export function copyColumnDefaults(specs) {
     DEPTH: NO_LINK,
     SIZE: NO_LINK,
     COLOR: NO_LINK,
+    MATERIAL: NO_LINK,
     LABEL: NO_LINK,
   };
 }
@@ -199,6 +206,10 @@ export function copyLinkValues(table, links, count, baseColour) {
       if (value) values[i].colour = value;
     });
   }
+  cellsOf(links.material)?.cells.forEach((cell, i) => {
+    const file = isBlank(cell) ? null : materialFile(cell);
+    if (file) values[i].material = file;
+  });
   cellsOf(links.label)?.cells.forEach((cell, i) => {
     const content = labelContent(cell);
     if (content) values[i].label = content;
@@ -223,16 +234,25 @@ function meshColours(mesh) {
   return nodes.map((node) => hexOf(node.material)).filter(Boolean);
 }
 
-function paint(mesh, colour) {
-  if (!Array.isArray(colour)) {
-    flock.changeColorMesh(mesh, colour);
+function paint(mesh, look, plain) {
+  if (plain && typeof look === 'string') {
+    flock.changeColorMesh(mesh, look);
     return;
   }
-  flock.applyMaterialToHierarchy(mesh, colour, { applyColor: true, lineColours: true });
+  flock.applyMaterialToHierarchy(mesh, look, { applyColor: true, lineColours: true });
 }
 
 function linkedColour(colour, own) {
   return colour ?? (own.length > 1 ? own : own[0]);
+}
+
+function withMaterial(colour, materialName) {
+  if (!materialName) return colour;
+  const looks = (Array.isArray(colour) ? colour : [colour ?? '#ffffff']).map((color) => ({
+    color,
+    materialName,
+  }));
+  return looks.length === 1 ? looks[0] : looks;
 }
 
 function keepBottom(mesh, change) {
@@ -264,8 +284,19 @@ function startTableSync({
   for (const other of tableSyncs) if (other.template === template) other.stop();
   const scales = (each) => ['size', ...Object.keys(AXIS_LINKS)].some((key) => each[key]);
   let scaled = scales(links);
-  let coloured = Boolean(links.colour);
+  const paints = (each) => Boolean(each.colour || each.material);
+  let coloured = paints(links);
   const lastColour = new WeakMap();
+  const textured = new WeakSet();
+  const repaint = (mesh, look) => {
+    const plain = !textured.has(mesh);
+    if (look?.materialName || (Array.isArray(look) && look.some((each) => each?.materialName))) {
+      textured.add(mesh);
+    } else {
+      textured.delete(mesh);
+    }
+    flock._applyLinked(mesh, 'colour', (target) => paint(target, look, plain));
+  };
   let own = null;
   let values = [];
   let extent = { x: 1, y: 1, z: 1 };
@@ -442,11 +473,11 @@ function startTableSync({
         if (isTemplate) own.scaled = target;
       }
       if (coloured) {
-        const colour = linkedColour(value.colour, own.colours);
-        const key = JSON.stringify(colour ?? null);
-        if (colour && lastColour.get(mesh) !== key) {
+        const look = withMaterial(linkedColour(value.colour, own.colours), value.material);
+        const key = JSON.stringify(look ?? null);
+        if (look && lastColour.get(mesh) !== key) {
           lastColour.set(mesh, key);
-          flock._applyLinked(mesh, 'colour', (target) => paint(target, colour));
+          repaint(mesh, look);
         }
         if (isTemplate) own.applied = meshColours(template)[0] ?? null;
       }
@@ -472,8 +503,7 @@ function startTableSync({
         resized(template);
       }
       if (coloured && own.applied && own.colours.length) {
-        const colour = own.colours.length > 1 ? own.colours : own.colours[0];
-        flock._applyLinked(template, 'colour', (target) => paint(target, colour));
+        repaint(template, own.colours.length > 1 ? own.colours : own.colours[0]);
         own.applied = null;
         lastColour.delete(template);
       }
@@ -517,7 +547,7 @@ function startTableSync({
     relink(next) {
       links = next;
       scaled ||= scales(links);
-      coloured ||= Boolean(links.colour);
+      coloured ||= paints(links);
       sync.capture();
       sync.applyAll();
     },

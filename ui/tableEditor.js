@@ -15,6 +15,7 @@ import {
 } from '../api/tables.js';
 import { cellText, colourRgb, textColourOn } from './tableCellText.js';
 import { createEmojiPicker } from './emojiPicker.js';
+import { openMaterialPicker } from './materialPicker.js';
 import { isTally, tallyCount, tallySvg } from './tallyMarks.js';
 import { checkboxSvg, isCheckbox } from './checkboxMarks.js';
 import { saveBlob } from '../main/saveFile.js';
@@ -358,7 +359,7 @@ class TableEditor {
     if (this.block !== block) {
       this.panel = null;
       this.cancelColourPicker();
-      this.closeEmojiPicker(false);
+      this.closeCellPicker(false);
     }
     this.block = block;
     this.view = view;
@@ -393,7 +394,7 @@ class TableEditor {
     this.closeColumnPanel(false);
     this.importDialog?.finish(false, false);
     this.cancelColourPicker();
-    this.closeEmojiPicker(false);
+    this.closeCellPicker(false);
     const block = this.liveBlock();
     this.container.hidden = true;
     window.visualViewport?.removeEventListener('resize', this.onViewportChange);
@@ -619,6 +620,16 @@ class TableEditor {
       return element;
     }
     if (spec?.type === 'emoji' && value !== '') element.classList.add('table-editor-emoji');
+    if (spec?.type === 'material' && value !== '') {
+      element.prepend(
+        h('img', {
+          class: 'table-editor-material',
+          src: `./textures/${value}.png`,
+          alt: '',
+          draggable: 'false',
+        })
+      );
+    }
     const tally = isTally(spec) ? tallyCount(value) : null;
     if (tally !== null) {
       element.replaceChildren(tallySvg(tally));
@@ -762,7 +773,7 @@ class TableEditor {
 
   placeSelectHandle() {
     const handle = this.selectHandle;
-    const picking = this.emojiPopup || (this.colourConfirm && window.flockColorPicker?.isOpen);
+    const picking = this.pickerPopup || (this.colourConfirm && window.flockColorPicker?.isOpen);
     const corner =
       this.touch && !this.editing && !this.panel && !picking ? this.selectionCorner()?.cell : null;
     handle.hidden = !corner;
@@ -1368,7 +1379,11 @@ class TableEditor {
       return;
     }
     if (spec?.type === 'emoji' && initial === undefined) {
-      this.openEmojiPicker(row, column, cell);
+      this.openCellPicker(row, column, cell, createEmojiPicker);
+      return;
+    }
+    if (spec?.type === 'material' && initial === undefined) {
+      this.openMaterialPicker(row, column, cell);
       return;
     }
     const original = this.rows[row][column];
@@ -1746,41 +1761,74 @@ class TableEditor {
     });
   }
 
-  closeEmojiPicker(restoreFocus = true) {
-    const popup = this.emojiPopup;
+  closeCellPicker(restoreFocus = true) {
+    const popup = this.pickerPopup;
     if (!popup) return;
-    this.emojiPopup = null;
-    document.removeEventListener('pointerdown', popup.onOutside, true);
-    popup.element.remove();
+    this.pickerPopup = null;
+    if (popup.close) {
+      popup.close();
+    } else {
+      document.removeEventListener('pointerdown', popup.onOutside, true);
+      popup.element.remove();
+    }
     if (restoreFocus && !this.container.hidden) this.focusActive();
     this.placeSelectHandle();
   }
 
-  openEmojiPicker(row, column, cell) {
-    this.closeEmojiPicker(false);
+  pickedCell(row, column) {
     const blockId = this.liveBlock()?.id;
     const stamp = this.dataStamp();
     const record = this.record(row);
-    const picker = createEmojiPicker({
+    return (picked) => {
+      const block = this.liveBlock();
+      if (!block || this.container.hidden) return;
+      if (block.id !== blockId || this.dataStamp() !== stamp) return;
+      if (!this.sameRecord(row, record)) return;
+      setStartCell(block, row, column, picked);
+      this.render();
+      this.setActive(row, column);
+      this.focusActive();
+    };
+  }
+
+  openMaterialPicker(row, column, cell) {
+    this.closeCellPicker(false);
+    const setCell = this.pickedCell(row, column);
+    let popup = null;
+    const dropdown = openMaterialPicker({
+      anchor: cell,
       value: String(this.rows[row][column]),
-      onPick: (emoji) => {
-        this.closeEmojiPicker(false);
-        const block = this.liveBlock();
-        if (!block || this.container.hidden) return;
-        if (block.id !== blockId || this.dataStamp() !== stamp) return;
-        if (!this.sameRecord(row, record)) return;
-        setStartCell(block, row, column, emoji);
-        this.render();
-        this.setActive(row, column);
-        this.focusActive();
+      onPick: setCell,
+      onClose: () => {
+        if (this.pickerPopup === popup) this.pickerPopup = null;
+        this.placeSelectHandle();
+        setTimeout(() => {
+          if (!this.container.hidden && !this.pickerPopup) this.focusActive();
+        });
       },
-      onCancel: () => this.closeEmojiPicker(),
+    });
+    if (!dropdown) return;
+    popup = { close: () => dropdown.close() };
+    this.pickerPopup = popup;
+    this.placeSelectHandle();
+  }
+
+  openCellPicker(row, column, cell, createPicker) {
+    this.closeCellPicker(false);
+    const setCell = this.pickedCell(row, column);
+    const picker = createPicker({
+      value: String(this.rows[row][column]),
+      onPick: (picked) => {
+        this.closeCellPicker(false);
+        setCell(picked);
+      },
+      onCancel: () => this.closeCellPicker(),
     });
     const element = h('div', { class: 'emoji-picker-popup' }, picker.element);
     const onOutside = (event) => {
-      if (!element.contains(event.target)) this.closeEmojiPicker(false);
+      if (!element.contains(event.target)) this.closeCellPicker(false);
     };
-    this.emojiPopup = { element, onOutside };
+    this.pickerPopup = { element, onOutside };
     this.placeSelectHandle();
     document.body.append(element);
     const area = visibleArea();

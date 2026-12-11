@@ -605,3 +605,12 @@ body.color-picker-open .custom-color-picker {
   font-size: 18px;
   line-height: 1;
 }
+
+.table-editor-grid td .table-editor-material {
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-radius: 3px;
+  object-fit: cover;
+}

@@ -107,6 +107,21 @@ export function runCopiesTests(flock) {
         ]);
       });
 
+      it('gives each row the texture file for its material and skips the rest', function () {
+        const values = copyLinkValues(
+          table(['Wall'], [['Bricks'], ['marble.png'], [''], ['cheese']]),
+          { material: 'Wall' },
+          4,
+          ''
+        );
+        expect(values.map((value) => value.material)).to.deep.equal([
+          'bricks.png',
+          'marble.png',
+          undefined,
+          undefined,
+        ]);
+      });
+
       it('labels each row from its cell, with a box for checkboxes and none when blank', function () {
         const values = copyLinkValues(
           table(['Name', 'Done'], [[' Oak ', true], ['', false], [7, '']]),
@@ -188,6 +203,7 @@ export function runCopiesTests(flock) {
           DEPTH: NO_LINK,
           SIZE: NO_LINK,
           COLOR: NO_LINK,
+          MATERIAL: NO_LINK,
           LABEL: NO_LINK,
         });
         expect(copyColumnDefaults([{ name: 'Name', type: 'text' }]).HEIGHT).to.equal(NO_LINK);

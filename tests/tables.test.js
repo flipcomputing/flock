@@ -3684,6 +3684,15 @@ export function runTablesTests(flock) {
         expect(setter.inputs.VALUE.shadow.type).to.equal('emoji_value');
       });
 
+      it('keeps material names in a material column and flags anything else', function () {
+        flock.createTable('Walls', ['Wall'], [], { Wall: { type: 'material' } });
+        flock.addTableRow('Walls', [' Bricks ']);
+        flock.addTableRow('Walls', ['planks.png']);
+        flock.addTableRow('Walls', ['cheese']);
+        expect(flock.getTableColumn('Walls', 'Wall')).to.deep.equal(['bricks', 'planks', 'cheese']);
+        expect(keys()).to.deep.equal(['table_value_not_material']);
+      });
+
       it('keeps the emoji block to one emoji', function () {
         const emoji = workspace.newBlock('emoji_value');
         expect(emoji.getFieldValue('EMOJI')).to.equal('\u{1F600}');

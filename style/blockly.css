@@ -688,6 +688,11 @@ body[data-theme='low-color'] .flockRangeSlider {
   width: 18px;
 }
 
+/* A Blockly dropdown opened from the table editor sits above it. */
+.blocklyDropDownDiv.flock-dropdown-above-overlays {
+  z-index: 10002;
+}
+
 /* Make blocklyFieldGridContainer the offsetParent for grid items so the
    keyboard-scroll logic in GridItem.focus() targets the right element. */
 .blocklyFieldGridContainer {

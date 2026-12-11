@@ -984,6 +984,7 @@ const COPIES_LINK_FIELDS = {
   DEPTH: 'depth',
   SIZE: 'size',
   COLOR: 'colour',
+  MATERIAL: 'material',
   LABEL: 'label',
 };
 

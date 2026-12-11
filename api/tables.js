@@ -1,5 +1,6 @@
 import { normaliseColourInput } from '../blocks/colourvalidation.js';
 import { normaliseEmoji } from '../blocks/emoji.js';
+import { materialNames } from '../config.js';
 
 let flock;
 
@@ -191,6 +192,7 @@ export const COLUMN_TYPES = [
   'color',
   'emoji',
   'checkbox',
+  'material',
 ];
 
 export const NUMBER_FORMATS = ['percent', 'tally'];
@@ -336,6 +338,23 @@ export function normaliseColour(value) {
   return colour && /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(colour) ? colour.toLowerCase() : colour;
 }
 
+const MATERIALS = materialNames.map((name) => name.replace(/\.png$/i, ''));
+
+export function normaliseMaterial(value) {
+  const text = String(value)
+    .trim()
+    .replace(/\.png$/i, '')
+    .toLowerCase();
+  return MATERIALS.find((name) => name.toLowerCase() === text) ?? null;
+}
+
+export const materialFile = (value) => {
+  const name = normaliseMaterial(value);
+  return name ? `${name}.png` : null;
+};
+
+export const materialChoices = () => [...MATERIALS];
+
 const TICKED = new Set(['true', 'yes', 'y', 't', '1', 'x', '✓', '✔', '☑', '✅']);
 const UNTICKED = new Set(['false', 'no', 'n', 'f', '0', '', '☐']);
 
@@ -364,6 +383,7 @@ export function typedCell(spec, value) {
     datetime: normaliseDateTime,
     color: normaliseColour,
     emoji: normaliseEmoji,
+    material: normaliseMaterial,
   };
   if (checks[type]) {
     const result = checks[type](cell);
