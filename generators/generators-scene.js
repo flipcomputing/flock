@@ -586,6 +586,7 @@ links: ${JSON.stringify({
           size: block.getFieldValue('SIZE'),
           colour: block.getFieldValue('COLOR'),
           material: block.getFieldValue('MATERIAL'),
+          alpha: block.getFieldValue('ALPHA'),
           label: block.getFieldValue('LABEL'),
         })},`
       : `count: ${value('COUNT', '1')},`;

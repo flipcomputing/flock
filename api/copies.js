@@ -64,7 +64,16 @@ export function copyOffsets(layout, count, spacing, dims, perRow = 3) {
 export const TABLE_COPIES_TYPE = 'create_table_copies';
 export const COPIES_TYPES = new Set(['create_copies', TABLE_COPIES_TYPE]);
 export const NO_LINK = '__none__';
-export const COPY_LINKS = ['width', 'height', 'depth', 'size', 'colour', 'material', 'label'];
+export const COPY_LINKS = [
+  'width',
+  'height',
+  'depth',
+  'size',
+  'colour',
+  'material',
+  'alpha',
+  'label',
+];
 const AXIS_LINKS = { width: 'x', height: 'y', depth: 'z' };
 const LONGEST = 3;
 const SHORTEST = 0.01;
@@ -82,6 +91,7 @@ export function copyColumnDefaults(specs) {
     SIZE: NO_LINK,
     COLOR: NO_LINK,
     MATERIAL: NO_LINK,
+    ALPHA: NO_LINK,
     LABEL: NO_LINK,
   };
 }
@@ -178,8 +188,8 @@ function labelContent(cell) {
 }
 
 // One entry per row: the width, height, depth and size factors (from zero,
-// size by volume), the colour and the label; a missing entry keeps the
-// template's own.
+// size by volume), the colour, material, alpha (a percentage, or from zero)
+// and label; a missing entry keeps the template's own.
 export function copyLinkValues(table, links, count, baseColour) {
   const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
   const rows = (Array.isArray(table?.rows) ? table.rows : []).slice(0, Math.max(0, count));
@@ -210,6 +220,16 @@ export function copyLinkValues(table, links, count, baseColour) {
     const file = isBlank(cell) ? null : materialFile(cell);
     if (file) values[i].material = file;
   });
+  const alpha = cellsOf(links.alpha);
+  if (alpha && columnKind(alpha.spec, alpha.cells) === 'number') {
+    const numbers = alpha.cells.map(cellNumber);
+    const percent = alpha.spec?.format === 'percent';
+    const highest = numberRange(numbers)?.[1] ?? 0;
+    numbers.forEach((value, i) => {
+      if (value === null || (!percent && highest <= 0)) return;
+      values[i].alpha = Math.min(1, Math.max(0, percent ? value / 100 : value / highest));
+    });
+  }
   cellsOf(links.label)?.cells.forEach((cell, i) => {
     const content = labelContent(cell);
     if (content) values[i].label = content;
@@ -220,18 +240,25 @@ export function copyLinkValues(table, links, count, baseColour) {
 const hexOf = (material) =>
   (material?.diffuseColor ?? material?.albedoColor)?.toHexString().toLowerCase();
 
-// The template's colours in the order a colour list is given to its parts.
-function meshColours(mesh) {
-  const colours = [];
+// The template's materials in the order a colour list is given to its parts.
+function meshMaterials(mesh) {
+  const materials = [];
   const slots = flock.getColorSlots(mesh, { includeInstances: false });
   for (const { mesh: part, index } of slots) {
-    const hex = hexOf(part.material);
-    if (hex && colours[index] === undefined) colours[index] = hex;
+    if (hexOf(part.material) && materials[index] === undefined) materials[index] = part.material;
   }
-  const own = colours.filter(Boolean);
+  const own = materials.filter(Boolean);
   if (own.length) return own;
   const nodes = [...new Set([flock._lookTarget(mesh), ...(mesh.getDescendants?.() ?? [])])];
-  return nodes.map((node) => hexOf(node.material)).filter(Boolean);
+  return nodes.map((node) => node.material).filter(hexOf);
+}
+
+const meshColours = (mesh) => meshMaterials(mesh).map(hexOf);
+
+// One alpha when every part shares it, otherwise one per colour.
+function meshAlpha(mesh) {
+  const alphas = meshMaterials(mesh).map((material) => material.alpha ?? 1);
+  return alphas.every((alpha) => alpha === alphas[0]) ? (alphas[0] ?? 1) : alphas;
 }
 
 function paint(mesh, look, plain) {
@@ -246,14 +273,22 @@ function linkedColour(colour, own) {
   return colour ?? (own.length > 1 ? own : own[0]);
 }
 
-function withMaterial(colour, materialName) {
-  if (!materialName) return colour;
-  const looks = (Array.isArray(colour) ? colour : [colour ?? '#ffffff']).map((color) => ({
+function withLook(colour, materialName, alpha) {
+  if (!materialName && alpha === undefined) return colour;
+  const perPart = Array.isArray(alpha);
+  let colours = Array.isArray(colour) ? colour : [colour ?? '#ffffff'];
+  if (perPart && colours.length < alpha.length) {
+    colours = alpha.map((_, i) => colours[i % colours.length]);
+  }
+  const looks = colours.map((color, i) => ({
     color,
-    materialName,
+    ...(materialName ? { materialName } : {}),
+    ...(alpha === undefined ? {} : { alpha: perPart ? alpha[i % alpha.length] : alpha }),
   }));
   return looks.length === 1 ? looks[0] : looks;
 }
+
+const isDescribed = (look) => [look].flat().some((each) => each && typeof each === 'object');
 
 function keepBottom(mesh, change) {
   const bottom = flock.getEffectiveWorldBounds(mesh).min.y;
@@ -284,17 +319,14 @@ function startTableSync({
   for (const other of tableSyncs) if (other.template === template) other.stop();
   const scales = (each) => ['size', ...Object.keys(AXIS_LINKS)].some((key) => each[key]);
   let scaled = scales(links);
-  const paints = (each) => Boolean(each.colour || each.material);
+  const paints = (each) => Boolean(each.colour || each.material || each.alpha);
   let coloured = paints(links);
   const lastColour = new WeakMap();
-  const textured = new WeakSet();
+  const described = new WeakSet();
   const repaint = (mesh, look) => {
-    const plain = !textured.has(mesh);
-    if (look?.materialName || (Array.isArray(look) && look.some((each) => each?.materialName))) {
-      textured.add(mesh);
-    } else {
-      textured.delete(mesh);
-    }
+    const plain = !described.has(mesh);
+    if (isDescribed(look)) described.add(mesh);
+    else described.delete(mesh);
     flock._applyLinked(mesh, 'colour', (target) => paint(target, look, plain));
   };
   let own = null;
@@ -430,6 +462,7 @@ function startTableSync({
         k: (bottom - template.getAbsolutePosition().y) / scaleY,
         colours: keepColours ? own.colours : colours,
         applied: keepColours ? own.applied : null,
+        alpha: own && described.has(template) ? own.alpha : meshAlpha(template),
       };
     },
     compute() {
@@ -473,7 +506,8 @@ function startTableSync({
         if (isTemplate) own.scaled = target;
       }
       if (coloured) {
-        const look = withMaterial(linkedColour(value.colour, own.colours), value.material);
+        const alpha = value.alpha ?? (described.has(mesh) ? own.alpha : undefined);
+        const look = withLook(linkedColour(value.colour, own.colours), value.material, alpha);
         const key = JSON.stringify(look ?? null);
         if (look && lastColour.get(mesh) !== key) {
           lastColour.set(mesh, key);
@@ -503,7 +537,8 @@ function startTableSync({
         resized(template);
       }
       if (coloured && own.applied && own.colours.length) {
-        repaint(template, own.colours.length > 1 ? own.colours : own.colours[0]);
+        const colour = own.colours.length > 1 ? own.colours : own.colours[0];
+        repaint(template, withLook(colour, null, described.has(template) ? own.alpha : undefined));
         own.applied = null;
         lastColour.delete(template);
       }

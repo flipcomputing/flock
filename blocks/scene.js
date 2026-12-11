@@ -610,6 +610,7 @@ export function defineSceneBlocks() {
           link('SIZE', true),
           link('COLOR', false),
           link('MATERIAL', false),
+          link('ALPHA', true),
           link('LABEL', false),
           { type: 'input_dummy', name: 'LINKS' },
         ],

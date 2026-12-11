@@ -1093,6 +1093,7 @@ function createCopiesInternal(block) {
               size: block.getFieldValue('SIZE'),
               colour: block.getFieldValue('COLOR'),
               material: block.getFieldValue('MATERIAL'),
+              alpha: block.getFieldValue('ALPHA'),
               label: block.getFieldValue('LABEL'),
             },
           }

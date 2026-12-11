@@ -330,7 +330,16 @@ Blockly.fieldRegistry.register(CHART_COLUMN_FIELD, FieldChartColumn);
 
 export const PIE_CHART_TYPE = 'create_pie_chart';
 const PIE_COLUMN_FIELDS = ['LABELS', 'SIZES', 'COLOURS'];
-const COPY_COLUMN_FIELDS = ['WIDTH', 'HEIGHT', 'DEPTH', 'SIZE', 'COLOR', 'MATERIAL', 'LABEL'];
+const COPY_COLUMN_FIELDS = [
+  'WIDTH',
+  'HEIGHT',
+  'DEPTH',
+  'SIZE',
+  'COLOR',
+  'MATERIAL',
+  'ALPHA',
+  'LABEL',
+];
 const CHART_COLUMN_FIELDS = {
   [PIE_CHART_TYPE]: PIE_COLUMN_FIELDS,
   [TABLE_COPIES_TYPE]: COPY_COLUMN_FIELDS,

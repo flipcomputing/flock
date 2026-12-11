@@ -107,6 +107,26 @@ export function runCopiesTests(flock) {
         ]);
       });
 
+      it('sets alpha from zero so the highest is solid', function () {
+        const values = copyLinkValues(
+          table(['Fog'], [[2], [8], [''], [-1]]),
+          { alpha: 'Fog' },
+          4,
+          ''
+        );
+        expect(values.map((value) => value.alpha)).to.deep.equal([0.25, 1, undefined, 0]);
+      });
+
+      it('sets alpha from a percent column as that percentage', function () {
+        const values = copyLinkValues(
+          table(['Fog'], [[50], [25], [150]], [{ name: 'Fog', type: 'number', format: 'percent' }]),
+          { alpha: 'Fog' },
+          3,
+          ''
+        );
+        expect(values.map((value) => value.alpha)).to.deep.equal([0.5, 0.25, 1]);
+      });
+
       it('gives each row the texture file for its material and skips the rest', function () {
         const values = copyLinkValues(
           table(['Wall'], [['Bricks'], ['marble.png'], [''], ['cheese']]),
@@ -124,7 +144,14 @@ export function runCopiesTests(flock) {
 
       it('labels each row from its cell, with a box for checkboxes and none when blank', function () {
         const values = copyLinkValues(
-          table(['Name', 'Done'], [[' Oak ', true], ['', false], [7, '']]),
+          table(
+            ['Name', 'Done'],
+            [
+              [' Oak ', true],
+              ['', false],
+              [7, ''],
+            ]
+          ),
           { label: 'Name' },
           3,
           ''
@@ -204,6 +231,7 @@ export function runCopiesTests(flock) {
           SIZE: NO_LINK,
           COLOR: NO_LINK,
           MATERIAL: NO_LINK,
+          ALPHA: NO_LINK,
           LABEL: NO_LINK,
         });
         expect(copyColumnDefaults([{ name: 'Name', type: 'text' }]).HEIGHT).to.equal(NO_LINK);
@@ -739,6 +767,40 @@ export function runCopiesTests(flock) {
           for (const item of items) expect(bottomOf(item)).to.be.closeTo(bottomOf(template), 1e-4);
           expect(colourOf(items[0])).to.equal(colourOf(items[2]));
           expect(colourOf(items[0])).to.not.equal(colourOf(items[1]));
+        });
+
+        it('applies a percent alpha column when it is linked later', async function () {
+          const boxId = makeBox('copiesSrc__alpha');
+          tables.push('copiesTableAlpha');
+          flock.createTable(
+            'copiesTableAlpha',
+            ['Name', 'Height', 'Fog'],
+            [
+              ['a', 4, '50%'],
+              ['b', 2, '25%'],
+            ],
+            { Height: { type: 'number' }, Fog: { type: 'number', format: 'percent' } }
+          );
+          flock.createCopies({
+            sourceMeshName: boxId,
+            copiesId: 'copiesTestAlpha',
+            table: 'copiesTableAlpha',
+            links: { height: 'Height' },
+            blockKey: 'copiesTestAlphaKey',
+          });
+          expect(await pollUntil(() => copiesOf('copiesTestAlpha').length === 1)).to.be.true;
+          const template = flock.scene.getMeshByName(boxId);
+          const [copy] = copiesOf('copiesTestAlpha');
+          expect(flock._relinkCollection('copiesTestAlphaKey', { height: 'Height', alpha: 'Fog' }))
+            .to.be.true;
+          const slotAlpha = (mesh) =>
+            flock.getColorSlots(mesh, { includeInstances: false })[0]?.mesh.material?.alpha;
+          const alphas = () => [template, copy].map(slotAlpha);
+          await pollUntil(() => alphas()[1] === 0.25);
+          expect(alphas()).to.deep.equal([0.5, 0.25]);
+          flock._relinkCollection('copiesTestAlphaKey', { height: 'Height' });
+          await pollUntil(() => alphas()[0] === 1);
+          expect(alphas()).to.deep.equal([1, 1]);
         });
 
         async function linkedScales(id, links, layout = 'ROW') {
