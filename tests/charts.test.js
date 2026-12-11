@@ -231,6 +231,52 @@ export function runChartsTests(flock) {
       expect(labels(mesh).every((label) => !label.isVisible)).to.equal(true);
     });
 
+    it('brings a slice’s label in front when the slice is clicked', async function () {
+      const camera = flock.scene.activeCamera;
+      if (!camera) this.skip();
+      const { Matrix, PickingInfo, Vector3 } = flock.BABYLON;
+      const engine = flock.scene.getEngine();
+      const project = (point) =>
+        Vector3.Project(
+          point,
+          Matrix.IdentityReadOnly,
+          camera.getTransformationMatrix(),
+          camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight())
+        );
+      const screenHeight = (label) => {
+        const ys = label
+          .getBoundingInfo()
+          .boundingBox.vectorsWorld.map((corner) => project(corner).y);
+        return Math.max(...ys) - Math.min(...ys);
+      };
+      const mesh = pie();
+      const forward = camera.getForwardRay().direction;
+      mesh.position.copyFrom(camera.globalPosition.add(forward.scale(8)));
+      await settle();
+      const dog = labels(mesh).find((label) => label.name.endsWith('_label1'));
+      const cat = labels(mesh).find((label) => label.name.endsWith('_label0'));
+      const distance = (label) =>
+        Vector3.Distance(camera.globalPosition, label.getAbsolutePosition());
+      const before = {
+        dog: distance(dog),
+        cat: distance(cat),
+        spot: project(dog.getAbsolutePosition()),
+      };
+      const pick = new PickingInfo();
+      pick.hit = true;
+      pick.pickedMesh = mesh;
+      pick.faceId = mesh.getIndices().length / 3 - 1;
+      flock.scene.simulatePointerUp(pick);
+      await settle();
+      expect(distance(dog)).to.be.below(before.dog * 0.99);
+      expect(distance(cat)).to.be.closeTo(before.cat, 1e-3);
+      const spot = project(dog.getAbsolutePosition());
+      expect(spot.x).to.be.closeTo(before.spot.x, 0.05);
+      expect(spot.y).to.be.closeTo(before.spot.y, 0.05);
+      dog.computeWorldMatrix(true);
+      expect(screenHeight(dog)).to.be.closeTo(dog.material.diffuseTexture.getSize().height, 0.1);
+    });
+
     it('keeps its labels when a value is set to what it already is', async function () {
       const mesh = pie();
       const before = labels(mesh);

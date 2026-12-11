@@ -30,6 +30,7 @@ const LABEL_FONT_FAMILY = 'Atkinson Hyperlegible Next';
 const LABEL_SCREEN_PIXELS = 18;
 const LABEL_GAP_SHARE = 0.7;
 const LABEL_HIDE_DISTANCE = 40;
+const LABEL_FRONT_SHARE = 0.02;
 const BUBBLE_FILL = 'rgba(255, 255, 255, 0.95)';
 const BUBBLE_TEXT = '#333333';
 const BUBBLE_HEIGHT_SHARE = 1.7;
@@ -194,6 +195,7 @@ function addLabel(pie, slice, index) {
 
 let viewPoint = null;
 let worldScale = null;
+let basePoint = null;
 
 function worldPerPixel(camera, engine, point) {
   const { Camera, Vector3 } = flock.BABYLON;
@@ -230,10 +232,17 @@ function sizeLabels(pie) {
   const font = LABEL_SCREEN_PIXELS * (flock.displayScale ?? 1);
   const near = view.depth <= LABEL_HIDE_DISTANCE;
   for (const label of pie.labelParts) {
+    const front = pie.frontLabel !== undefined && sliceName(label.slice) === pie.frontLabel;
     if (label.font !== font) paintLabel(label, font);
     label.plane.isVisible = near;
-    label.anchor.computeWorldMatrix(true);
-    const own = worldPerPixel(camera, engine, label.anchor.getAbsolutePosition());
+    label.base ??= label.anchor.position.clone();
+    basePoint ??= new flock.BABYLON.Vector3();
+    flock.BABYLON.Vector3.TransformCoordinatesToRef(
+      label.base,
+      pie.mesh.getWorldMatrix(),
+      basePoint
+    );
+    const own = worldPerPixel(camera, engine, basePoint);
     const unit = (own ?? view).unit;
     const { width, height, bubbleWidth, bubbleHeight } = label.layout;
     const [x, y] = labelAnchor(label.slice, {
@@ -242,11 +251,20 @@ function sizeLabels(pie) {
       height: (bubbleHeight * unit) / across,
       gap: (font * LABEL_GAP_SHARE * unit) / across,
     });
-    label.anchor.position.set(x, y, -pie.thickness / 2);
+    label.base.set(x, y, -pie.thickness / 2);
+    label.anchor.position.copyFrom(label.base);
+    let size = unit;
+    if (front) {
+      label.anchor.computeWorldMatrix(true);
+      const at = label.anchor.getAbsolutePosition();
+      const toCamera = camera.globalPosition.subtract(at).scaleInPlace(LABEL_FRONT_SHARE);
+      label.anchor.setAbsolutePosition(at.add(toCamera));
+      if (view.depth) size = unit * (1 - LABEL_FRONT_SHARE);
+    }
     label.plane.scaling.set(
-      (width * unit) / (worldScale.x || 1),
-      (height * unit) / (worldScale.y || 1),
-      (height * unit) / (worldScale.z || 1)
+      (width * size) / (worldScale.x || 1),
+      (height * size) / (worldScale.y || 1),
+      (height * size) / (worldScale.z || 1)
     );
   }
 }
@@ -370,8 +388,24 @@ function disposeOwnMaterial(mesh) {
   if (!stillUsed) material.dispose();
 }
 
+function sliceAt(pie, pick) {
+  if (pick?.pickedMesh !== pie.mesh || pick.faceId == null || pick.faceId < 0) return null;
+  const vertex = pie.mesh.getIndices()?.[pick.faceId * 3];
+  return vertex === undefined ? null : (pie.slices[pie.sliceIndex[vertex]] ?? null);
+}
+
+function watchSliceClicks(pie) {
+  const { scene, BABYLON } = flock;
+  pie.picker = scene.onPointerObservable.add((info) => {
+    const pick = info.pickInfo?.hit ? info.pickInfo : scene.pick(scene.pointerX, scene.pointerY);
+    const slice = sliceAt(pie, pick);
+    if (slice) pie.frontLabel = sliceName(slice);
+  }, BABYLON.PointerEventTypes.POINTERTAP);
+}
+
 function removePie(pie) {
   pies.delete(pie.mesh);
+  flock.scene?.onPointerObservable.remove(pie.picker);
   dirty.delete(pie);
   clearLabels(pie);
   disposeOwnMaterial(pie.mesh);
@@ -473,6 +507,7 @@ export const flockCharts = {
     pies.set(mesh, pie);
     build(pie);
     pie.sizer = scene.onBeforeRenderObservable.add(() => sizeLabels(pie));
+    watchSliceClicks(pie);
 
     flock.initializeMesh(mesh, position, null, 'PieChart', 1, false, { rotation });
 
