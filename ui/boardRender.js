@@ -8,7 +8,7 @@ export const BOARD_FONT_FAMILY =
 const EMOJI_FONT_FAMILY = "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
 const RIGHT_ALIGNED = new Set(['number', 'money']);
 
-function fitText(ctx, text, width) {
+export function fitText(ctx, text, width) {
   if (ctx.measureText(text).width <= width) return text;
   const ellipsis = '…';
   let low = 0;

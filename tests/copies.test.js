@@ -168,6 +168,12 @@ export function runCopiesTests(flock) {
         ]);
       });
 
+      it('shortens long labels without splitting an emoji', function () {
+        const long = `${'a'.repeat(29)}👩‍🚀 and more`;
+        const values = copyLinkValues(table(['Name'], [[long]]), { label: 'Name' }, 1, '');
+        expect(values[0].label).to.deep.equal({ text: `${'a'.repeat(29)}👩‍🚀…` });
+      });
+
       it('ignores height and size for columns that are not numbers', function () {
         const values = copyLinkValues(
           table(['Name'], [['a'], ['b']]),

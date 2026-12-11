@@ -1,4 +1,5 @@
 import { drawCheckbox } from '../ui/checkboxMarks.js';
+import { fitText } from '../ui/boardRender.js';
 
 let flock;
 
@@ -24,6 +25,32 @@ export const labelPixels = () => LABEL_SCREEN_PIXELS * (flock.displayScale ?? 1)
 
 export const sameContent = (a, b) => a?.text === b?.text && a?.ticked === b?.ticked;
 
+const MAX_LABEL_CHARACTERS = 30;
+const MAX_LABEL_PIXELS = 2048;
+
+const CLUSTER =
+  /\p{RI}{2}|[^\p{M}‍](?:[\p{M}\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]|‍[^\p{M}‍])*|[\s\S]/gu;
+
+export function clusterParts(text) {
+  return Array.from(text.matchAll(CLUSTER), ([segment]) => ({ segment }));
+}
+
+let graphemes = null;
+
+export function shortLabel(text) {
+  const value = String(text ?? '');
+  if (value.length <= MAX_LABEL_CHARACTERS) return value;
+  graphemes ??= globalThis.Intl?.Segmenter
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : { segment: clusterParts };
+  const parts = [];
+  for (const { segment } of graphemes.segment(value)) {
+    if (parts.length === MAX_LABEL_CHARACTERS) return `${parts.join('').trimEnd()}…`;
+    parts.push(segment);
+  }
+  return value;
+}
+
 function roundedRect(context, x, y, width, height, r) {
   context.beginPath();
   context.moveTo(x + r, y);
@@ -36,12 +63,13 @@ function roundedRect(context, x, y, width, height, r) {
 
 let measureContext = null;
 
-function bubbleLayout({ text, ticked }, font) {
-  const box = typeof ticked === 'boolean' ? font * LABEL_BOX_SHARE : 0;
+function bubbleLayout(content, font) {
+  const box = typeof content.ticked === 'boolean' ? font * LABEL_BOX_SHARE : 0;
   measureContext ??= document.createElement('canvas').getContext('2d');
   measureContext.font = labelFont(font);
-  const textWidth = measureContext.measureText(text).width;
   const margin = font * BUBBLE_MARGIN_SHARE;
+  const text = fitText(measureContext, content.text, MAX_LABEL_PIXELS - box - margin * 2 - 1);
+  const textWidth = measureContext.measureText(text).width;
   const bubbleWidth = Math.ceil(textWidth + box + margin * 2);
   const bubbleHeight = Math.round(font * BUBBLE_HEIGHT_SHARE);
   return {

@@ -26,6 +26,7 @@ import {
   LABEL_HIDE_DISTANCE,
   labelPixels,
   paintLabel,
+  shortLabel,
   whenLabelFontReady,
   worldPerPixel,
 } from './dataLabels.js';
@@ -76,7 +77,7 @@ function sliceContent(slice) {
   const percent = percentText(slice.fraction);
   return isBoxed(slice)
     ? { text: percent, ticked: slice.ticked }
-    : { text: `${slice.label} ${percent}` };
+    : { text: `${shortLabel(slice.label)} ${percent}` };
 }
 
 function sliceName(slice) {

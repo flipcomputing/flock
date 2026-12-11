@@ -3,6 +3,7 @@ import * as Blockly from 'blockly';
 import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { defineTableBlocks } from '../blocks/tables.js';
 import { PIE_COUNT_ROWS, PIE_PALETTE } from '../api/piegeometry.js';
+import { clusterParts, createLabel, disposeLabel } from '../api/dataLabels.js';
 import {
   columnTypeFor,
   insertStartColumn,
@@ -88,6 +89,38 @@ export function runChartsTests(flock) {
     it('colours slices from a colour column', function () {
       const mesh = pie({ colours: 'Colour' });
       expect(firstColour(mesh)).to.deep.equal([255, 0, 0]);
+    });
+
+    it('keeps label textures small for long slice names but reads the full name out', function () {
+      const name = 'W'.repeat(1000);
+      flock.addTableRow('Votes', [name, 2, '#00ff00']);
+      const mesh = pie();
+      const widths = labels(mesh).map((plane) => plane.material.diffuseTexture.getSize().width);
+      expect(Math.max(...widths)).to.be.below(1024);
+      const cells = [...twin(mesh).querySelectorAll('tbody td')].map((td) => td.textContent);
+      expect(cells).to.include(name);
+    });
+
+    it('splits text into the same characters as the browser when it cannot do it itself', function () {
+      const samples = ['a👩‍🚀b', '👨‍👩‍👧‍👦', '🇬🇧🇫🇷', '👍🏽', '1️⃣', 'é', '🏴󠁧󠁢󠁥󠁮󠁧󠁿', '❤️x', '🧑🏽‍🚀'];
+      const browser = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+      for (const sample of samples) {
+        const parts = (found) => Array.from(found, ({ segment }) => segment);
+        expect(parts(clusterParts(sample)), sample).to.deep.equal(parts(browser.segment(sample)));
+      }
+      const long = `${'a'.repeat(29)}👩‍🚀 and more`;
+      const kept = clusterParts(long).slice(0, 30);
+      expect(kept.map(({ segment }) => segment).join('')).to.equal(`${'a'.repeat(29)}👩‍🚀`);
+    });
+
+    it('keeps a label texture within the size phones allow, whatever the text', function () {
+      const label = createLabel('longLabel', { text: 'W'.repeat(5000) });
+      try {
+        expect(label.texture.getSize().width).to.be.at.most(2048);
+        expect(label.layout.text.endsWith('…')).to.equal(true);
+      } finally {
+        disposeLabel(label);
+      }
     });
 
     it('lists label, size and percent in the screen reader table', function () {

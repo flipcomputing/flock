@@ -16,6 +16,7 @@ import {
   labelPixels,
   paintLabel,
   sameContent,
+  shortLabel,
   whenLabelFontReady,
   worldPerPixel,
 } from './dataLabels.js';
@@ -184,7 +185,7 @@ function colourValues(cells, spec, base) {
 function labelContent(cell) {
   if (typeof cell === 'boolean') return { text: '', ticked: cell };
   const text = String(cell ?? '').trim();
-  return text ? { text } : null;
+  return text ? { text: shortLabel(text) } : null;
 }
 
 // One entry per row: the width, height, depth and size factors (from zero,
