@@ -27,11 +27,13 @@ export function setFlockReference(ref) {
 }
 
 const LABEL_FONT_FAMILY = 'Atkinson Hyperlegible Next';
-const LABEL_PIXELS = 48;
-const LABEL_HEIGHT_SHARE = 1.7;
 const LABEL_SCREEN_PIXELS = 18;
-const LABEL_GAP_SHARE = 0.4;
-const LABEL_FULL_SIZE_DISTANCE = 15;
+const LABEL_GAP_SHARE = 0.7;
+const LABEL_HIDE_DISTANCE = 40;
+const BUBBLE_FILL = 'rgba(255, 255, 255, 0.95)';
+const BUBBLE_TEXT = '#333333';
+const BUBBLE_HEIGHT_SHARE = 1.7;
+const BUBBLE_MARGIN_SHARE = 0.6;
 const REDRAW_INTERVAL = 100;
 
 const pies = new Map();
@@ -44,7 +46,8 @@ const size = (value, fallback) => {
   return Number.isFinite(number) && number > 0 ? number : fallback;
 };
 
-const labelFont = () => `600 ${LABEL_PIXELS}px "${LABEL_FONT_FAMILY}", sans-serif`;
+const labelFont = (font = LABEL_SCREEN_PIXELS) =>
+  `400 ${font}px "${LABEL_FONT_FAMILY}", sans-serif`;
 
 function pieData(pie) {
   return liveTable(pie.table) ?? { columns: [], rows: [] };
@@ -68,14 +71,13 @@ function vertexColours(pie, slices, sliceIndex) {
   return data;
 }
 
-function roundedRect(context, width, height) {
-  const r = height / 2;
+function roundedRect(context, x, y, width, height, r) {
   context.beginPath();
-  context.moveTo(r, 0);
-  context.lineTo(width - r, 0);
-  context.arc(width - r, r, r, -Math.PI / 2, Math.PI / 2);
-  context.lineTo(r, height);
-  context.arc(r, r, r, Math.PI / 2, (Math.PI * 3) / 2);
+  context.moveTo(x + r, y);
+  context.arcTo(x + width, y, x + width, y + height, r);
+  context.arcTo(x + width, y + height, x, y + height, r);
+  context.arcTo(x, y + height, x, y, r);
+  context.arcTo(x, y, x + width, y, r);
   context.closePath();
 }
 
@@ -90,12 +92,51 @@ function sliceName(slice) {
   return translate(slice.ticked ? 'table_checkbox_ticked' : 'table_checkbox_unticked');
 }
 
-function labelPixels(text, extra = 0) {
+function bubbleLayout(slice, font) {
+  const boxed = isBoxed(slice);
+  const percent = percentText(slice.fraction);
+  const text = boxed ? percent : `${slice.label} ${percent}`;
+  const box = boxed ? font * LABEL_BOX_SHARE : 0;
   measureContext ??= document.createElement('canvas').getContext('2d');
-  measureContext.font = labelFont();
+  measureContext.font = labelFont(font);
   const textWidth = measureContext.measureText(text).width;
-  const height = Math.ceil(LABEL_PIXELS * LABEL_HEIGHT_SHARE);
-  return { width: Math.ceil(textWidth + extra + LABEL_PIXELS * 1.2), height, textWidth };
+  const margin = font * BUBBLE_MARGIN_SHARE;
+  const bubbleWidth = Math.ceil(textWidth + box + margin * 2);
+  const bubbleHeight = Math.round(font * BUBBLE_HEIGHT_SHARE);
+  return {
+    text,
+    box,
+    margin,
+    bubbleWidth,
+    bubbleHeight,
+    width: bubbleWidth,
+    height: bubbleHeight,
+  };
+}
+
+function paintLabel(label, font) {
+  const { slice, texture } = label;
+  const layout = bubbleLayout(slice, font);
+  const size = texture.getSize();
+  if (size.width !== layout.width || size.height !== layout.height) {
+    texture.scaleTo(layout.width, layout.height);
+  }
+  const { text, box, margin, bubbleWidth, bubbleHeight } = layout;
+  const context = texture.getContext();
+  context.clearRect(0, 0, layout.width, layout.height);
+  roundedRect(context, 0, 0, bubbleWidth, bubbleHeight, bubbleHeight / 2);
+  context.fillStyle = BUBBLE_FILL;
+  context.fill();
+  const middle = bubbleHeight / 2;
+  context.fillStyle = BUBBLE_TEXT;
+  if (box) drawCheckbox(context, slice.ticked, margin, middle, font);
+  context.font = labelFont(font);
+  context.textBaseline = 'middle';
+  context.textAlign = 'left';
+  context.fillText(text, margin + box, middle);
+  texture.update();
+  label.font = font;
+  label.layout = layout;
 }
 
 function excludeFromEffects(plane) {
@@ -113,31 +154,16 @@ function excludeFromEffects(plane) {
 
 function addLabel(pie, slice, index) {
   const { BABYLON, scene } = flock;
-  const boxed = isBoxed(slice);
-  const percent = percentText(slice.fraction);
-  const text = boxed ? percent : `${slice.label} ${percent}`;
-  const box = boxed ? LABEL_PIXELS * LABEL_BOX_SHARE : 0;
-  const pixels = labelPixels(text, box);
   const texture = new BABYLON.DynamicTexture(
     `${pie.mesh.name}_label${index}`,
-    { width: pixels.width, height: pixels.height },
+    { width: 1, height: 1 },
     scene,
-    true
+    false,
+    BABYLON.Texture.BILINEAR_SAMPLINGMODE
   );
   texture.hasAlpha = true;
-  const context = texture.getContext();
-  context.clearRect(0, 0, pixels.width, pixels.height);
-  roundedRect(context, pixels.width, pixels.height);
-  context.fillStyle = '#000000';
-  context.fill();
-  context.font = labelFont();
-  context.fillStyle = '#ffffff';
-  context.textBaseline = 'middle';
-  const left = (pixels.width - pixels.textWidth - box) / 2;
-  if (boxed) drawCheckbox(context, slice.ticked, left, pixels.height / 2, LABEL_PIXELS);
-  context.textAlign = 'left';
-  context.fillText(text, left + box, pixels.height / 2);
-  texture.update();
+  const label = { slice, texture };
+  paintLabel(label, LABEL_SCREEN_PIXELS * (flock.displayScale ?? 1));
 
   const material = new BABYLON.StandardMaterial(`${pie.mesh.name}_label${index}`, scene);
   material.diffuseTexture = texture;
@@ -147,13 +173,12 @@ function addLabel(pie, slice, index) {
   material.disableLighting = true;
   material.backFaceCulling = false;
 
-  const aspect = pixels.width / pixels.height;
   const anchor = new BABYLON.TransformNode(`${pie.mesh.name}_labelAnchor${index}`, scene);
   anchor.parent = pie.mesh;
 
   const plane = BABYLON.MeshBuilder.CreatePlane(
     `${pie.mesh.name}_label${index}`,
-    { width: aspect, height: 1 },
+    { width: 1, height: 1 },
     scene
   );
   plane.parent = anchor;
@@ -164,7 +189,7 @@ function addLabel(pie, slice, index) {
   plane.receiveShadows = false;
   plane.metadata = { isTextPlane: true, pieLabel: true };
   excludeFromEffects(plane);
-  return { slice, aspect, anchor, plane, material, texture };
+  return Object.assign(label, { anchor, plane, material });
 }
 
 let viewPoint = null;
@@ -202,23 +227,26 @@ function sizeLabels(pie) {
   worldScale ??= new flock.BABYLON.Vector3();
   pie.mesh.getWorldMatrix().decompose(worldScale);
   const across = (Math.abs(worldScale.x) + Math.abs(worldScale.y)) / 2 || 1;
-  const shrink = Math.min(1, LABEL_FULL_SIZE_DISTANCE / Math.max(view.depth, 1e-6));
-  const pixels = LABEL_SCREEN_PIXELS * LABEL_HEIGHT_SHARE * (flock.displayScale ?? 1) * shrink;
+  const font = LABEL_SCREEN_PIXELS * (flock.displayScale ?? 1);
+  const near = view.depth <= LABEL_HIDE_DISTANCE;
   for (const label of pie.labelParts) {
+    if (label.font !== font) paintLabel(label, font);
+    label.plane.isVisible = near;
     label.anchor.computeWorldMatrix(true);
     const own = worldPerPixel(camera, engine, label.anchor.getAbsolutePosition());
-    const height = pixels * (own ?? view).unit;
+    const unit = (own ?? view).unit;
+    const { width, height, bubbleWidth, bubbleHeight } = label.layout;
     const [x, y] = labelAnchor(label.slice, {
       radius: pie.radius,
-      width: (height * label.aspect) / across,
-      height: height / across,
-      gap: (height * LABEL_GAP_SHARE) / across,
+      width: (bubbleWidth * unit) / across,
+      height: (bubbleHeight * unit) / across,
+      gap: (font * LABEL_GAP_SHARE * unit) / across,
     });
     label.anchor.position.set(x, y, -pie.thickness / 2);
     label.plane.scaling.set(
-      height / (worldScale.x || 1),
-      height / (worldScale.y || 1),
-      height / (worldScale.z || 1)
+      (width * unit) / (worldScale.x || 1),
+      (height * unit) / (worldScale.y || 1),
+      (height * unit) / (worldScale.z || 1)
     );
   }
 }

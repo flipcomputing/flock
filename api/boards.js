@@ -250,6 +250,7 @@ function addFace(box, board) {
     BABYLON.Texture.TRILINEAR_SAMPLINGMODE
   );
   texture.hasAlpha = false;
+  texture.anisotropicFilteringLevel = 16;
   const material = new BABYLON.StandardMaterial(`${box.name}_board`, scene);
   material.emissiveTexture = texture;
   material.diffuseColor = BABYLON.Color3.Black();
@@ -280,7 +281,7 @@ function boardControl(name, canvas) {
       const { boardCanvas } = this;
       if (!boardCanvas?.width || !boardCanvas.height) return;
       const { left, top, width, height } = this._currentMeasure;
-      context.drawImage(boardCanvas, left, top, width, height);
+      context.drawImage(boardCanvas, Math.round(left), Math.round(top), width, height);
     }
   };
   const control = new BoardControl(name);

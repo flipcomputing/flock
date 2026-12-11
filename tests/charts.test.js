@@ -175,7 +175,7 @@ export function runChartsTests(flock) {
       expect(mesh.getTotalVertices()).to.be.greaterThan(0);
     });
 
-    it('keeps a chart’s labels equal on screen, smaller when the chart is far away', async function () {
+    it('draws labels pixel for pixel on screen and hides them when the chart is far away', async function () {
       const camera = flock.scene.activeCamera;
       if (!camera) this.skip();
       const nextFrames = () =>
@@ -193,29 +193,42 @@ export function runChartsTests(flock) {
         flock.BABYLON.Axis.Y,
         Math.PI / 3
       );
+      const { Matrix, Vector3 } = flock.BABYLON;
+      const engine = flock.scene.getEngine();
       const forward = camera.getForwardRay().direction;
-      const view = new flock.BABYLON.Vector3();
       const onScreen = (label) => {
-        flock.BABYLON.Vector3.TransformCoordinatesToRef(
-          label.getAbsolutePosition(),
-          camera.getViewMatrix(),
-          view
+        const viewport = camera.viewport.toGlobal(
+          engine.getRenderWidth(),
+          engine.getRenderHeight()
         );
-        return label.scaling.y / view.z;
+        const transform = camera.getTransformationMatrix();
+        const corners = label
+          .getBoundingInfo()
+          .boundingBox.vectorsWorld.map((v) =>
+            Vector3.Project(v, Matrix.IdentityReadOnly, transform, viewport)
+          );
+        const span = (axis) =>
+          Math.max(...corners.map((c) => c[axis])) - Math.min(...corners.map((c) => c[axis]));
+        return { width: span('x'), height: span('y') };
       };
-      const sizesAt = async (distance) => {
+      const placeAt = async (distance) => {
         mesh.position.copyFrom(camera.globalPosition.add(forward.scale(distance)));
         mesh.computeWorldMatrix(true);
         await nextFrames();
-        return labels(mesh).map(onScreen);
       };
-      const close = await sizesAt(5);
-      close.forEach((size) => expect(size / close[0]).to.be.closeTo(1, 1e-2));
-      expect(new Set(labels(mesh).map((label) => label.scaling.y)).size).to.be.above(1);
-      expect((await sizesAt(10))[0] / close[0]).to.be.closeTo(1, 1e-2);
-      const far = await sizesAt(20);
-      far.forEach((size) => expect(size / far[0]).to.be.closeTo(1, 1e-2));
-      expect((await sizesAt(40))[0] / far[0]).to.be.closeTo(0.5, 1e-2);
+      for (const distance of [5, 15, 35]) {
+        await placeAt(distance);
+        for (const label of labels(mesh)) {
+          label.computeWorldMatrix(true);
+          const texture = label.material.diffuseTexture.getSize();
+          const { width, height } = onScreen(label);
+          expect(label.isVisible).to.equal(true);
+          expect(width).to.be.closeTo(texture.width, 0.5);
+          expect(height).to.be.closeTo(texture.height, 0.5);
+        }
+      }
+      await placeAt(60);
+      expect(labels(mesh).every((label) => !label.isVisible)).to.equal(true);
     });
 
     it('keeps its labels when a value is set to what it already is', async function () {
