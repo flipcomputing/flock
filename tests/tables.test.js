@@ -45,7 +45,7 @@ import {
   startDataVersion,
   startRows,
 } from '../blocks/tableData.js';
-import { openTableEditor } from '../ui/tableEditor.js';
+import { openTableEditor, openTableView } from '../ui/tableEditor.js';
 import { freeTableName, importTableFile, tableNameFromFile } from '../ui/tableDrop.js';
 import { autosaveHeld } from '../main/autosaveHold.js';
 import {
@@ -2587,7 +2587,7 @@ export function runTablesTests(flock) {
             ['Burj', 828],
             ['Shard', 310],
           ]);
-          expect(editor.querySelectorAll('tbody tr').length).to.equal(2);
+          expect(editor.querySelectorAll('tbody tr[role="row"]').length).to.equal(2);
           header.checked = false;
           header.dispatchEvent(new Event('change'));
           expect(columnTexts(creator)).to.deep.equal(['Column 1', 'Column 2']);
@@ -2776,7 +2776,7 @@ export function runTablesTests(flock) {
         openTableEditor(creator);
         const panel = document.querySelector('.table-editor');
         const shown = () =>
-          [...panel.querySelectorAll('tbody tr')].map((row) =>
+          [...panel.querySelectorAll('tbody tr[role="row"]')].map((row) =>
             [...row.querySelectorAll('td')].map((cell) => cell.textContent)
           );
         try {
@@ -3825,7 +3825,7 @@ export function runTablesTests(flock) {
         };
         const panel = () => document.querySelector('.table-editor');
         const widths = () =>
-          [...panel().querySelectorAll('tbody tr:first-child > td')].map(
+          [...panel().querySelectorAll('tbody tr[role="row"]:nth-child(2) > td')].map(
             (cell) => cell.getBoundingClientRect().width
           );
         await withEditorStyles(() => {
@@ -3915,6 +3915,185 @@ export function runTablesTests(flock) {
         });
       });
 
+      describe('large tables', function () {
+        const panel = () => document.querySelector('.table-editor');
+        const scroller = () => panel().querySelector('.table-editor-scroll');
+        const drawn = () => panel().querySelectorAll('tbody tr[role="row"]').length;
+        const cellAt = (row, column = 0) =>
+          panel().querySelector(`td[data-row="${row}"][data-column="${column}"]`);
+        const onScreen = (element) => {
+          const box = scroller().getBoundingClientRect();
+          const rect = element.getBoundingClientRect();
+          return rect.top >= box.top && rect.bottom <= box.bottom;
+        };
+        const scrollTo = (top) => {
+          scroller().scrollTop = top;
+          scroller().dispatchEvent(new Event('scroll'));
+        };
+        const key = (keyName, options = {}) =>
+          document.activeElement.dispatchEvent(
+            new KeyboardEvent('keydown', { key: keyName, bubbles: true, ...options })
+          );
+        const numbered = (count) => Array.from({ length: count }, (_, i) => [`item ${i + 1}`]);
+        const openRows = (count) =>
+          openTableEditor(load(['Name'], { columns: ['Name'], rows: numbered(count) }));
+
+        afterEach(function () {
+          panel().hidden = true;
+          resetTables();
+        });
+
+        it('draws only the rows near the screen, and the rest as you scroll', async function () {
+          await withEditorStyles(() => {
+            openRows(1000);
+            expect(drawn()).to.be.below(60);
+            expect(panel().querySelector('table').getAttribute('aria-rowcount')).to.equal('1002');
+            scrollTo(scroller().scrollHeight);
+            expect(drawn()).to.be.below(60);
+            expect(cellAt(999).textContent).to.equal('item 1000');
+            expect(onScreen(cellAt(999))).to.equal(true);
+            expect(cellAt(0)).to.equal(null);
+          });
+        });
+
+        it('moves to rows that are not drawn yet from the keyboard', async function () {
+          await withEditorStyles(() => {
+            openRows(1000);
+            key('End', { ctrlKey: true });
+            expect(document.activeElement).to.equal(cellAt(999));
+            expect(onScreen(cellAt(999))).to.equal(true);
+            key('PageUp');
+            expect(document.activeElement).to.equal(cellAt(989));
+            key('Home', { ctrlKey: true });
+            key('ArrowDown');
+            expect(document.activeElement).to.equal(cellAt(0));
+            expect(onScreen(cellAt(0))).to.equal(true);
+          });
+        });
+
+        it('keeps the keyboard working when the chosen cell scrolls away', async function () {
+          await withEditorStyles(() => {
+            openRows(1000);
+            expect(document.activeElement).to.equal(cellAt(0));
+            scrollTo(scroller().scrollHeight);
+            expect(cellAt(0)).to.equal(null);
+            expect(panel().contains(document.activeElement)).to.equal(true);
+            key('ArrowDown');
+            expect(document.activeElement).to.equal(cellAt(1));
+            expect(onScreen(cellAt(1))).to.equal(true);
+          });
+        });
+
+        it('keeps a cell being typed in when scrolling near it, and saves it when scrolling far away', async function () {
+          await withEditorStyles(() => {
+            const creator = load(['Name'], { columns: ['Name'], rows: numbered(1000) });
+            openTableEditor(creator);
+            key('Enter');
+            const input = panel().querySelector('.table-editor-input');
+            input.value = 'changed';
+            scrollTo(30 * 40);
+            expect(input.isConnected).to.equal(true);
+            scrollTo(scroller().scrollHeight);
+            expect(panel().querySelector('.table-editor-input')).to.equal(null);
+            expect(startRows(creator)[0]).to.deep.equal(['changed']);
+            expect(onScreen(cellAt(999))).to.equal(true);
+            expect(document.activeElement).to.equal(panel().querySelector('table'));
+          });
+        });
+
+        it('lets Tab reach the grid when the chosen cell is scrolled away', async function () {
+          await withEditorStyles(() => {
+            openRows(1000);
+            const grid = panel().querySelector('table');
+            expect(grid.getAttribute('tabindex')).to.equal('-1');
+            scrollTo(scroller().scrollHeight);
+            expect(grid.getAttribute('tabindex')).to.equal('0');
+            grid.focus();
+            key('ArrowDown');
+            expect(document.activeElement).to.equal(cellAt(1));
+            expect(grid.getAttribute('tabindex')).to.equal('-1');
+          });
+        });
+
+        it('keeps the scroll position when the table is drawn again', async function () {
+          await withEditorStyles(async () => {
+            const creator = load(['Name'], { columns: ['Name'], rows: numbered(1000) });
+            openTableEditor(creator);
+            scrollTo(scroller().scrollHeight / 2);
+            const top = scroller().scrollTop;
+            setStartCell(creator, 0, 0, 'renamed');
+            await settle();
+            expect(scroller().scrollTop).to.equal(top);
+            const shown = [...panel().querySelectorAll('td[data-row]')].filter(onScreen);
+            expect(shown.length).to.be.above(0);
+            expect(Number(shown[0].dataset.row)).to.be.above(400);
+          });
+        });
+
+        it('shows the selection on rows drawn while scrolling', async function () {
+          await withEditorStyles(() => {
+            openRows(1000);
+            key('End', { ctrlKey: true, shiftKey: true });
+            scrollTo(scroller().scrollHeight / 2);
+            const shown = panel().querySelector('td[data-row]:not([data-row="0"])');
+            const middle = Number(shown.dataset.row);
+            expect(middle).to.be.above(400);
+            expect(cellAt(middle).getAttribute('aria-selected')).to.equal('true');
+          });
+        });
+
+        it('scrolls through a running table too tall to draw at full height', async function () {
+          this.timeout(20000);
+          const creator = load(['Name']);
+          flock.createTable('Shop', ['Name'], numbered(400000));
+          await withEditorStyles(() => {
+            openTableView(creator);
+            expect(drawn()).to.be.below(60);
+            expect(scroller().scrollHeight).to.be.below(10_100_000);
+            scrollTo(scroller().scrollHeight);
+            expect(cellAt(399999).textContent).to.equal('item 400000');
+            expect(onScreen(cellAt(399999))).to.equal(true);
+            scrollTo(scroller().scrollHeight / 2);
+            const middle = Number(panel().querySelector('td[data-row]').dataset.row);
+            expect(middle).to.be.within(190000, 210000);
+            key('Home', { ctrlKey: true });
+            key('ArrowDown');
+            expect(document.activeElement).to.equal(cellAt(0));
+            expect(onScreen(cellAt(0))).to.equal(true);
+            key('End', { ctrlKey: true });
+            expect(document.activeElement).to.equal(cellAt(399999));
+            expect(onScreen(cellAt(399999))).to.equal(true);
+          });
+        });
+
+        it('gives every kind of cell the same row height', async function () {
+          const types = {
+            Text: { type: 'text' },
+            Count: { type: 'number' },
+            Done: { type: 'checkbox' },
+            Face: { type: 'emoji' },
+            Paint: { type: 'color' },
+            Look: { type: 'material' },
+            Votes: { type: 'number', format: 'tally' },
+            When: { type: 'date' },
+          };
+          const columns = Object.keys(types);
+          const values = ['word', 'oops', true, '😀', '#ff0000', 'bricks', 5, '2026-12-12'];
+          const rows = [
+            columns.map(() => ''),
+            ...values.map((value, i) => columns.map((_, c) => (c === i ? value : ''))),
+          ];
+          await withEditorStyles(() => {
+            openTableEditor(load(columns, { columns, rows, types }));
+            const heights = [...panel().querySelectorAll('tbody tr[role="row"]')].map(
+              (row) => row.getBoundingClientRect().height
+            );
+            expect(heights).to.have.length(rows.length);
+            for (const height of heights) expect(height).to.be.closeTo(heights[0], 0.01);
+          });
+        });
+      });
+
       it('shows a tally as a number when its marks would not fit the column', function () {
         const creator = load(['Votes'], {
           columns: ['Votes'],
@@ -3928,6 +4107,29 @@ export function runTablesTests(flock) {
           expect(cell(0).querySelector('.table-editor-tally')).to.not.equal(null);
           expect(cell(1).querySelector('.table-editor-tally')).to.equal(null);
           expect(cell(1).textContent).to.equal('80');
+        } finally {
+          panel.hidden = true;
+        }
+      });
+
+      it('ticks a checkbox cell with a mouse click', async function () {
+        const creator = load(['Done'], {
+          columns: ['Done'],
+          rows: [[false]],
+          types: { Done: { type: 'checkbox' } },
+        });
+        openTableEditor(creator);
+        const panel = document.querySelector('.table-editor');
+        const cell = panel.querySelector('td[data-row="0"][data-column="0"]');
+        const press = (type) =>
+          cell.dispatchEvent(
+            new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse' })
+          );
+        try {
+          press('pointerdown');
+          press('pointerup');
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          expect(startRows(creator)).to.deep.equal([[true]]);
         } finally {
           panel.hidden = true;
         }

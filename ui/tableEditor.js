@@ -73,6 +73,10 @@ const COLUMN_WIDTHS = TABLE_COLUMN_MAX_WIDTHS_EM;
 const CELL_EDGES = 17;
 const GRID_FONT = 14;
 const MIN_COLUMN = 2.5 * GRID_FONT;
+const ROW_HEIGHT = 30.4;
+const OVERSCAN = 10;
+const KEEP_ROWS = 200;
+const MAX_BODY_HEIGHT = 10_000_000;
 
 function columnWidth(spec) {
   if (isTally(spec)) return COLUMN_WIDTHS.tally;
@@ -273,6 +277,7 @@ class TableEditor {
       role: 'grid',
       'aria-labelledby': 'tableEditorTitle',
       'aria-describedby': 'tableEditorHint',
+      tabindex: '-1',
     });
     this.selectHandle = h('div', {
       class: 'table-editor-select-handle',
@@ -331,7 +336,14 @@ class TableEditor {
     this.grid.addEventListener('pointerdown', (event) => this.onGridPointerDown(event));
     this.grid.addEventListener('pointerup', (event) => this.onGridPointerUp(event));
     this.selectHandle.addEventListener('pointerdown', (event) => this.onSelectHandleDown(event));
-    this.scroller.addEventListener('scroll', () => this.placeSelectHandle(), { passive: true });
+    this.scroller.addEventListener(
+      'scroll',
+      () => {
+        this.syncRows();
+        this.placeSelectHandle();
+      },
+      { passive: true }
+    );
     this.container.addEventListener('copy', (event) => this.onCopy(event));
     this.container.addEventListener('cut', (event) => this.onCopy(event, true));
     this.container.addEventListener('paste', (event) => this.onPaste(event));
@@ -519,7 +531,51 @@ class TableEditor {
     if (panelFocus?.isConnected) panelFocus.focus();
     this.remounting = false;
     this.updateButtons();
-    if (hadFocus && !panelFocus) this.focusActive();
+    if (hadFocus && !panelFocus) this.refocus();
+  }
+
+  refocus() {
+    const cell = this.cellAt(this.active.row, this.active.column);
+    if (cell) cell.focus({ preventScroll: true });
+    else if (this.columns.length) this.grid.focus({ preventScroll: true });
+    else this.focusActive();
+  }
+
+  gridCell(tag, role, row, column, text) {
+    return h(
+      tag,
+      {
+        role,
+        tabindex: row === this.active.row && column === this.active.column ? '0' : '-1',
+        'data-row': row,
+        'data-column': column,
+        'aria-colindex': column + 2,
+      },
+      text
+    );
+  }
+
+  bodyRow(r) {
+    return h(
+      'tr',
+      { role: 'row', 'aria-rowindex': r + this.headerRows() + 1 },
+      this.gridCell('th', 'rowheader', r, -1, String(r + 1)),
+      this.rows[r].map((value, c) =>
+        this.decorate(this.gridCell('td', 'gridcell', r, c, ''), r, c, value)
+      )
+    );
+  }
+
+  spacer() {
+    const filler = h('td', { colspan: this.columns.length + 1 });
+    return [
+      h(
+        'tr',
+        { class: 'table-editor-spacer', role: 'presentation', 'aria-hidden': 'true' },
+        filler
+      ),
+      filler,
+    ];
   }
 
   buildGrid(previous) {
@@ -527,18 +583,7 @@ class TableEditor {
     const headerRows = this.headerRows();
     this.grid.setAttribute('aria-rowcount', String(this.rows.length + headerRows));
     this.grid.setAttribute('aria-colcount', String(columnCount + 1));
-    const cell = (tag, role, row, column, text) =>
-      h(
-        tag,
-        {
-          role,
-          tabindex: row === this.active.row && column === this.active.column ? '0' : '-1',
-          'data-row': row,
-          'data-column': column,
-          'aria-colindex': column + 2,
-        },
-        text
-      );
+    const cell = (tag, role, row, column, text) => this.gridCell(tag, role, row, column, text);
     const corner = (label, text) =>
       h(
         'th',
@@ -577,14 +622,6 @@ class TableEditor {
         return element;
       })
     );
-    const body = this.rows.map((values, r) =>
-      h(
-        'tr',
-        { role: 'row', 'aria-rowindex': r + headerRows + 1 },
-        cell('th', 'rowheader', r, -1, String(r + 1)),
-        values.map((value, c) => this.decorate(cell('td', 'gridcell', r, c, ''), r, c, value))
-      )
-    );
     const config =
       this.panel &&
       h(
@@ -603,7 +640,17 @@ class TableEditor {
       );
     const head = config ? [letters, names, config] : [letters, names];
     this.cols = [h('col'), ...this.columns.map(() => h('col'))];
-    this.grid.append(h('colgroup', {}, this.cols), h('thead', {}, head), h('tbody', {}, body));
+    const [topRow, topFiller] = this.spacer();
+    const [bottomRow, bottomFiller] = this.spacer();
+    this.fillers = { top: topFiller, bottom: bottomFiller };
+    this.rowElements = new Map();
+    this.shown = { start: 0, end: 0 };
+    this.body = h('tbody', {}, topRow, bottomRow);
+    this.grid.append(h('colgroup', {}, this.cols), h('thead', {}, head), this.body);
+    if (this.columnWidths?.length === columnCount) this.applyColumnWidths();
+    const fullHeight = this.rows.length * (this.rowHeight ?? ROW_HEIGHT);
+    bottomFiller.style.height = `${Math.min(fullHeight, MAX_BODY_HEIGHT)}px`;
+    this.syncRows();
     const layout = JSON.stringify([this.block?.id, this.view, this.columns, this.specs]);
     if (layout === this.layout) this.refitChangedColumns(previous);
     else this.fitColumns();
@@ -616,19 +663,13 @@ class TableEditor {
   }
 
   refitChangedColumns(previous) {
-    const before = this.columns.map((_, c) => new Set(previous?.map((row) => row[c])));
-    const body = this.grid.tBodies[0].rows;
-    const changed = new Map();
-    this.rows.forEach((row, r) =>
-      row.forEach((value, c) => {
-        if (previous?.[r]?.[c] === value) return;
-        if (!changed.has(c)) changed.set(c, []);
-        if (!before[c].has(value)) changed.get(c).push(body[r]);
-      })
-    );
+    const changed = new Set();
     if ((previous?.length ?? 0) > this.rows.length) {
-      this.columns.forEach((_, c) => {
-        if (!changed.has(c)) changed.set(c, []);
+      this.columns.forEach((_, c) => changed.add(c));
+    }
+    for (const r of this.rowElements.keys()) {
+      this.rows[r].forEach((value, c) => {
+        if (previous?.[r]?.[c] !== value) changed.add(c);
       });
     }
     if (changed.size) this.fitColumns(changed);
@@ -644,8 +685,7 @@ class TableEditor {
     const visible = this.visibleRows();
     this.columnWidths = limits.map((limit, c) => {
       if (!fitting(c)) return this.columnWidths[c];
-      const rows = [...visible, ...(only?.get(c) ?? [])];
-      const cells = [this.cellAt(NAME_ROW, c), ...rows.map((row) => row.cells[c + 1])];
+      const cells = [this.cellAt(NAME_ROW, c), ...visible.map((row) => row.cells[c + 1])];
       const natural = Math.max(0, ...cells.map((cell) => cell?.scrollWidth ?? 0)) + 2;
       return clamp(natural, MIN_COLUMN, limit);
     });
@@ -653,13 +693,95 @@ class TableEditor {
   }
 
   visibleRows() {
-    const rows = this.grid.tBodies[0]?.rows ?? [];
-    const height = rows[0]?.getBoundingClientRect().height;
-    if (!height) return [];
-    const top = this.scroller.scrollTop - this.grid.offsetTop - rows[0].offsetTop;
-    const first = Math.floor((top + this.grid.tHead.offsetHeight) / height);
-    const last = Math.ceil((top + this.scroller.clientHeight) / height);
-    return Array.from(rows).slice(Math.max(0, first), Math.max(0, last));
+    if (!this.rowElements) return [];
+    const { first, last } = this.scrollPlace();
+    return span(first, last)
+      .map((r) => this.rowElements.get(r))
+      .filter(Boolean);
+  }
+
+  scrollPlace() {
+    const height = this.rowHeight ?? ROW_HEIGHT;
+    const count = this.rows.length;
+    const full = count * height;
+    const body = Math.min(full, MAX_BODY_HEIGHT);
+    const shown = Math.min(this.scroller.clientHeight, window.innerHeight);
+    const view = Math.max(height, shown - (this.grid.tHead?.offsetHeight ?? 0));
+    const scale = full > body ? (body - view) / (full - view) : 1;
+    const top = Math.max(0, this.scroller.scrollTop - this.grid.offsetTop);
+    const virtual = top / scale;
+    const first = clamp(Math.floor(virtual / height), 0, Math.max(0, count - 1));
+    const last = clamp(Math.ceil((virtual + view) / height) - 1, first, Math.max(0, count - 1));
+    return { height, count, body, view, scale, top, virtual, first, last };
+  }
+
+  syncRows({ force = false, measuring = true } = {}) {
+    if (!this.rowElements || this.container.hidden) return;
+    const place = this.scrollPlace();
+    const { height, count, body, scale, top, virtual, first, last } = place;
+    const low = clamp(Math.ceil((virtual - top) / height - 1e-6), 0, count);
+    const high = clamp(Math.floor((body - top + virtual) / height + 1e-6), low, count);
+    const { start: was, end: wasEnd } = this.shown;
+    const covered = was <= Math.max(first, low) && wasEnd >= Math.min(last + 1, high);
+    if (scale === 1 && covered && wasEnd > was && !force) return;
+    let start = clamp(first - OVERSCAN, low, high);
+    let end = clamp(last + 1 + OVERSCAN, start, high);
+    for (const keep of [this.active.row, this.editing?.row]) {
+      if (keep === undefined || keep < low || keep >= high) continue;
+      if (keep < start && start - keep <= KEEP_ROWS) start = keep;
+      if (keep >= end && keep - end < KEEP_ROWS) end = keep + 1;
+    }
+    const editingRow = this.editing?.row;
+    if (editingRow >= 0 && (editingRow < start || editingRow >= end)) {
+      this.finishEdit(true);
+      return;
+    }
+    const focused = this.body.contains(document.activeElement);
+    for (const [r, element] of this.rowElements) {
+      if (r >= start && r < end) continue;
+      element.remove();
+      this.rowElements.delete(r);
+    }
+    const overlap = this.rowElements.size > 0;
+    const keptStart = overlap ? Math.max(was, start) : end;
+    const keptEnd = overlap ? Math.min(wasEnd, end) : end;
+    const add = (r, before) => {
+      const element = this.bodyRow(r);
+      this.rowElements.set(r, element);
+      before.before(element);
+    };
+    const ending = this.fillers.bottom.parentElement;
+    const firstKept = this.rowElements.get(keptStart) ?? ending;
+    for (let r = start; r < keptStart; r += 1) add(r, firstKept);
+    for (let r = keptEnd; r < end; r += 1) add(r, ending);
+    this.shown = { start, end };
+    const above = top + start * height - virtual;
+    this.fillers.top.style.height = `${above}px`;
+    this.fillers.bottom.style.height = `${Math.max(0, body - above - (end - start) * height)}px`;
+    const measured = this.rowElements.get(start)?.getBoundingClientRect().height;
+    if (measuring && measured && Math.abs(measured - height) > 0.01) {
+      this.rowHeight = measured;
+      this.syncRows({ force: true, measuring: false });
+      return;
+    }
+    if (focused && !this.body.contains(document.activeElement)) {
+      this.grid.focus({ preventScroll: true });
+    }
+    const activeCell = this.cellAt(this.active.row, this.active.column);
+    if (document.activeElement === this.grid) activeCell?.focus({ preventScroll: true });
+    this.grid.setAttribute('tabindex', activeCell ? '-1' : '0');
+    this.showSelection();
+  }
+
+  revealRow(row) {
+    if (row < 0 || !this.rowElements || row >= this.rows.length) return;
+    const { height, view, scale, virtual } = this.scrollPlace();
+    const top = row * height;
+    let next = virtual;
+    if (top < virtual) next = top;
+    else if (top + height > virtual + view) next = top + height - view;
+    if (next !== virtual) this.scroller.scrollTop = next * scale + this.grid.offsetTop;
+    this.syncRows();
   }
 
   applyColumnWidths() {
@@ -754,19 +876,23 @@ class TableEditor {
     }
     const { row, column } = this.active;
     const { kind, top, bottom, left, right } = this.selection();
-    const bodyRow = (r) =>
-      r === NAME_ROW ? this.grid.tHead?.rows[1] : this.grid.tBodies[0]?.rows[r];
+    const bodyRow = (r) => (r === NAME_ROW ? this.grid.tHead?.rows[1] : this.rowElements?.get(r));
+    const { start, end } = this.shown ?? { start: 0, end: 0 };
+    const shownRows = (from, to) => [
+      ...(from <= NAME_ROW && to >= NAME_ROW ? [NAME_ROW] : []),
+      ...span(Math.max(from, start, 0), Math.min(to, end - 1)),
+    ];
     const selected =
       row === LETTER_ROW && column < 0
         ? this.grid.querySelectorAll('tbody td[data-row]')
         : column < 0
-          ? span(top, bottom).map(bodyRow)
+          ? shownRows(top, bottom).map(bodyRow)
           : row === LETTER_ROW
             ? span(left, right).flatMap((c) => [
                 ...this.grid.querySelectorAll(`[data-column="${c}"]`),
               ])
             : kind === 'cells'
-              ? span(top, bottom).flatMap((r) =>
+              ? shownRows(top, bottom).flatMap((r) =>
                   span(left, right).map((c) => bodyRow(r)?.cells[c + 1])
                 )
               : [];
@@ -880,6 +1006,7 @@ class TableEditor {
   }
 
   focusActive() {
+    this.revealRow(this.active.row);
     const cell = this.cellAt(this.active.row, this.active.column);
     if (cell) {
       cell.focus();
@@ -1358,10 +1485,7 @@ class TableEditor {
     return true;
   }
 
-  startSelect(
-    event,
-    { handle = this.cellAt(this.active.row, this.active.column), anchor = { ...this.active } } = {}
-  ) {
+  startSelect(event, { handle = this.grid, anchor = { ...this.active } } = {}) {
     const { pointerId, clientX: startX, clientY: startY } = event;
     let x = startX;
     let y = startY;
@@ -1372,7 +1496,7 @@ class TableEditor {
       const grid = this.grid.getBoundingClientRect();
       const innerTop = box.top + scroller.clientTop;
       const innerLeft = box.left + scroller.clientLeft;
-      const rowHeader = this.grid.tBodies[0]?.rows[0]?.cells[0];
+      const rowHeader = this.body?.querySelector('th');
       const top = Math.max(innerTop, this.grid.tHead.rows[0].getBoundingClientRect().bottom);
       const left = Math.max(innerLeft, rowHeader?.getBoundingClientRect().right ?? grid.left);
       const bottom = Math.min(innerTop + scroller.clientHeight, grid.bottom);
@@ -1446,7 +1570,7 @@ class TableEditor {
   onGridPointerUp(event) {
     const pressed = this.pressed;
     this.pressed = null;
-    if (!pressed || event.button !== 0 || this.drag) return;
+    if (!pressed || event.button !== 0) return;
     setTimeout(() => {
       if (this.editing || this.panel || this.container.hidden || this.anchor) return;
       if (pressed.row !== this.active.row || pressed.column !== this.active.column) return;
@@ -1457,6 +1581,7 @@ class TableEditor {
   startEdit(initial) {
     if (this.view) return;
     const { row, column } = this.active;
+    this.revealRow(row);
     const cell = this.cellAt(row, column);
     if (!cell || column < 0) return;
     if (this.anchor) {
@@ -2122,7 +2247,7 @@ class TableEditor {
 
   startDrag(event) {
     if (this.view) return;
-    const handle = this.cellAt(this.active.row, this.active.column);
+    const handle = this.grid;
     const axis = this.active.column < 0 ? 'row' : 'column';
     const from = axis === 'row' ? this.active.row : this.active.column;
     const record = axis === 'row' ? this.record(from) : null;
@@ -2133,8 +2258,10 @@ class TableEditor {
     let frame = 0;
     const items = () =>
       axis === 'row'
-        ? [...this.grid.querySelectorAll('tbody tr')]
-        : [...this.grid.querySelectorAll(`[data-row="${LETTER_ROW}"]:not([data-column="-1"])`)];
+        ? [...this.rowElements].sort(([a], [b]) => a - b)
+        : [...this.grid.querySelectorAll(`[data-row="${LETTER_ROW}"]:not([data-column="-1"])`)].map(
+            (element, index) => [index, element]
+          );
     const clearMarks = () => {
       for (const marked of this.grid.querySelectorAll('[data-drop]')) {
         marked.removeAttribute('data-drop');
@@ -2142,13 +2269,15 @@ class TableEditor {
     };
     const mark = (index, side) => {
       const targets =
-        axis === 'row' ? [items()[index]] : this.grid.querySelectorAll(`[data-column="${index}"]`);
+        axis === 'row'
+          ? [this.rowElements.get(index)]
+          : this.grid.querySelectorAll(`[data-column="${index}"]`);
       for (const target of targets) target?.setAttribute('data-drop', `${axis}-${side}`);
     };
     const update = () => {
       const list = items();
-      let next = list.length;
-      for (const [index, item] of list.entries()) {
+      let next = list.length ? list[list.length - 1][0] + 1 : 0;
+      for (const [index, item] of list) {
         const rect = item.getBoundingClientRect();
         const middle = axis === 'row' ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
         if (position < middle) {
@@ -2159,8 +2288,9 @@ class TableEditor {
       gap = next === from || next === from + 1 ? null : next;
       clearMarks();
       if (gap === null) return;
-      if (gap < list.length) mark(gap, 'before');
-      else mark(list.length - 1, 'after');
+      const marked = list.some(([index]) => index === gap);
+      if (marked) mark(gap, 'before');
+      else mark(gap - 1, 'after');
     };
     const scroll = () => {
       if (this.autoScroll(axis, position)) update();
@@ -2171,6 +2301,7 @@ class TableEditor {
       if (!dragging) {
         if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 5) return;
         dragging = true;
+        this.pressed = null;
         this.grid.classList.add('table-editor-dragging');
         frame = requestAnimationFrame(scroll);
       }

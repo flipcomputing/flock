@@ -91,6 +91,7 @@
   min-height: 7.5em;
   max-height: min(50vh, 400px);
   overflow: auto;
+  overflow-anchor: none;
   padding-bottom: 12px;
   border: 1px solid var(--color-border);
   border-radius: 4px;
@@ -164,6 +165,12 @@
   border-right: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg);
+}
+
+.table-editor-grid .table-editor-spacer td {
+  height: 0;
+  padding: 0;
+  border: 0;
 }
 
 .table-editor-grid thead {
@@ -607,6 +614,7 @@ body.color-picker-open .table-editor-grid tbody [data-type='color'] * {
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
   font-size: 18px;
   line-height: 1;
+  height: 22.4px;
 }
 
 .table-editor-grid td .table-editor-material {
