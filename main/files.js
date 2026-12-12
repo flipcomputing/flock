@@ -575,7 +575,7 @@ export async function exportCode(workspace) {
     }
 
     const json = serializeProject(ws);
-    const jsonString = JSON.stringify(json, null, 2);
+    const jsonString = JSON.stringify(json);
 
     // Custom MIME type for Flock project files
     const FLOCK_MIME = 'application/vnd.flock+json';
@@ -649,7 +649,7 @@ export async function autoSaveToFile(workspace) {
     if (!ws || !ws.getAllBlocks) return;
 
     const json = serializeProject(ws);
-    const jsonString = JSON.stringify(json, null, 2);
+    const jsonString = JSON.stringify(json);
     const writable = await currentFileHandle.createWritable();
     await writable.write(jsonString);
     await writable.close();

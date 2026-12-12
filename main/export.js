@@ -31,8 +31,7 @@ async function exportBlockSnippet(block) {
     // Save the block and its children to a JSON object
     const blockJson = saveBlockForExport(block);
 
-    // Convert the JSON object to a pretty-printed JSON string
-    const jsonString = JSON.stringify(blockJson, null, 2);
+    const jsonString = JSON.stringify(blockJson);
 
     // Custom extension + MIME for Flock snippets
     const FLOCK_SNIP_EXT = '.fsnip';
