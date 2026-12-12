@@ -146,6 +146,7 @@
 }
 
 .table-editor-grid {
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 14px;
@@ -153,8 +154,6 @@
 
 .table-editor-grid th,
 .table-editor-grid td {
-  min-width: 4em;
-  max-width: 16em;
   height: 1.6em;
   padding: 4px 8px;
   overflow: hidden;
@@ -181,7 +180,6 @@
 .table-editor-grid tbody th {
   position: sticky;
   left: 0;
-  min-width: 2.5em;
   font-weight: normal;
   text-align: right;
   background: var(--table-editor-header-bg);

@@ -3802,6 +3802,137 @@ export function runTablesTests(flock) {
         expect(startRows(creator)).to.deep.equal([['true'], ['false'], ['false']]);
       });
 
+      const withEditorStyles = async (test) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = '/ui/tableEditor.css';
+        const loaded = new Promise((resolve) => link.addEventListener('load', resolve));
+        document.head.append(link);
+        await loaded;
+        try {
+          await test();
+        } finally {
+          link.remove();
+        }
+      };
+
+      it('fits columns to the values on screen, up to a width for each type', async function () {
+        const columns = ['Name', 'Note', 'Done', 'Count'];
+        const types = {
+          Name: { type: 'text' },
+          Done: { type: 'checkbox' },
+          Count: { type: 'number' },
+        };
+        const panel = () => document.querySelector('.table-editor');
+        const widths = () =>
+          [...panel().querySelectorAll('tbody tr:first-child > td')].map(
+            (cell) => cell.getBoundingClientRect().width
+          );
+        await withEditorStyles(() => {
+          openTableEditor(load(columns, { columns, rows: [['a', 'b', true, 1]], types }));
+          const [shortText, shortNote, shortDone, shortCount] = widths();
+          const long = 'word '.repeat(200);
+          openTableEditor(
+            load(columns, { columns, rows: [[long, long, true, 12345678901234]], types })
+          );
+          const [text, note, done, count] = widths();
+          expect(shortText).to.be.below(text);
+          expect(shortNote).to.be.below(note);
+          expect(shortCount).to.be.below(count);
+          expect(text).to.be.closeTo(12 * 14, 1);
+          expect(note).to.be.closeTo(9 * 14, 1);
+          expect(count).to.be.closeTo(7 * 14, 1);
+          expect(done).to.equal(shortDone);
+          expect(done).to.be.below(count);
+          panel().hidden = true;
+        });
+      });
+
+      it('keeps column widths while scrolling, and fits them again when the panel is resized', async function () {
+        const rows = Array.from({ length: 200 }, () => ['a']);
+        rows.push(['a much longer name than the others']);
+        const panel = document.querySelector('.table-editor');
+        const scroller = panel.querySelector('.table-editor-scroll');
+        const width = () => panel.querySelector('td[data-row="0"]').getBoundingClientRect().width;
+        await withEditorStyles(async () => {
+          openTableEditor(load(['Name'], { columns: ['Name'], rows }));
+          const before = width();
+          scroller.scrollTop = scroller.scrollHeight;
+          scroller.dispatchEvent(new Event('scroll'));
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          expect(width()).to.equal(before);
+          panel
+            .querySelector('.table-editor-resize')
+            .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+          expect(width()).to.be.above(before);
+          panel.hidden = true;
+        });
+      });
+
+      it('fits a column again when an edit is confirmed, up to the width for its type', async function () {
+        const creator = load(['Name'], {
+          columns: ['Name'],
+          rows: [['a'], ['b']],
+          types: { Name: { type: 'text' } },
+        });
+        const panel = document.querySelector('.table-editor');
+        const width = () => panel.querySelector('td[data-row="0"]').getBoundingClientRect().width;
+        const key = (target, keyName) =>
+          target.dispatchEvent(new KeyboardEvent('keydown', { key: keyName, bubbles: true }));
+        const change = async (value) => {
+          key(document.activeElement, 'Enter');
+          panel.querySelector('.table-editor-input').value = value;
+          key(panel.querySelector('.table-editor-input'), 'Enter');
+          await settle();
+          key(document.activeElement, 'ArrowUp');
+        };
+        await withEditorStyles(async () => {
+          openTableEditor(creator);
+          const before = width();
+          await change('a longer name');
+          const grown = width();
+          expect(grown).to.be.above(before);
+          expect(grown).to.be.below(12 * 14);
+          await change('word '.repeat(100));
+          expect(width()).to.be.closeTo(12 * 14, 1);
+          await change('a');
+          expect(width()).to.be.closeTo(before, 1);
+          panel.hidden = true;
+        });
+      });
+
+      it('fits a column again when the row with its widest value is deleted', async function () {
+        const creator = load(['Name'], { columns: ['Name'], rows: [['a'], ['a longer name']] });
+        const panel = document.querySelector('.table-editor');
+        const width = () => panel.querySelector('td[data-row="0"]').getBoundingClientRect().width;
+        await withEditorStyles(async () => {
+          openTableEditor(creator);
+          const before = width();
+          deleteStartRow(creator, 1);
+          await settle();
+          expect(width()).to.be.below(before);
+          panel.hidden = true;
+        });
+      });
+
+      it('shows a tally as a number when its marks would not fit the column', function () {
+        const creator = load(['Votes'], {
+          columns: ['Votes'],
+          rows: [[3], [80]],
+          types: { Votes: { type: 'number', format: 'tally' } },
+        });
+        openTableEditor(creator);
+        const panel = document.querySelector('.table-editor');
+        const cell = (row) => panel.querySelector(`td[data-row="${row}"][data-column="0"]`);
+        try {
+          expect(cell(0).querySelector('.table-editor-tally')).to.not.equal(null);
+          expect(cell(1).querySelector('.table-editor-tally')).to.equal(null);
+          expect(cell(1).textContent).to.equal('80');
+        } finally {
+          panel.hidden = true;
+        }
+      });
+
       it('ticks checkbox cells with a click, Space, Enter and typed letters', async function () {
         const creator = load(['Done'], {
           columns: ['Done'],

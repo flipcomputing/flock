@@ -473,6 +473,23 @@ export const materialNames = [
 
 export const TEXTURE_TILE_SIZE = 4;
 
+export const TABLE_COLUMN_MAX_WIDTHS_EM = Object.freeze({
+  any: 9,
+  text: 12,
+  number: 7,
+  unit: 9,
+  money: 8,
+  date: 7.5,
+  time: 6,
+  datetime: 11,
+  category: 9,
+  color: 7,
+  emoji: 3.5,
+  checkbox: 3.5,
+  material: 10,
+  tally: 9,
+});
+
 export const NUMBER_RANGES = Object.freeze({
   unit: Object.freeze({ min: 0, max: 1, step: 0.05 }),
   soundSpeed: Object.freeze({ min: 0.1, max: 3, step: 0.1 }),

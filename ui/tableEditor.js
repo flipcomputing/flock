@@ -16,7 +16,8 @@ import {
 import { cellText, colourRgb, textColourOn } from './tableCellText.js';
 import { createEmojiPicker } from './emojiPicker.js';
 import { openMaterialPicker } from './materialPicker.js';
-import { isTally, tallyCount, tallySvg } from './tallyMarks.js';
+import { isTally, tallyCount, tallyStrokes, tallySvg } from './tallyMarks.js';
+import { TABLE_COLUMN_MAX_WIDTHS_EM } from '../config.js';
 import { checkboxSvg, isCheckbox } from './checkboxMarks.js';
 import { saveBlob } from '../main/saveFile.js';
 import { holdAutosave } from '../main/autosaveHold.js';
@@ -68,6 +69,18 @@ const MIN_WIDTH = 280;
 const MIN_HEIGHT = 320;
 const RESIZE_STEP = 20;
 const HEADER_ROWS = 2;
+const COLUMN_WIDTHS = TABLE_COLUMN_MAX_WIDTHS_EM;
+const CELL_EDGES = 17;
+const GRID_FONT = 14;
+const MIN_COLUMN = 2.5 * GRID_FONT;
+
+function columnWidth(spec) {
+  if (isTally(spec)) return COLUMN_WIDTHS.tally;
+  if (spec?.type === 'number' && spec.unit) return COLUMN_WIDTHS.unit;
+  return COLUMN_WIDTHS[spec?.type] ?? COLUMN_WIDTHS.any;
+}
+
+const rowNumberWidth = (rows) => Math.max(3, String(rows).length) * 0.6 + 1.5;
 
 const ICONS = {
   addRow: [
@@ -409,6 +422,7 @@ class TableEditor {
     this.storedFrame = 0;
     this.workspace = null;
     this.block = null;
+    this.layout = null;
     if (restoreFocus && block && !block.isDeadOrDying()) focusBlockButton(block);
   }
 
@@ -463,6 +477,7 @@ class TableEditor {
     const hadFocus = this.grid.contains(document.activeElement);
     this.title.textContent = this.tableName();
     const { columns, specs, rows } = this.data();
+    const previous = this.rows;
     this.columns = columns ?? [];
     this.specs = specs;
     this.rows = rows;
@@ -500,14 +515,14 @@ class TableEditor {
     const panelFocus = this.panel?.owns(document.activeElement) ? document.activeElement : null;
     this.remounting = true;
     this.grid.replaceChildren();
-    if (hasColumns) this.buildGrid();
+    if (hasColumns) this.buildGrid(previous);
     if (panelFocus?.isConnected) panelFocus.focus();
     this.remounting = false;
     this.updateButtons();
     if (hadFocus && !panelFocus) this.focusActive();
   }
 
-  buildGrid() {
+  buildGrid(previous) {
     const columnCount = this.columns.length;
     const headerRows = this.headerRows();
     this.grid.setAttribute('aria-rowcount', String(this.rows.length + headerRows));
@@ -587,8 +602,72 @@ class TableEditor {
         )
       );
     const head = config ? [letters, names, config] : [letters, names];
-    this.grid.append(h('thead', {}, head), h('tbody', {}, body));
+    this.cols = [h('col'), ...this.columns.map(() => h('col'))];
+    this.grid.append(h('colgroup', {}, this.cols), h('thead', {}, head), h('tbody', {}, body));
+    const layout = JSON.stringify([this.block?.id, this.view, this.columns, this.specs]);
+    if (layout === this.layout) this.refitChangedColumns(previous);
+    else this.fitColumns();
+    this.layout = layout;
     this.showSelection();
+  }
+
+  columnLimits() {
+    return this.columns.map((_, c) => columnWidth(this.specs[c]) * GRID_FONT);
+  }
+
+  refitChangedColumns(previous) {
+    const before = this.columns.map((_, c) => new Set(previous?.map((row) => row[c])));
+    const body = this.grid.tBodies[0].rows;
+    const changed = new Map();
+    this.rows.forEach((row, r) =>
+      row.forEach((value, c) => {
+        if (previous?.[r]?.[c] === value) return;
+        if (!changed.has(c)) changed.set(c, []);
+        if (!before[c].has(value)) changed.get(c).push(body[r]);
+      })
+    );
+    if ((previous?.length ?? 0) > this.rows.length) {
+      this.columns.forEach((_, c) => {
+        if (!changed.has(c)) changed.set(c, []);
+      });
+    }
+    if (changed.size) this.fitColumns(changed);
+    else this.applyColumnWidths();
+  }
+
+  fitColumns(only = null) {
+    if (!this.columns.length || !this.cols) return;
+    const limits = this.columnLimits();
+    const fitting = (c) => !only || only.has(c);
+    this.columnWidths = limits.map((_, c) => (fitting(c) ? MIN_COLUMN : this.columnWidths[c]));
+    this.applyColumnWidths();
+    const visible = this.visibleRows();
+    this.columnWidths = limits.map((limit, c) => {
+      if (!fitting(c)) return this.columnWidths[c];
+      const rows = [...visible, ...(only?.get(c) ?? [])];
+      const cells = [this.cellAt(NAME_ROW, c), ...rows.map((row) => row.cells[c + 1])];
+      const natural = Math.max(0, ...cells.map((cell) => cell?.scrollWidth ?? 0)) + 2;
+      return clamp(natural, MIN_COLUMN, limit);
+    });
+    this.applyColumnWidths();
+  }
+
+  visibleRows() {
+    const rows = this.grid.tBodies[0]?.rows ?? [];
+    const height = rows[0]?.getBoundingClientRect().height;
+    if (!height) return [];
+    const top = this.scroller.scrollTop - this.grid.offsetTop - rows[0].offsetTop;
+    const first = Math.floor((top + this.grid.tHead.offsetHeight) / height);
+    const last = Math.ceil((top + this.scroller.clientHeight) / height);
+    return Array.from(rows).slice(Math.max(0, first), Math.max(0, last));
+  }
+
+  applyColumnWidths() {
+    const widths = [rowNumberWidth(this.rows.length) * GRID_FONT, ...this.columnWidths];
+    this.cols.forEach((col, i) => {
+      col.style.width = `${widths[i]}px`;
+    });
+    this.grid.style.width = `${widths.reduce((sum, width) => sum + width, 0)}px`;
   }
 
   redecorate(element, row, column, value) {
@@ -630,7 +709,9 @@ class TableEditor {
         })
       );
     }
-    const tally = isTally(spec) ? tallyCount(value) : null;
+    const count = isTally(spec) ? tallyCount(value) : null;
+    const room = COLUMN_WIDTHS.tally - CELL_EDGES / GRID_FONT;
+    const tally = count !== null && tallyStrokes(count).width <= room ? count : null;
     if (tally !== null) {
       element.replaceChildren(tallySvg(tally));
       element.classList.add('table-editor-tally-cell');
@@ -2169,6 +2250,7 @@ class TableEditor {
       height: clamp(Math.round(height), MIN_HEIGHT, maxHeight),
     };
     this.applySize();
+    if (!this.container.hidden) this.fitColumns();
   }
 
   applySize() {
