@@ -5719,6 +5719,10 @@ export function setGizmoManager(value) {
   }
 }
 
+export function closeColourPicker() {
+  if (colorPicker?.isOpen) colorPicker.close();
+}
+
 export function disposeGizmoManager() {
   exitGizmoState(); // Clear up gizmo state and event listeners
   exitCameraPreview();

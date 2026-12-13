@@ -24,11 +24,13 @@ import { translate } from './translation.js';
 import { isMac } from '../accessibility/keyboardui.js';
 
 let isExecuting = false;
+let queuedRun = null;
 
 const ENGINE_READY_TIMEOUT_MS = 10000;
 
 export async function executeCode(options = {}) {
   if (isExecuting) {
+    if (options.restart) queuedRun = options;
     return;
   }
 
@@ -112,9 +114,12 @@ export async function executeCode(options = {}) {
     }
 
     // Debounce so rapid re-presses of Play are ignored until the scene settles.
-    await delay(1000);
+    if (!queuedRun) await delay(1000);
   } finally {
     isExecuting = false;
+    const next = queuedRun;
+    queuedRun = null;
+    if (next) void executeCode(next);
   }
 }
 

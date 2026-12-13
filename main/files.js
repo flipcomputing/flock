@@ -25,6 +25,9 @@ import { autosaveHeld } from './autosaveHold.js';
 import { isProjectLoading } from './projectLoading.js';
 import { isFeatureEnabled } from './features.js';
 import { importTableFile } from '../ui/tableDrop.js';
+import { closeTableEditor } from '../ui/tableEditor.js';
+import { resetTables } from '../api/tables.js';
+import { closeColourPicker, disposeGizmoManager } from '../ui/gizmos.js';
 import {
   convertTableColumnInputs,
   onTableDataStored,
@@ -180,6 +183,15 @@ export function hintIfXrModeMissing(workspace) {
   }
 }
 
+function stopOldProject(workspace) {
+  flock.cancelRun?.();
+  flock.stopAllSounds?.();
+  closeTableEditor();
+  closeColourPicker();
+  disposeGizmoManager();
+  workspace.hideChaff?.();
+}
+
 export function loadWorkspaceAndExecute(
   json,
   workspace,
@@ -200,7 +212,9 @@ export function loadWorkspaceAndExecute(
     convertTableColumnInputs(validatedJson);
     renameVariableNameClashes(validatedJson);
     const unrecognised = replaceUnrecognisedBlocks(validatedJson);
+    stopOldProject(workspace);
     Blockly.serialization.workspaces.load(validatedJson, workspace);
+    resetTables();
     syncCollapsedBlockIcons(workspace);
     syncWallInputs(workspace);
     if (unrecognised > 0) {
@@ -208,7 +222,7 @@ export function loadWorkspaceAndExecute(
     }
 
     workspace.scroll(0, 0);
-    executeCallback({ focusCanvas, keepView });
+    executeCallback({ focusCanvas, keepView, restart: true });
     convertLegacyInitialTransforms(workspace);
     hintIfXrModeMissing(workspace);
   } catch (error) {

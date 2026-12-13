@@ -2582,6 +2582,10 @@ export function openTableEditor(block) {
   editor.open(block);
 }
 
+export function closeTableEditor() {
+  editor?.close();
+}
+
 export function openTableView(block) {
   editor ??= new TableEditor();
   editor.open(block, { view: true });

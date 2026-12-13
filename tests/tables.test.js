@@ -7,6 +7,7 @@ import {
   COLUMN_TYPES,
   NUMBER_FORMATS,
   columnSpec,
+  liveTable,
   numberText,
   observeTables,
   renameTable,
@@ -15,6 +16,8 @@ import {
   typedCell,
 } from '../api/tables.js';
 import { cellText } from '../ui/tableCellText.js';
+import { installTableLiveSync } from '../ui/tableLiveSync.js';
+import { loadWorkspaceAndExecute } from '../main/files.js';
 import {
   defineTableBlocks,
   installTableColumnRenames,
@@ -1518,6 +1521,29 @@ export function runTablesTests(flock) {
         const creator = loadCreator({ columns: ['n'], rows: [] });
         pasteStartCells(creator, 0, 0, table.rows);
         expect(startData(creator).rows).to.have.length(400000);
+      });
+
+      it("replaces the live tables with the loaded project's tables", async function () {
+        const stop = installTableLiveSync(workspace);
+        try {
+          flock.createTable('T', ['n'], [[1], [99]]);
+          flock.createTable('Old', ['n'], [[3]]);
+          await Promise.resolve();
+          loadWorkspaceAndExecute(
+            project({
+              ...block('table_create', { fields: { VAR: { name: 'T' } } }),
+              extraState: { columns: ['n'], rows: [[7]] },
+            }),
+            workspace,
+            () => {},
+            { keepCanvasAspect: true }
+          );
+          expect(liveTable('T').rows).to.deep.equal([[7]]);
+          expect(liveTable('Old')).to.equal(null);
+        } finally {
+          stop();
+          resetTables();
+        }
       });
     });
 

@@ -289,6 +289,7 @@ export const flockSandbox = {
     // Null while the project's code is in charge.
     let setupSource = null;
     let timeoutId;
+    const runToken = this.claimRun();
 
     try {
       const prepared = flock.prepareUserCode(code);
@@ -334,6 +335,7 @@ export const flockSandbox = {
 
       // initialise scene
       await this.initializeNewScene?.();
+      if (runToken !== this.__runToken) return;
       if (startCamera && this.defaultCamera) {
         this.defaultCamera.position.copyFrom(startCamera.position);
         this.defaultCamera.setTarget(startCamera.target);
@@ -341,8 +343,6 @@ export const flockSandbox = {
       if (this.memoryDebug) this.startMemoryMonitoring?.();
 
       // abort plumbing
-      this.__runToken = (this.__runToken || 0) + 1;
-      const runToken = this.__runToken;
       this.abortController?.abort?.();
       this.abortController = new AbortController();
       const signal = this.abortController.signal;

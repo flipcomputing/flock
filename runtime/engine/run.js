@@ -37,23 +37,31 @@ export const flockEngine = {
   _readVariable(id) {
     return this.useBlockEngine ? this._runningProgram?.readGlobal?.(id) : undefined;
   },
+  claimRun() {
+    this.__runToken = (this.__runToken || 0) + 1;
+    return this.__runToken;
+  },
+  cancelRun() {
+    this.claimRun();
+    this.abortController?.abort?.();
+  },
   async runBlocks(program, options = {}) {
     const { focusCanvas = true, startCamera = null } = options;
     const { rt } = program;
     let setupSource = 'run-setup';
     let timeoutId;
+    const runToken = this.claimRun();
 
     try {
       await flock.disposeOldScene();
       await this.initializeNewScene?.();
+      if (runToken !== this.__runToken) return;
       if (startCamera && this.defaultCamera) {
         this.defaultCamera.position.copyFrom(startCamera.position);
         this.defaultCamera.setTarget(startCamera.target);
       }
       if (this.memoryDebug) this.startMemoryMonitoring?.();
 
-      this.__runToken = (this.__runToken || 0) + 1;
-      const runToken = this.__runToken;
       this.abortController?.abort?.();
       this.abortController = new AbortController();
       const signal = this.abortController.signal;
