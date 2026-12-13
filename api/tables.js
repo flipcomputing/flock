@@ -434,6 +434,29 @@ function typedOrder(spec) {
   return compareCells;
 }
 
+export const SORT_ORDERS = ['ASCENDING', 'DESCENDING'];
+
+const isBlank = (value) => value === '' || value == null;
+
+export function columnOrder(spec, order) {
+  const compare = typedOrder(spec);
+  const direction = order === 'DESCENDING' ? -1 : 1;
+  return (a, b) => isBlank(a) - isBlank(b) || (isBlank(a) ? 0 : direction * compare(a, b));
+}
+
+export function sortRows(rows, column, spec, order) {
+  const compare = columnOrder(spec, order);
+  return rows.sort((a, b) => compare(a[column], b[column]));
+}
+
+export function rowsInOrder(rows, column, spec, order) {
+  const compare = columnOrder(spec, order);
+  for (let i = 1; i < rows.length; i++) {
+    if (compare(rows[i - 1][column], rows[i][column]) > 0) return false;
+  }
+  return true;
+}
+
 export function uniqueColumnNames(columns, onRenamed = () => {}) {
   const result = [];
   for (const column of Array.isArray(columns) ? columns : []) {
@@ -653,9 +676,7 @@ export const flockTables = {
     if (!table) return;
     const c = findColumn('sortTable', table, name, column);
     if (c === -1) return;
-    const direction = order === 'DESCENDING' ? -1 : 1;
-    const compare = typedOrder(table.specs[c]);
-    table.rows.sort((a, b) => direction * compare(a[c], b[c]));
+    sortRows(table.rows, c, table.specs[c], order);
   },
   shuffleTable(name) {
     const table = findTable('shuffleTable', name);

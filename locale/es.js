@@ -1761,6 +1761,21 @@ export default {
   table_editor_all_cleared: 'Todas las celdas vaciadas', // ai
   table_editor_column_moved: 'Columna %1 movida', // ai
   table_editor_export_csv: 'Guardar como archivo CSV', // ai
+  table_editor_sort: 'Ordenar por %1, %2', // ai
+  table_editor_sort_column: 'Ordenar por una columna', // ai
+  table_editor_sorted: 'Ordenado por %1, %2', // ai
+  table_sort_text_ascending: 'de la A a la Z', // ai
+  table_sort_text_descending: 'de la Z a la A', // ai
+  table_sort_number_ascending: 'de menor a mayor', // ai
+  table_sort_number_descending: 'de mayor a menor', // ai
+  table_sort_date_ascending: 'de más antiguo a más reciente', // ai
+  table_sort_date_descending: 'de más reciente a más antiguo', // ai
+  table_sort_list_ascending: 'orden de la lista', // ai
+  table_sort_list_descending: 'orden inverso de la lista', // ai
+  table_sort_colour_ascending: 'de rojo a morado', // ai
+  table_sort_colour_descending: 'de morado a rojo', // ai
+  table_sort_checkbox_ascending: 'sin marcar primero', // ai
+  table_sort_checkbox_descending: 'marcadas primero', // ai
   table_editor_csv_saved: 'Archivo CSV guardado', // ai
   table_editor_csv_save_failed: 'No se pudo guardar el archivo CSV', // ai
   table_csv_file_description: 'Archivo CSV', // ai

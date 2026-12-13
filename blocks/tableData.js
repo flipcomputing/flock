@@ -4,9 +4,11 @@ import {
   DECIMAL_PLACES,
   CSV_LIMITS,
   NUMBER_FORMATS,
+  SORT_ORDERS,
   blankCell,
   cellValue,
   columnSpec,
+  sortRows,
   typedCell,
   uniqueColumnNames,
 } from '../api/tables.js';
@@ -469,6 +471,15 @@ export function moveStartRow(block, index, to) {
   const current = editable(block);
   if (!current?.rows[index] || !current.rows[to]) return false;
   current.rows.splice(to, 0, current.rows.splice(index, 1)[0]);
+  inGroup(() => writeStartData(block, current.columns, current.rows));
+  return true;
+}
+
+export function sortStartRows(block, index, order) {
+  const current = editable(block);
+  const name = current.columns[index];
+  if (name === undefined || !SORT_ORDERS.includes(order)) return false;
+  sortRows(current.rows, index, columnTypeFor(block, name), order);
   inGroup(() => writeStartData(block, current.columns, current.rows));
   return true;
 }

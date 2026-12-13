@@ -5,6 +5,7 @@ import {
   DECIMAL_PLACES,
   UNIT_LENGTH,
   NUMBER_FORMATS,
+  cellNumber,
   numberText,
   liveTable,
   normaliseCheckbox,
@@ -12,6 +13,7 @@ import {
   normaliseDateTime,
   normaliseTime,
   observeTables,
+  rowsInOrder,
 } from '../api/tables.js';
 import { cellText, colourRgb, textColourOn } from './tableCellText.js';
 import { createEmojiPicker } from './emojiPicker.js';
@@ -49,6 +51,7 @@ import {
   restoreStartDataSnapshot,
   saveStartDataSnapshot,
   setStartCell,
+  sortStartRows,
   configureStartColumn,
   BASE_TYPES,
   baseTypeName,
@@ -98,6 +101,7 @@ const ICONS = {
   delete: [['path', { d: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3' }]],
   importCsv: [['path', { d: 'M12 15V4M7 9l5-5 5 5M5 20h14' }]],
   exportCsv: [['path', { d: 'M12 4v11M7 10l5 5 5-5M5 20h14' }]],
+  sort: [['path', { d: 'M7 9l5-5 5 5M7 15l5 5 5-5' }]],
   close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
 };
 
@@ -171,6 +175,23 @@ const warningIcon = () =>
   );
 
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+
+const SORT_KINDS = {
+  number: 'number',
+  money: 'number',
+  date: 'date',
+  time: 'date',
+  datetime: 'date',
+  color: 'colour',
+  checkbox: 'checkbox',
+};
+
+function sortKind(spec, cells) {
+  if (spec?.type === 'category') return spec.values.length ? 'list' : 'text';
+  if (spec?.type) return SORT_KINDS[spec.type] ?? 'text';
+  const filled = cells.filter((cell) => cell !== '');
+  return filled.length && filled.every((cell) => cellNumber(cell) !== null) ? 'number' : 'text';
+}
 
 function typeLabel(spec) {
   if (isTally(spec)) return translate('table_column_type_tally');
@@ -316,6 +337,7 @@ class TableEditor {
             button('addRow', () => this.addRow()),
             button('addColumn', () => this.addColumn()),
             button('delete', () => this.deleteSelection()),
+            button('sort', () => this.sortColumn(this.active.column, { keepFocus: true })),
             button('importCsv', () => this.importCsv()),
             button('exportCsv', () => this.exportCsv())
           )),
@@ -335,6 +357,11 @@ class TableEditor {
     this.grid.addEventListener('keydown', (event) => this.onGridKeydown(event));
     this.grid.addEventListener('pointerdown', (event) => this.onGridPointerDown(event));
     this.grid.addEventListener('pointerup', (event) => this.onGridPointerUp(event));
+    this.grid.addEventListener('pointerover', (event) => {
+      const mark = event.target.closest?.('.table-editor-sort');
+      if (!mark || this.view || mark.title) return;
+      mark.title = this.sortLabel(Number(mark.closest('[data-row]').dataset.column));
+    });
     this.selectHandle.addEventListener('pointerdown', (event) => this.onSelectHandleDown(event));
     this.scroller.addEventListener(
       'scroll',
@@ -493,6 +520,8 @@ class TableEditor {
     this.columns = columns ?? [];
     this.specs = specs;
     this.rows = rows;
+    this.sortKinds = new Map();
+    this.sortOrders = new Map();
     const hasColumns = this.columns.length > 0;
 
     this.message.hidden = hasColumns;
@@ -603,7 +632,9 @@ class TableEditor {
       'tr',
       { role: 'row', 'aria-rowindex': 1, class: 'table-editor-letters' },
       selectAll,
-      this.columns.map((_, c) => cell('th', 'columnheader', LETTER_ROW, c, columnLetter(c)))
+      this.columns.map((_, c) =>
+        cell('th', 'columnheader', LETTER_ROW, c, [columnLetter(c), this.sortMark()])
+      )
     );
     const names = h(
       'tr',
@@ -900,6 +931,12 @@ class TableEditor {
       element?.setAttribute('aria-selected', 'true');
       element?.classList.add('table-editor-selected');
     }
+    for (const letter of this.grid.tHead?.rows[0]?.cells ?? []) {
+      letter.classList.toggle(
+        'table-editor-active-column',
+        letter.dataset.column === String(column)
+      );
+    }
     const cell = row >= 0 && column >= 0 ? this.cellAt(row, column) : null;
     this.showProblem(cell?.getAttribute('aria-description') ?? null);
     this.placeSelectHandle();
@@ -918,13 +955,17 @@ class TableEditor {
       addRow: !hasColumns || importing,
       addColumn: importing,
       delete: !hasColumns || this.selection().bottom === NAME_ROW || importing,
+      sort: !hasColumns || column < 0 || importing,
       importCsv: importing,
       exportCsv: !hasColumns || importing,
     };
     for (const [name, off] of Object.entries(disabled)) this.buttons[name].disabled = off;
-    for (const name of ['addRow', 'addColumn', 'delete', 'importCsv']) {
+    for (const name of ['addRow', 'addColumn', 'delete', 'sort', 'importCsv']) {
       this.buttons[name].hidden = this.view;
     }
+    const sortLabel = column >= 0 ? this.sortLabel(column) : translate('table_editor_sort_column');
+    this.buttons.sort.setAttribute('aria-label', sortLabel);
+    this.buttons.sort.title = sortLabel;
     const many = this.anchor ? 's' : '';
     this.label(
       'delete',
@@ -935,6 +976,50 @@ class TableEditor {
           : row === LETTER_ROW
             ? `table_editor_delete_column${many}`
             : `table_editor_clear_cell${many}`
+    );
+  }
+
+  nextSortOrder(column) {
+    if (!this.sortOrders.has(column)) {
+      const ascending = rowsInOrder(this.rows, column, this.specs[column], 'ASCENDING');
+      this.sortOrders.set(column, ascending && this.rows.length > 1 ? 'DESCENDING' : 'ASCENDING');
+    }
+    return this.sortOrders.get(column);
+  }
+
+  sortOrderText(column, order) {
+    if (!this.sortKinds.has(column)) {
+      const cells = this.rows.map((row) => row[column]);
+      this.sortKinds.set(column, sortKind(this.specs[column], cells));
+    }
+    return translate(`table_sort_${this.sortKinds.get(column)}_${order.toLowerCase()}`);
+  }
+
+  sortLabel(column) {
+    return translate('table_editor_sort')
+      .replace('%1', this.columns[column])
+      .replace('%2', this.sortOrderText(column, this.nextSortOrder(column)));
+  }
+
+  sortMark() {
+    if (this.view) return null;
+    return h('span', { class: 'table-editor-sort', 'aria-hidden': 'true' }, icon(ICONS.sort));
+  }
+
+  sortColumn(column, { keepFocus = false } = {}) {
+    if (this.view || this.importDialog || !this.specs[column]) return;
+    if (this.editing) this.finishEdit(true);
+    this.panel?.save();
+    this.closeColumnPanel(false);
+    const order = this.nextSortOrder(column);
+    const text = this.sortOrderText(column, order);
+    if (!sortStartRows(this.liveBlock(), column, order)) return;
+    this.render();
+    this.scroller.scrollTop = 0;
+    this.setActive(this.active.row >= 0 && this.rows.length ? 0 : LETTER_ROW, column);
+    if (keepFocus) this.buttons.sort.focus();
+    this.announce(
+      translate('table_editor_sorted').replace('%1', this.columns[column]).replace('%2', text)
     );
   }
 
@@ -1440,6 +1525,11 @@ class TableEditor {
     if (this.editing?.input.contains(event.target)) return;
     if (this.panel?.owns(event.target)) return;
     event.preventDefault();
+    this.sortPress = null;
+    if (event.target.closest('.table-editor-sort') && !this.view) {
+      this.sortPress = Number(cell.dataset.column);
+      return;
+    }
     this.touch = event.pointerType !== 'mouse';
     const row = Number(cell.dataset.row);
     const column = Number(cell.dataset.column);
@@ -1565,6 +1655,13 @@ class TableEditor {
   }
 
   onGridPointerUp(event) {
+    const sortPress = this.sortPress;
+    this.sortPress = null;
+    if (sortPress != null && event.button === 0) {
+      const cell = event.target.closest?.('.table-editor-sort')?.closest('[data-row]');
+      if (cell && Number(cell.dataset.column) === sortPress) this.sortColumn(sortPress);
+      return;
+    }
     const pressed = this.pressed;
     this.pressed = null;
     if (!pressed || event.button !== 0) return;
@@ -1926,7 +2023,7 @@ class TableEditor {
       part.addEventListener('focusout', onFocusOut);
     }
     showFields();
-    this.panel = { column, nameInput, config, owns, signature: JSON.stringify(spec) };
+    this.panel = { column, nameInput, config, owns, save, signature: JSON.stringify(spec) };
     this.active = { row: NAME_ROW, column };
     this.render();
     nameInput.focus();

@@ -39,6 +39,7 @@ import {
   replaceStartData,
   setStartCell,
   setStartColumnType,
+  sortStartRows,
   startColumnSpecs,
   startColumns,
   startData,
@@ -723,6 +724,21 @@ export function runTablesTests(flock) {
         expect(flock.getTableColumn('Pets', 'Legs')).to.deep.equal([2, 0, 8, 4]);
         flock.shuffleTable('Nope');
         expect(keys()).to.deep.equal(['table_not_found']);
+      });
+
+      it('puts blank cells last in both directions', function () {
+        flock.createTable('Scores', ['Name', 'Score']);
+        for (const [name, score] of [
+          ['Ana', ''],
+          ['Ben', 3],
+          ['Cy', 1],
+        ]) {
+          flock.addTableRow('Scores', [name, score]);
+        }
+        flock.sortTable('Scores', 'Score', 'ASCENDING');
+        expect(flock.getTableColumn('Scores', 'Name')).to.deep.equal(['Cy', 'Ben', 'Ana']);
+        flock.sortTable('Scores', 'Score', 'DESCENDING');
+        expect(flock.getTableColumn('Scores', 'Name')).to.deep.equal(['Ben', 'Cy', 'Ana']);
       });
 
       it('reports sorting a missing table or column and changes nothing', function () {
@@ -2219,6 +2235,21 @@ export function runTablesTests(flock) {
         expect(startRows(creator)).to.deep.equal([['a'], ['b'], ['c']]);
       });
 
+      it('sorts the start rows and undoes the sort', async function () {
+        const creator = load(
+          { columns: ['Name', 'Height'], rows: [['b', 2], ['a', ''], ['c', 1]] },
+          'Name',
+          'Height'
+        );
+        await settle();
+        expect(sortStartRows(creator, 1, 'DESCENDING')).to.equal(true);
+        expect(startRows(creator)).to.deep.equal([['b', 2], ['c', 1], ['a', '']]);
+        await undo();
+        expect(startRows(creator)).to.deep.equal([['b', 2], ['a', ''], ['c', 1]]);
+        expect(sortStartRows(creator, 2, 'ASCENDING')).to.equal(false);
+        expect(sortStartRows(creator, 0, 'RANDOM')).to.equal(false);
+      });
+
       it('adds, moves and deletes columns in the list with their cells', async function () {
         const creator = load({ columns: ['Name', 'Height'], rows: [['Burj', 828]] }, 'Name', 'Height');
         expect(insertStartColumn(creator, 1)).to.equal('Column 3');
@@ -3500,6 +3531,63 @@ export function runTablesTests(flock) {
         expect(column('Code')).to.deep.equal(['9', '10', 'b']);
         flock.sortTable('Shop', 'Colour', 'ASCENDING');
         expect(column('Colour')).to.deep.equal(['#ff0000', '#00ff00', '#0000ff']);
+      });
+
+      it('sorts from the arrow on a column letter or the toolbar', async function () {
+        const shop = load(['Name', 'Price'], {
+          columns: ['Name', 'Price'],
+          rows: [['a', 10], ['b', 2], ['c', '']],
+          types: { Price: { type: 'number' } },
+        });
+        const panel = document.querySelector('.table-editor');
+        const header = (row, column) =>
+          panel.querySelector(`.table-editor-grid [data-row="${row}"][data-column="${column}"]`);
+        const mark = (column) => header(-2, column).querySelector('.table-editor-sort');
+        const clickArrow = (column, between = () => {}) => {
+          mark(column).dispatchEvent(
+            new PointerEvent('pointerdown', { bubbles: true, button: 0 })
+          );
+          between();
+          mark(column).dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+        };
+        const sortButton = () => panel.querySelector('.table-editor-toolbar [aria-label^="Sort"]');
+        try {
+          openTableEditor(shop);
+          clickArrow(1);
+          expect(startRows(shop)).to.deep.equal([['b', 2], ['a', 10], ['c', '']]);
+          expect(sortButton().title).to.equal('Sort by Price, largest first');
+          clickArrow(1);
+          expect(startRows(shop)).to.deep.equal([['a', 10], ['b', 2], ['c', '']]);
+          expect(document.activeElement).to.equal(header(0, 1));
+          sortButton().click();
+          expect(startRows(shop)).to.deep.equal([['b', 2], ['a', 10], ['c', '']]);
+          expect(document.activeElement).to.equal(sortButton());
+          sortButton().click();
+          expect(startRows(shop)).to.deep.equal([['a', 10], ['b', 2], ['c', '']]);
+          expect(document.activeElement).to.equal(sortButton());
+          header(0, 0).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+          expect(sortButton().title).to.equal('Sort by Name, Z to A');
+          sortButton().click();
+          expect(startRows(shop)).to.deep.equal([['c', ''], ['b', 2], ['a', 10]]);
+          expect(sortButton().title).to.equal('Sort by Name, A to Z');
+          expect(panel.querySelector('[aria-sort]')).to.equal(null);
+          header(2, 0).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+          header(2, 0).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+          const input = panel.querySelector('.table-editor-grid input');
+          input.value = 'z';
+          clickArrow(0, () => input.blur());
+          expect(startRows(shop)).to.deep.equal([['b', 2], ['c', ''], ['z', 10]]);
+          header(-1, 0).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+          header(-1, 0).dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+          await new Promise((resolve) => setTimeout(resolve));
+          const nameInput = panel.querySelector('.table-editor-names input');
+          nameInput.value = 'Item';
+          sortButton().click();
+          expect(startColumns(shop)).to.deep.equal(['Item', 'Price']);
+          expect(startRows(shop)).to.deep.equal([['z', 10], ['c', ''], ['b', 2]]);
+        } finally {
+          panel.hidden = true;
+        }
       });
 
       it('generates column types from the extra state, dates and money', function () {
