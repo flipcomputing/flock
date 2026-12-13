@@ -25,7 +25,12 @@ import { autosaveHeld } from './autosaveHold.js';
 import { isProjectLoading } from './projectLoading.js';
 import { isFeatureEnabled } from './features.js';
 import { importTableFile } from '../ui/tableDrop.js';
-import { convertTableColumnInputs, onTableDataStored } from '../blocks/tableData.js';
+import {
+  convertTableColumnInputs,
+  onTableDataStored,
+  withSavedRowLimit,
+} from '../blocks/tableData.js';
+import { AUTOSAVE_TABLE_MAX_ROWS } from '../config.js';
 
 // Limits applied to every project source — file, drag-and-drop and fetched URL.
 const MAX_PROJECT_FILE_BYTES = 5 * 1024 * 1024;
@@ -140,7 +145,7 @@ export function serializeProject(ws) {
 export function saveWorkspace(workspace) {
   try {
     if (!workspace || !workspace.getAllBlocks || autosaveHeld()) return;
-    const state = serializeProject(workspace);
+    const state = withSavedRowLimit(AUTOSAVE_TABLE_MAX_ROWS, () => serializeProject(workspace));
     // Never overwrite a good autosave with an empty/transient workspace —
     // the error banner's Reload action restores the project from this entry.
     if (!state || !state.blocks || !state.blocks.blocks?.length) return;

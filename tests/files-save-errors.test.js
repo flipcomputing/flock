@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import * as Blockly from 'blockly';
 import { saveWorkspace, exportCode } from '../main/files.js';
 import { translate } from '../main/translation.js';
-import { AUTOSAVE_KEY } from '../config.js';
+import { AUTOSAVE_KEY, AUTOSAVE_TABLE_MAX_ROWS } from '../config.js';
 
 export function runFilesSaveErrorTests() {
   describe('main/files save errors', function () {
@@ -76,6 +76,25 @@ export function runFilesSaveErrorTests() {
         stubAutosave(() => {});
         saveWorkspace(workspace);
         expect(banners()).to.have.length(0);
+      });
+
+      it('keeps only the first table rows in the backup', function () {
+        const rows = Array.from({ length: AUTOSAVE_TABLE_MAX_ROWS + 5 }, (_, i) => [i]);
+        Blockly.serialization.blocks.append(
+          { type: 'table_create', fields: { VAR: { name: 'T' } }, extraState: { columns: ['n'], rows } },
+          workspace
+        );
+        let saved = null;
+        Storage.prototype.setItem = function (key, value) {
+          if (key === AUTOSAVE_KEY) saved = JSON.parse(value);
+          else originalSetItem.call(this, key, value);
+        };
+        saveWorkspace(workspace);
+        const table = saved.blocks.blocks.find((block) => block.type === 'table_create');
+        expect(table.extraState.rows).to.deep.equal(rows.slice(0, AUTOSAVE_TABLE_MAX_ROWS));
+        const project = Blockly.serialization.workspaces.save(workspace);
+        const full = project.blocks.blocks.find((block) => block.type === 'table_create');
+        expect(full.extraState.rows).to.have.length(AUTOSAVE_TABLE_MAX_ROWS + 5);
       });
     });
 

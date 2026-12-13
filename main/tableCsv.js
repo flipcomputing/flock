@@ -93,7 +93,7 @@ export function parseCsv(
   limits = CSV_LIMITS,
   { delimiter = ',', keepBlankLines = false, strictQuotes = false } = {}
 ) {
-  const maxLines = limits.rows + 1;
+  const maxLines = (limits.rows ?? Infinity) + 1;
   const lines = [];
   const found = { moreRows: false, moreColumns: false, longCells: false, unclosedQuote: false };
   let row = [];
@@ -306,8 +306,8 @@ export function isHeaderLine(line, names, specs = []) {
   });
 }
 
-export function csvTable(lines, header, defaultName, maxRows = CSV_LIMITS.rows, existing = []) {
-  const width = Math.max(0, ...lines.map((line) => line.length));
+export function csvTable(lines, header, defaultName, maxRows = Infinity, existing = []) {
+  const width = lines.reduce((widest, line) => Math.max(widest, line.length), 0);
   const head = header ? (lines[0] ?? []) : [];
   const body = header ? lines.slice(1) : lines;
   const rows = body

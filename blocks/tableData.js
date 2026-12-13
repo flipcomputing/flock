@@ -10,6 +10,7 @@ import {
   typedCell,
   uniqueColumnNames,
 } from '../api/tables.js';
+import { TABLE_CATEGORY_MAX_VALUES } from '../config.js';
 import { translate } from '../main/translation.js';
 
 export const CURRENCY_SYMBOLS = { USD: '$', GBP: '£', EUR: '€' };
@@ -172,13 +173,25 @@ function typeState(spec) {
   return state.type ? state : null;
 }
 
+let savedRowLimit = Infinity;
+
+export function withSavedRowLimit(limit, save) {
+  const before = savedRowLimit;
+  savedRowLimit = limit;
+  try {
+    return save();
+  } finally {
+    savedRowLimit = before;
+  }
+}
+
 export function saveStartData(block) {
   const { columns, rows, types } = startData(block);
   const hasTypes = Object.keys(types).length > 0;
   if (!columns.length && !rows.length && !hasTypes) return null;
   return {
     columns: [...columns],
-    rows: rows.map((row) => [...row]),
+    rows: rows.slice(0, savedRowLimit).map((row) => [...row]),
     ...(hasTypes && { types: structuredClone(Object.entries(types)) }),
   };
 }
@@ -195,9 +208,9 @@ export function loadStartData(block, state) {
       : []
   );
   const rows = Array.isArray(state?.rows)
-    ? state.rows
-        .slice(0, CSV_LIMITS.rows)
-        .map((row) => (Array.isArray(row) ? row.slice(0, columns.length).map(loadedCell) : []))
+    ? state.rows.map((row) =>
+        Array.isArray(row) ? row.slice(0, columns.length).map(loadedCell) : []
+      )
     : [];
   const types = {};
   const entries = Array.isArray(state?.types)
@@ -396,6 +409,9 @@ function editable(block) {
   return { columns, rows: startRows(block, columns) };
 }
 
+const roomFor = (values, fresh) =>
+  fresh.slice(0, Math.max(0, TABLE_CATEGORY_MAX_VALUES - values.length));
+
 export function setStartCell(block, row, column, text) {
   const current = editable(block);
   if (!current?.rows[row] || column >= current.columns.length) return null;
@@ -404,7 +420,10 @@ export function setStartCell(block, row, column, text) {
   const value = cellFromText(text, spec);
   current.rows[row][column] = value;
   const added =
-    spec.type === 'category' && value !== '' && !spec.values.includes(String(value))
+    spec.type === 'category' &&
+    value !== '' &&
+    !spec.values.includes(String(value)) &&
+    spec.values.length < TABLE_CATEGORY_MAX_VALUES
       ? String(value)
       : null;
   const types = startData(block).types;
@@ -543,8 +562,10 @@ export function replaceStartData(block, names, textRows, found = [], dated = [])
   );
   specs.forEach((spec, i) => {
     if (spec.type !== 'category' || !spec.values.length) return;
-    const added = distinctValues(rows.map((row) => row[i])).filter(
-      (value) => !spec.values.includes(value)
+    const known = new Set(spec.values);
+    const added = roomFor(
+      spec.values,
+      distinctValues(rows.map((row) => row[i])).filter((value) => !known.has(value))
     );
     if (added.length) types[spec.name].values = [...spec.values, ...added];
   });
@@ -560,7 +581,7 @@ export function pasteStartCells(
   { names = [], found = [], dated = [] } = {}
 ) {
   const current = editable(block);
-  const width = Math.max(names.length, ...textRows.map((cells) => cells.length));
+  const width = textRows.reduce((widest, cells) => Math.max(widest, cells.length), names.length);
   const existing = current.columns.length;
   if (width === 0 || row < 0 || column < 0 || column > existing) return null;
   const columns = [...current.columns];
@@ -605,10 +626,14 @@ export function pasteStartCells(
     const spec = specs[column + j];
     if (spec.type !== 'category' || !spec.values.length) continue;
     const pasted = distinctValues(textRows.map((_, i) => rows[row + i][column + j]));
-    const fresh = pasted.filter((value) => !spec.values.includes(value));
+    const known = new Set(spec.values);
+    const fresh = roomFor(
+      spec.values,
+      pasted.filter((value) => !known.has(value))
+    );
     if (!fresh.length) continue;
     setOwn(types, spec.name, { ...typeOf(types, spec.name), values: [...spec.values, ...fresh] });
-    added.push(...fresh);
+    for (const value of fresh) added.push(value);
   }
   inGroup(() => writeStartData(block, columns, rows, types, renames.length ? renames : null));
   return { rows: textRows.length, columns: width, added };
@@ -634,6 +659,7 @@ export function configureStartColumn(block, index, settings) {
           ? before.values
           : distinctValues(current.rows.map((row) => row[index]))))
       : undefined;
+  if (before.type !== 'category' && values?.length > TABLE_CATEGORY_MAX_VALUES) return null;
   const currency = settings.currency ?? before.currency ?? translate('table_default_currency');
   const format = 'format' in settings ? settings.format : before.format;
   const places = 'places' in settings ? settings.places : before.places;

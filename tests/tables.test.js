@@ -44,10 +44,14 @@ import {
   startData,
   startDataVersion,
   startRows,
+  saveStartData,
+  storeTableData,
+  withSavedRowLimit,
 } from '../blocks/tableData.js';
 import { openTableEditor, openTableView } from '../ui/tableEditor.js';
 import { freeTableName, importTableFile, tableNameFromFile } from '../ui/tableDrop.js';
 import { autosaveHeld } from '../main/autosaveHold.js';
+import { AUTOSAVE_TABLE_MAX_ROWS, TABLE_CATEGORY_MAX_VALUES } from '../config.js';
 import {
   BOM,
   CSV_LIMITS,
@@ -1461,16 +1465,43 @@ export function runTablesTests(flock) {
         expect(startData(creator).rows).to.deep.equal([['', '', '', 'ok', 7, true]]);
       });
 
-      it('keeps rows, columns and cells within the CSV limits', function () {
+      it('keeps columns and cells within the limits and every row', function () {
         const columns = Array.from({ length: CSV_LIMITS.columns + 5 }, (_, i) => `c${i}`);
-        const rows = Array.from({ length: CSV_LIMITS.rows + 5 }, () =>
+        const rows = Array.from({ length: AUTOSAVE_TABLE_MAX_ROWS + 5 }, () =>
           columns.map(() => 'x'.repeat(CSV_LIMITS.cell + 5))
         );
         const data = startData(loadCreator({ columns, rows }));
         expect(data.columns).to.have.length(CSV_LIMITS.columns);
-        expect(data.rows).to.have.length(CSV_LIMITS.rows);
+        expect(data.rows).to.have.length(AUTOSAVE_TABLE_MAX_ROWS + 5);
         expect(data.rows[0]).to.have.length(CSV_LIMITS.columns);
         expect(data.rows[0][0]).to.have.length(CSV_LIMITS.cell);
+      });
+
+      it('saves every row but autosaves only the first rows', function () {
+        const creator = loadCreator({ columns: ['n'], rows: [] });
+        const rows = Array.from({ length: AUTOSAVE_TABLE_MAX_ROWS + 5 }, (_, i) => [i]);
+        expect(storeTableData(creator, ['n'], rows)).to.equal(true);
+        insertStartRow(creator, rows.length);
+        expect(saveStartData(creator).rows).to.have.length(AUTOSAVE_TABLE_MAX_ROWS + 6);
+        const capped = withSavedRowLimit(AUTOSAVE_TABLE_MAX_ROWS, () => saveStartData(creator));
+        expect(capped.rows).to.deep.equal(rows.slice(0, AUTOSAVE_TABLE_MAX_ROWS));
+        expect(saveStartData(creator).rows).to.have.length(AUTOSAVE_TABLE_MAX_ROWS + 6);
+      });
+
+      it('imports more rows than are autosaved', function () {
+        const text = ['n', ...Array.from({ length: AUTOSAVE_TABLE_MAX_ROWS + 5 }, (_, i) => i)].join('\n');
+        const parsed = parseCsv(text);
+        expect(parsed.moreRows).to.equal(false);
+        expect(csvTable(parsed.lines, true, () => '').rows).to.have.length(AUTOSAVE_TABLE_MAX_ROWS + 5);
+      });
+
+      it('shapes and pastes a 400,000-row CSV', function () {
+        const text = ['n', ...Array.from({ length: 400000 }, (_, i) => i % 10)].join('\n');
+        const table = csvTable(parseCsv(text).lines, true, () => '');
+        expect(table.rows).to.have.length(400000);
+        const creator = loadCreator({ columns: ['n'], rows: [] });
+        pasteStartCells(creator, 0, 0, table.rows);
+        expect(startData(creator).rows).to.have.length(400000);
       });
     });
 
@@ -2555,6 +2586,29 @@ export function runTablesTests(flock) {
         expect(startRows(creator)).to.deep.equal([[2.5]]);
       });
 
+      it('pastes past the autosave row limit without dropping rows', function () {
+        const rows = Array.from({ length: 1000 }, (_, i) => [i]);
+        const creator = load({ columns: ['n'], rows }, 'n');
+        openTableEditor(creator);
+        const grid = document.querySelector('.table-editor table');
+        const press = (key, extra = {}) =>
+          grid.dispatchEvent(
+            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra })
+          );
+        press('End', { ctrlKey: true });
+        for (let i = 0; i < 9; i++) press('ArrowUp');
+        const pasted = Array.from({ length: 1005 }, (_, i) => 5000 + i);
+        const clipboardData = new DataTransfer();
+        clipboardData.setData('text/plain', pasted.join('\r\n'));
+        grid.dispatchEvent(
+          new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
+        );
+        const after = startRows(creator);
+        expect(after).to.have.length(1995);
+        expect(after.slice(0, 990)).to.deep.equal(rows.slice(0, 990));
+        expect(after.slice(990).map(([n]) => n)).to.deep.equal(pasted);
+      });
+
       it('imports a CSV file straight away and keeps or undoes it from the dialog', async function () {
         const creator = load({ columns: ['Name'], rows: [['Old']] }, 'Name');
         const original = Object.getOwnPropertyDescriptor(window, 'showOpenFilePicker');
@@ -3503,6 +3557,31 @@ export function runTablesTests(flock) {
         await settle();
         expect(startColumnSpecs(creator)[1]).to.deep.equal({ name: 'Height', type: null });
         expect(startRows(creator)[0]).to.deep.equal(['Burj', '828']);
+      });
+
+      it('only makes a category when the column has few enough different values', function () {
+        const rows = (count) => Array.from({ length: count }, (_, i) => [`v${i}`]);
+        const many = load(['Id'], { columns: ['Id'], rows: rows(TABLE_CATEGORY_MAX_VALUES + 1) });
+        expect(setStartColumnType(many, 0, 'category')).to.equal(null);
+        expect(startColumnSpecs(many)[0].type).to.equal(null);
+        const few = load(['Id'], { columns: ['Id'], rows: rows(TABLE_CATEGORY_MAX_VALUES) });
+        setStartColumnType(few, 0, 'category');
+        expect(startColumnSpecs(few)[0].values).to.have.length(TABLE_CATEGORY_MAX_VALUES);
+      });
+
+      it('keeps new values as plain text once a category is full', function () {
+        const values = Array.from({ length: TABLE_CATEGORY_MAX_VALUES - 1 }, (_, i) => `v${i}`);
+        const creator = load(['Id'], {
+          columns: ['Id'],
+          rows: [['v0'], ['v1']],
+          types: [['Id', { type: 'category', values }]],
+        });
+        expect(setStartCell(creator, 0, 0, 'new')).to.deep.equal({ added: 'new' });
+        expect(setStartCell(creator, 1, 0, 'extra')).to.deep.equal({});
+        pasteStartCells(creator, 2, 0, [['more'], ['again']]);
+        expect(startColumnSpecs(creator)[0].values).to.have.length(TABLE_CATEGORY_MAX_VALUES);
+        expect(startColumnSpecs(creator)[0].values).not.to.include.members(['extra', 'more']);
+        expect(startRows(creator)).to.deep.equal([['new'], ['extra'], ['more'], ['again']]);
       });
 
       it('makes category values from the data and adds new ones', function () {

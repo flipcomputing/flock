@@ -1,6 +1,6 @@
 import { normaliseColourInput } from '../blocks/colourvalidation.js';
 import { normaliseEmoji } from '../blocks/emoji.js';
-import { materialNames } from '../config.js';
+import { materialNames, TABLE_CSV_MAX_BYTES } from '../config.js';
 
 let flock;
 
@@ -93,7 +93,7 @@ function changed(name) {
   pendingChanges.add(name);
 }
 
-export const CSV_LIMITS = { bytes: 1024 * 1024, rows: 1000, columns: 20, cell: 1000 };
+export const CSV_LIMITS = { bytes: TABLE_CSV_MAX_BYTES, columns: 20, cell: 1000 };
 
 export function cellValue(value) {
   if (typeof value === 'string' || typeof value === 'boolean') return value;
@@ -172,13 +172,15 @@ export function cellNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+const textOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 function compareCells(a, b) {
   const x = cellNumber(a);
   const y = cellNumber(b);
   if (x !== null && y !== null) return x - y;
   if (x !== null) return -1;
   if (y !== null) return 1;
-  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+  return textOrder.compare(String(a), String(b));
 }
 
 export const COLUMN_TYPES = [
@@ -412,25 +414,24 @@ function colourHue(value) {
   return (hue * 60 + 360) % 360;
 }
 
-function compareTyped(spec, a, b) {
-  if (spec?.type === 'text') {
-    return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
-  }
+function typedOrder(spec) {
+  if (spec?.type === 'text') return (a, b) => textOrder.compare(String(a), String(b));
   if (spec?.type === 'category' && spec.values.length) {
-    const rank = (v) => {
-      const i = spec.values.indexOf(v);
-      return i === -1 ? spec.values.length : i;
-    };
-    return rank(a) - rank(b) || compareCells(a, b);
+    const ranks = new Map(spec.values.map((value, i) => [value, i]));
+    const rank = (v) => ranks.get(v) ?? spec.values.length;
+    return (a, b) => rank(a) - rank(b) || compareCells(a, b);
   }
   if (spec?.type === 'color') {
-    const x = colourHue(a);
-    const y = colourHue(b);
-    if (x !== null && y !== null) return x - y;
-    if (x !== null) return -1;
-    if (y !== null) return 1;
+    return (a, b) => {
+      const x = colourHue(a);
+      const y = colourHue(b);
+      if (x !== null && y !== null) return x - y;
+      if (x !== null) return -1;
+      if (y !== null) return 1;
+      return compareCells(a, b);
+    };
   }
-  return compareCells(a, b);
+  return compareCells;
 }
 
 export function uniqueColumnNames(columns, onRenamed = () => {}) {
@@ -653,7 +654,8 @@ export const flockTables = {
     const c = findColumn('sortTable', table, name, column);
     if (c === -1) return;
     const direction = order === 'DESCENDING' ? -1 : 1;
-    table.rows.sort((a, b) => direction * compareTyped(table.specs[c], a[c], b[c]));
+    const compare = typedOrder(table.specs[c]);
+    table.rows.sort((a, b) => direction * compare(a[c], b[c]));
   },
   shuffleTable(name) {
     const table = findTable('shuffleTable', name);

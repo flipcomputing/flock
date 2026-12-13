@@ -1766,7 +1766,6 @@ export default {
   table_csv_file_description: 'Archivo CSV', // ai
   table_editor_import_csv: 'Abrir archivo CSV', // ai
   table_editor_import_header: 'La primera fila tiene los nombres de las columnas', // ai
-  table_editor_import_more_rows: 'Solo se importaron las primeras %1 filas.', // ai
   table_editor_import_more_columns: 'Solo se importaron las primeras %1 columnas.', // ai
   table_editor_import_long_cells: 'Los valores de más de %1 caracteres se recortaron.', // ai
   table_editor_import_unclosed_quote:

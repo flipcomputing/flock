@@ -1887,7 +1887,6 @@ export default {
   table_csv_file_description: 'CSV file',
   table_editor_import_csv: 'Open CSV file',
   table_editor_import_header: 'First row is column names',
-  table_editor_import_more_rows: 'Only the first %1 rows were imported.',
   table_editor_import_more_columns: 'Only the first %1 columns were imported.',
   table_editor_import_long_cells: 'Values longer than %1 characters were cut short.',
   table_editor_import_unclosed_quote:

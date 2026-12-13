@@ -17,7 +17,7 @@ import { cellText, colourRgb, textColourOn } from './tableCellText.js';
 import { createEmojiPicker } from './emojiPicker.js';
 import { openMaterialPicker } from './materialPicker.js';
 import { isTally, tallyCount, tallyStrokes, tallySvg } from './tallyMarks.js';
-import { TABLE_COLUMN_MAX_WIDTHS_EM } from '../config.js';
+import { TABLE_CATEGORY_MAX_VALUES, TABLE_COLUMN_MAX_WIDTHS_EM } from '../config.js';
 import { checkboxSvg, isCheckbox } from './checkboxMarks.js';
 import { saveBlob } from '../main/saveFile.js';
 import { holdAutosave } from '../main/autosaveHold.js';
@@ -1132,7 +1132,7 @@ class TableEditor {
     const header = h('input', { type: 'checkbox', id: 'tableEditorCsvHeader' });
     header.checked = guessHeader(parsed.lines, startColumns(block));
     const shape = () =>
-      csvTable(parsed.lines, header.checked, defaultName, CSV_LIMITS.rows, startColumnSpecs(block));
+      csvTable(parsed.lines, header.checked, defaultName, Infinity, startColumnSpecs(block));
     const notes = h('ul', { class: 'table-editor-import-notes' });
     const textButton = (key) =>
       h('button', { type: 'button', class: 'table-editor-text-button' }, translate(key));
@@ -1169,8 +1169,6 @@ class TableEditor {
       this.active = { row: 0, column: 0 };
       this.render();
       const messages = [
-        (parsed.moreRows || table.moreRows) &&
-          translate('table_editor_import_more_rows').replace('%1', String(CSV_LIMITS.rows)),
         parsed.moreColumns &&
           translate('table_editor_import_more_columns').replace('%1', String(CSV_LIMITS.columns)),
         parsed.longCells &&
@@ -1330,15 +1328,14 @@ class TableEditor {
       lines = span(top, bottom).map(() => span(left, right).map(() => value));
     }
     const maxColumns = Math.max(this.columns.length, CSV_LIMITS.columns) - startColumn;
-    const maxRows = Math.max(this.rows.length, CSV_LIMITS.rows) - startRow;
     const fit = (cells) => cells.slice(0, maxColumns);
-    lines = lines.slice(0, maxRows).map(fit);
+    lines = lines.map(fit);
     head = head && fit(head);
     const table = csvTable(
       head ? [head, ...lines] : lines,
       !!head,
       () => '',
-      maxRows,
+      Infinity,
       startColumnSpecs(block)
     );
     const result = pasteStartCells(block, startRow, startColumn, table.rows, {
@@ -1728,6 +1725,9 @@ class TableEditor {
       BASE_TYPES.map((type) => h('option', { value: type }, baseTypeName(type)))
     );
     typeSelect.value = spec.type ? spec.type.toUpperCase() : '';
+    typeSelect.querySelector('option[value="CATEGORY"]').disabled =
+      spec.type !== 'category' &&
+      distinctValues(this.rows.map((row) => row[column])).length > TABLE_CATEGORY_MAX_VALUES;
     const currencySelect = control(
       'select',
       translate('table_editor_field_currency'),
@@ -1836,6 +1836,7 @@ class TableEditor {
         const next = item.nextElementSibling ?? item.previousElementSibling;
         (next?.querySelector('input') ?? addButton).focus();
         item.remove();
+        addButton.disabled = fullList();
         save();
       });
       input.addEventListener('change', save);
@@ -1844,12 +1845,14 @@ class TableEditor {
         event.preventDefault();
         event.stopPropagation();
         save();
-        addValue(null, '', item).querySelector('input').focus();
+        if (!fullList()) addValue(null, '', item).querySelector('input').focus();
       });
       if (after) after.after(item);
       else valueList.append(item);
+      addButton.disabled = fullList();
       return item;
     };
+    const fullList = () => valueList.children.length >= TABLE_CATEGORY_MAX_VALUES;
     addButton.addEventListener('click', () => addValue(null, '').querySelector('input').focus());
     if (spec.type === 'category') for (const value of spec.values) addValue(value, value);
 
