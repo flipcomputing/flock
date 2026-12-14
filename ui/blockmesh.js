@@ -987,6 +987,7 @@ const COPIES_LINK_FIELDS = {
   MATERIAL: 'material',
   ALPHA: 'alpha',
   LABEL: 'label',
+  NOTE: 'note',
 };
 
 // Layout, link and count edits change the existing copies, so whatever their DO section did stays.

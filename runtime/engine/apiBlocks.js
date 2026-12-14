@@ -862,6 +862,7 @@ export function registerApiExecutors(map) {
               material: block.getFieldValue('MATERIAL'),
               alpha: block.getFieldValue('ALPHA'),
               label: block.getFieldValue('LABEL'),
+              note: block.getFieldValue('NOTE'),
             }),
           ]
         : [opt.input('count', 'COUNT', 1)]),

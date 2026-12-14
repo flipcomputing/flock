@@ -142,6 +142,18 @@ export function runCopiesTests(flock) {
         ]);
       });
 
+      it('gives each number a note over two octaves from the lowest to the highest', function () {
+        const values = copyLinkValues(
+          table(['Temp'], [[-5], [10], [''], [25], ['warm']], [{ name: 'Temp', type: 'number' }]),
+          { note: 'Temp' },
+          5,
+          ''
+        );
+        expect(values.map((value) => value.note)).to.deep.equal([48, 60, undefined, 72, undefined]);
+        const same = copyLinkValues(table(['Temp'], [[3], [3]]), { note: 'Temp' }, 2, '');
+        expect(same.map((value) => value.note)).to.deep.equal([60, 60]);
+      });
+
       it('labels each row from its cell, with a box for checkboxes and none when blank', function () {
         const values = copyLinkValues(
           table(
@@ -239,6 +251,7 @@ export function runCopiesTests(flock) {
           MATERIAL: NO_LINK,
           ALPHA: NO_LINK,
           LABEL: NO_LINK,
+          NOTE: NO_LINK,
         });
         expect(copyColumnDefaults([{ name: 'Name', type: 'text' }]).HEIGHT).to.equal(NO_LINK);
       });
@@ -928,6 +941,45 @@ export function runCopiesTests(flock) {
           expect(await pollUntil(() => copiesOf('copiesTestT2').length === 0)).to.be.true;
           flock.deleteAllTableRows(table);
           expect(await pollUntil(() => template.scaling.y === 1)).to.be.true;
+        });
+
+        it('plays the note of the item that is tapped, until the link is removed', async function () {
+          const boxId = makeBox('copiesSrc__note');
+          const table = makeTable('copiesTableNote', [
+            ['a', 4, 'x'],
+            ['b', 2, 'x'],
+          ]);
+          flock.createCopies({
+            sourceMeshName: boxId,
+            copiesId: 'copiesTestNote',
+            table,
+            links: { note: 'Height' },
+            blockKey: 'copiesTestNoteKey',
+          });
+          expect(await pollUntil(() => copiesOf('copiesTestNote').length === 1)).to.be.true;
+          const template = flock.scene.getMeshByName(boxId);
+          const [copy] = copiesOf('copiesTestNote');
+          const played = [];
+          const playTapNote = flock._playTapNote;
+          flock._playTapNote = (note, beats) => played.push([note, beats]);
+          const { PointerEventTypes } = flock.BABYLON;
+          const tap = (mesh) =>
+            flock.scene.onPointerObservable.notifyObservers(
+              { type: PointerEventTypes.POINTERTAP, pickInfo: { hit: true, pickedMesh: mesh } },
+              PointerEventTypes.POINTERTAP
+            );
+          try {
+            tap(copy);
+            tap(template);
+            flock._relinkCollection('copiesTestNoteKey', {});
+            tap(copy);
+          } finally {
+            flock._playTapNote = playTapNote;
+          }
+          expect(played).to.deep.equal([
+            [48, 0.5],
+            [72, 0.5],
+          ]);
         });
 
         it('passes each item its row', async function () {

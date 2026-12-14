@@ -86,6 +86,10 @@ const hasRealPointerAction = (manager) =>
       action._evaluateConditionForCurrentFrame()
   );
 
+// Tests for meshes that react to clicks without an action manager.
+const hoverTests = new Set();
+const tappable = (mesh) => [...hoverTests].some((test) => test(mesh));
+
 const pointerManagerOf = (mesh) => {
   for (let node = mesh, first = true; node; node = node.parent, first = false) {
     const manager = node.actionManager;
@@ -111,7 +115,10 @@ function keepHoverCursorCurrent(scene) {
   trackHoverPointer(scene.getEngine().getInputElement());
 
   const hoveredMesh = () => {
-    if (!hoverPointer.inside || !scene.actionManagers.some(hasRealPointerAction)) {
+    if (
+      !hoverPointer.inside ||
+      (!hoverTests.size && !scene.actionManagers.some(hasRealPointerAction))
+    ) {
       return null;
     }
     const camera = scene.cameraToUseForPointers ?? scene.activeCamera;
@@ -138,7 +145,7 @@ function keepHoverCursorCurrent(scene) {
       (camera.layerMask & mesh.layerMask) !== 0;
     const clickable = scene.pickWithRay(
       ray,
-      (mesh) => pickable(mesh) && !!pointerManagerOf(mesh)
+      (mesh) => pickable(mesh) && (!!pointerManagerOf(mesh) || tappable(mesh))
     );
     if (!clickable?.hit) return null;
     ray.length = clickable.distance;
@@ -155,8 +162,13 @@ function keepHoverCursorCurrent(scene) {
     const canvas = scene.getEngine().getInputElement();
     if (!canvas || scene.doNotHandleCursors || overlayHasPointer) return;
     if (canvas.style.cursor === 'none') return;
-    const manager = flock?.isPaused?.() ? null : pointerManagerOf(hoveredMesh());
-    const cursor = manager ? manager.hoverCursor || scene.hoverCursor : scene.defaultCursor;
+    const mesh = flock?.isPaused?.() ? null : hoveredMesh();
+    const manager = pointerManagerOf(mesh);
+    const cursor = manager
+      ? manager.hoverCursor || scene.hoverCursor
+      : mesh && tappable(mesh)
+        ? scene.hoverCursor
+        : scene.defaultCursor;
     if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
   };
   scene.onPointerObservable.add((pointerInfo) => {
@@ -177,6 +189,10 @@ export function setFlockReference(ref) {
 }
 
 export const flockLifecycle = {
+  _showHoverCursor(test) {
+    hoverTests.add(test);
+    return () => hoverTests.delete(test);
+  },
   async initialize() {
     flock.BABYLON = BABYLON;
     flock.GUI = BABYLON_GUI;
@@ -792,7 +808,6 @@ export const flockLifecycle = {
           }
         }
         flock.audioContext = null;
-        flock._audioStopped = false;
 
         // Clear all references
         flock.events = new Map();

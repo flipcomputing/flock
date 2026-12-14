@@ -330,6 +330,9 @@ function audioTimer(context, delayMs, callback) {
 // Headroom trim + limiter: full-scale square/saw notes would otherwise sum past ±1 and clip.
 const NOTE_HEADROOM = 0.35;
 
+// stopAllSounds bumps this, so notes still waiting for audio when it ran never play.
+const stopGeneration = () => flock._audioStopGeneration ?? 0;
+
 function getNoteBus(context) {
   const bus = flock._noteBus;
   if (bus && bus.context === context) return bus.input;
@@ -467,7 +470,7 @@ export const flockSound = {
     }
 
     // Null immediately so any lingering playNotes calls see no context and bail
-    flock._audioStopped = true;
+    flock._audioStopGeneration = stopGeneration() + 1;
     const ctx = flock.audioContext;
     flock.audioContext = null;
     // Release the module-level smoothing reference so the old context can be GC'd.
@@ -550,8 +553,7 @@ export const flockSound = {
       __owningSignal = flock.sectionSignal(),
     } = {}
   ) {
-    // Clear any prior stopAllSounds abort; stop must not disable future playback.
-    flock._audioStopped = false;
+    const generation = stopGeneration();
     notes = notes.map((note) => (note === '_' ? null : note));
     durations = durations.map(Number);
 
@@ -562,7 +564,7 @@ export const flockSound = {
     if (!context || context.state === 'closed') return;
     await safeResume(context);
     if (context.state === 'closed') return;
-    if (flock._audioStopped) return;
+    if (stopGeneration() !== generation) return;
 
     const scheduleNotes = (mesh, outputNode, observer) => {
       return new Promise((resolve) => {
@@ -629,7 +631,7 @@ export const flockSound = {
 
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, async function (mesh) {
-        if (flock._audioStopped || !flock.scene) {
+        if (stopGeneration() !== generation || !flock.scene) {
           resolve();
           return;
         }
@@ -686,6 +688,25 @@ export const flockSound = {
         resolve();
       });
     });
+  },
+  // Heard wherever the camera is, alongside any other notes playing.
+  async _playTapNote(note, beats) {
+    const generation = stopGeneration();
+    await flock.ensureAudio();
+    const context = getOrCreateContext();
+    if (!context || context.state === 'closed') return;
+    await safeResume(context);
+    if (context.state === 'closed' || stopGeneration() !== generation) return;
+    const bpm = Number(flock.scene?.metadata?.bpm) || 60;
+    flock.playMidiNote(
+      context,
+      { metadata: { panner: getNoteBus(context) } },
+      note,
+      beats,
+      bpm,
+      context.currentTime,
+      flock.createInstrument('square')
+    );
   },
   playMidiNote(context, mesh, note, duration, bpm, playTime, instrumentId = null, owningSignal = null) {
     if (!context || context.state === 'closed') return;

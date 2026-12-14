@@ -1095,6 +1095,7 @@ function createCopiesInternal(block) {
               material: block.getFieldValue('MATERIAL'),
               alpha: block.getFieldValue('ALPHA'),
               label: block.getFieldValue('LABEL'),
+              note: block.getFieldValue('NOTE'),
             },
           }
         : { count: readNumberInput(block, 'COUNT', 1) }),

@@ -74,11 +74,15 @@ export const COPY_LINKS = [
   'material',
   'alpha',
   'label',
+  'note',
 ];
 const AXIS_LINKS = { width: 'x', height: 'y', depth: 'z' };
 const LONGEST = 3;
 const SHORTEST = 0.01;
 const BIGGEST = 2;
+const LOWEST_NOTE = 48;
+const HIGHEST_NOTE = 72;
+const NOTE_BEATS = 0.5;
 const FALLBACK_COLOUR = PIE_PALETTE[1];
 const RESYNC_DELAY = 100;
 
@@ -94,6 +98,7 @@ export function copyColumnDefaults(specs) {
     MATERIAL: NO_LINK,
     ALPHA: NO_LINK,
     LABEL: NO_LINK,
+    NOTE: NO_LINK,
   };
 }
 
@@ -190,7 +195,8 @@ function labelContent(cell) {
 
 // One entry per row: the width, height, depth and size factors (from zero,
 // size by volume), the colour, material, alpha (a percentage, or from zero)
-// and label; a missing entry keeps the template's own.
+// label and note (lowest to highest value over two octaves); a missing
+// entry keeps the template's own.
 export function copyLinkValues(table, links, count, baseColour) {
   const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
   const rows = (Array.isArray(table?.rows) ? table.rows : []).slice(0, Math.max(0, count));
@@ -235,6 +241,16 @@ export function copyLinkValues(table, links, count, baseColour) {
     const content = labelContent(cell);
     if (content) values[i].label = content;
   });
+  const note = cellsOf(links.note);
+  if (note && columnKind(note.spec, note.cells) === 'number') {
+    const numbers = note.cells.map(cellNumber);
+    const [low, high] = numberRange(numbers) ?? [0, 0];
+    numbers.forEach((value, i) => {
+      if (value === null) return;
+      const share = high > low ? (value - low) / (high - low) : 0.5;
+      values[i].note = Math.round(LOWEST_NOTE + share * (HIGHEST_NOTE - LOWEST_NOTE));
+    });
+  }
   return values;
 }
 
@@ -436,6 +452,29 @@ function startTableSync({
     label.item = mesh;
     label.rise = null;
   };
+  let notePicker = null;
+  let stopNoteCursor = null;
+  const noteOf = (mesh) => {
+    const item = sync.itemOf(mesh);
+    return item ? values[item.number - 1]?.note : undefined;
+  };
+  const stopNotes = () => {
+    if (notePicker) flock.scene?.onPointerObservable.remove(notePicker);
+    notePicker = null;
+    stopNoteCursor?.();
+    stopNoteCursor = null;
+  };
+  const watchNotes = () => {
+    const scene = flock.scene;
+    if (!links.note) stopNotes();
+    if (!links.note || notePicker || !scene) return;
+    notePicker = scene.onPointerObservable.add((info) => {
+      const pick = info.pickInfo?.hit ? info.pickInfo : scene.pick(scene.pointerX, scene.pointerY);
+      const note = noteOf(pick?.pickedMesh);
+      if (note !== undefined) flock._playTapNote(note, NOTE_BEATS);
+    }, flock.BABYLON.PointerEventTypes.POINTERTAP);
+    stopNoteCursor = flock._showHoverCursor((mesh) => noteOf(mesh) !== undefined);
+  };
   const sync = {
     template,
     table,
@@ -519,6 +558,14 @@ function startTableSync({
       }
       labelItem(mesh, number, value.label);
     },
+    itemOf(mesh) {
+      for (let node = mesh; node; node = node.parent) {
+        if (node === template) return sync.made > 0 ? { number: 1, name: template.name } : null;
+        if (node.metadata?.copiesId !== copiesId) continue;
+        for (const [number, name] of sync.names) if (node.name === name) return { number, name };
+      }
+      return null;
+    },
     applyCopy(name, number) {
       sync.applyTo(flock.scene?.getMeshByName(name), number);
     },
@@ -576,6 +623,7 @@ function startTableSync({
       stopRenames();
       stopWatchers();
       clearLabels();
+      stopNotes();
       tableSyncs.delete(sync);
     },
     release() {
@@ -586,6 +634,7 @@ function startTableSync({
       links = next;
       scaled ||= scales(links);
       coloured ||= paints(links);
+      watchNotes();
       sync.capture();
       sync.applyAll();
     },
@@ -603,6 +652,7 @@ function startTableSync({
     template.onDisposeObservable.remove(templateGone);
     scene?.onDisposeObservable.remove(sceneGone);
   };
+  watchNotes();
   tableSyncs.add(sync);
   return sync;
 }
