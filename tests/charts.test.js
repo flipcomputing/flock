@@ -2,7 +2,8 @@ import { expect } from 'chai';
 import * as Blockly from 'blockly';
 import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { defineTableBlocks } from '../blocks/tables.js';
-import { PIE_COUNT_ROWS, PIE_PALETTE } from '../api/piegeometry.js';
+import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, PIE_PALETTE } from '../api/piegeometry.js';
+import { PICTOGRAM_NONE } from '../api/pictogramgeometry.js';
 import { clusterParts, createLabel, disposeLabel } from '../api/dataLabels.js';
 import {
   columnTypeFor,
@@ -700,6 +701,208 @@ export function runChartsTests(flock) {
         );
         expect(() => flock.prepareUserCode(code)).not.to.throw();
       });
+    });
+  });
+
+  describe('Pictograms @charts', function () {
+    this.timeout(20000);
+    let made;
+
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
+    const labels = (mesh) =>
+      mesh
+        .getChildMeshes(false)
+        .filter((child) => child.metadata?.pictogramLabel && /_label\d+$/.test(child.name));
+    const numbers = (mesh) =>
+      mesh
+        .getChildMeshes(false)
+        .filter((child) => child.metadata?.pictogramLabel && /_number\d+$/.test(child.name));
+    const twinRows = (mesh) =>
+      [...document.querySelectorAll(`[data-flock-twin="pictogram:${mesh.uniqueId}"] tbody tr`)].map(
+        (row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent)
+      );
+    const emojiTexts = (mesh) =>
+      mesh.material.subMaterials.map((m) => m.metadata?.textParams?.text).filter(Boolean);
+    const width = (mesh) => {
+      mesh.computeWorldMatrix(true);
+      mesh.refreshBoundingInfo();
+      const box = mesh.getBoundingInfo().boundingBox;
+      return box.maximumWorld.x - box.minimumWorld.x;
+    };
+    const pictogram = (options) => {
+      const name = flock.createPictogram(`pictogram${made.length}`, {
+        table: 'Travel',
+        labels: 'Way',
+        sizes: 'Children',
+        emoji: 'Icon',
+        colours: PICTOGRAM_NONE,
+        ...options,
+      });
+      const mesh = flock.scene.getMeshByName(name);
+      made.push(mesh);
+      return mesh;
+    };
+
+    beforeEach(function () {
+      made = [];
+      flock.tables = new Map();
+      flock.createTable('Travel', ['Way', 'Icon', 'Children'], [], { Icon: { type: 'emoji' } });
+      flock.addTableRow('Travel', ['Walk', '\u{1F6B6}', 3]);
+      flock.addTableRow('Travel', ['Bus', '\u{1F68C}', 1.5]);
+    });
+
+    afterEach(function () {
+      for (const mesh of made) if (!mesh.isDisposed()) flock.disposeMesh(mesh);
+    });
+
+    it('builds one mesh with a label and an emoji for each row', function () {
+      const mesh = pictogram();
+      expect(flock.isPictogram(mesh)).to.equal(true);
+      expect(flock.isPieChart(mesh)).to.equal(false);
+      expect(labels(mesh)).to.have.length(2);
+      expect(numbers(mesh)).to.have.length(3);
+      expect(emojiTexts(mesh)).to.deep.equal(['\u{1F6B6}', '\u{1F68C}']);
+      expect(twinRows(mesh)).to.deep.equal([
+        ['Walk', '3'],
+        ['Bus', '1.5'],
+      ]);
+    });
+
+    it('stands on its base centred on the given position', function () {
+      const mesh = pictogram({ position: [0, 0, 0] });
+      mesh.computeWorldMatrix(true);
+      mesh.refreshBoundingInfo();
+      const box = mesh.getBoundingInfo().boundingBox;
+      expect(box.minimumWorld.y).to.be.closeTo(0, 1e-6);
+      expect(box.minimumWorld.x + box.maximumWorld.x).to.be.closeTo(0, 1e-6);
+    });
+
+    it('grows when the table changes', async function () {
+      const mesh = pictogram();
+      const before = width(mesh);
+      flock.addTableRow('Travel', ['Walk', '\u{1F6B6}', 4]);
+      flock.addTableRow('Travel', ['Car', '\u{1F697}', 1]);
+      await settle();
+      expect(width(mesh)).to.be.greaterThan(before);
+      expect(labels(mesh)).to.have.length(3);
+      expect(numbers(mesh)).to.have.length(7);
+    });
+
+    it('shows a scale along the top of rows, or up the edge of a stack', function () {
+      const row = pictogram({ position: [0, 0, 0] });
+      row.computeWorldMatrix(true);
+      row.refreshBoundingInfo();
+      const top = row.getBoundingInfo().boundingBox.maximum.y;
+      const across = numbers(row).map((plane) => plane.parent.position);
+      expect(across).to.have.length(3);
+      expect(across.every((at) => at.y > top)).to.equal(true);
+      expect(across[2].x).to.be.greaterThan(across[0].x);
+
+      const stack = pictogram({ layout: 'STACK', position: [0, 0, 0] });
+      stack.computeWorldMatrix(true);
+      stack.refreshBoundingInfo();
+      const left = stack.getBoundingInfo().boundingBox.minimum.x;
+      const scale = numbers(stack).map((plane) => plane.parent.position);
+      expect(scale).to.have.length(3);
+      expect(scale.every((at) => at.x < left)).to.equal(true);
+      expect(scale[2].y).to.be.greaterThan(scale[0].y);
+      expect(numbers(stack).every((plane) => plane.rotation.z === 0)).to.equal(true);
+      expect(labels(stack).every((plane) => plane.rotation.z > 0)).to.equal(true);
+    });
+
+    it('adds a key when each icon is not worth one', function () {
+      const key = (mesh) => mesh.getChildMeshes(false).filter((child) => /_key$/.test(child.name));
+      expect(key(pictogram())).to.have.length(0);
+      const mesh = pictogram({ each: 2 });
+      expect(key(mesh)).to.have.length(1);
+      const white = mesh.material.subMaterials.at(-1);
+      expect((white.diffuseColor ?? white.albedoColor).toHexString().toLowerCase()).to.equal(
+        '#ffffff'
+      );
+    });
+
+    it('leaves the numbers out when asked', function () {
+      const mesh = pictogram({ numbers: false });
+      expect(labels(mesh)).to.have.length(2);
+      expect(numbers(mesh)).to.have.length(0);
+    });
+
+    it('puts emoji on white icons when no colour is chosen', function () {
+      const mesh = pictogram();
+      const bodies = mesh.material.subMaterials.filter((m) => !m.metadata?.textParams);
+      expect(bodies).to.have.length(2);
+      for (const m of bodies) {
+        expect((m.diffuseColor ?? m.albedoColor).toHexString().toLowerCase()).to.equal('#ffffff');
+      }
+    });
+
+    it('stacks icons upwards with the labels below the columns', function () {
+      const mesh = pictogram({ layout: 'STACK', position: [0, 0, 0] });
+      mesh.computeWorldMatrix(true);
+      mesh.refreshBoundingInfo();
+      const box = mesh.getBoundingInfo().boundingBox;
+      expect(box.maximumWorld.y - box.minimumWorld.y).to.be.closeTo(3.4, 1e-6);
+      expect(box.minimumWorld.x + box.maximumWorld.x).to.be.closeTo(0, 1e-6);
+      const heights = labels(mesh).map((label) => label.parent.position.y);
+      expect(Math.max(...heights)).to.be.lessThan(0);
+    });
+
+    it('paints cubes or discs from colours with no emoji', function () {
+      for (const shape of ['cube', 'disc']) {
+        const mesh = pictogram({ emoji: PICTOGRAM_NONE, colours: PIE_DEFAULT_COLOURS, shape });
+        expect(emojiTexts(mesh)).to.deep.equal([]);
+        const colours = mesh.material.subMaterials.map((m) =>
+          (m.diffuseColor ?? m.albedoColor).toHexString().toLowerCase()
+        );
+        expect(colours).to.deep.equal(PIE_PALETTE.slice(0, 2));
+      }
+    });
+
+    it('keeps colours set by code when the table changes', async function () {
+      const mesh = pictogram();
+      flock.changeColorMesh(mesh, '#00ff00');
+      const green = () =>
+        mesh.material.subMaterials.filter(
+          (m) => (m.diffuseColor ?? m.albedoColor)?.toHexString().toLowerCase() === '#00ff00'
+        ).length;
+      expect(green()).to.equal(2);
+      flock.addTableRow('Travel', ['Car', '\u{1F697}', 1]);
+      await settle();
+      expect(green()).to.equal(3);
+      expect(emojiTexts(mesh)).to.have.length(3);
+    });
+
+    it('frees its emoji materials when disposed', function () {
+      const mesh = pictogram();
+      const emoji = mesh.material.subMaterials.filter((m) => m.metadata?.textParams);
+      flock.disposeMesh(mesh);
+      expect(emoji.every((m) => !flock.scene.materials.includes(m))).to.equal(true);
+    });
+
+    it('generates a pictogram for the table and columns in the block', function () {
+      if (!Blockly.Blocks.create_pictogram) defineTableBlocks();
+      const code = compileFlockProject(
+        project({
+          type: 'create_pictogram',
+          fields: {
+            ID_VAR: { name: 'pictogram' },
+            TABLE: { name: 'Travel' },
+            LABELS: 'Way',
+            SIZES: 'Children',
+            SHAPE: 'disc',
+            LAYOUT: 'STACK',
+            NUMBERS: 'FALSE',
+            EMOJI: 'Icon',
+            COLOURS: PICTOGRAM_NONE,
+            MATERIAL: PICTOGRAM_NONE,
+          },
+          inputs: { EACH: number(2), SIZE: number(1.5), X: number(1), Y: number(2), Z: number(3) },
+        })
+      );
+      expect(code).to.match(
+        /pictogram = createPictogram\("pictogram__[^"]+", \{ table: "Travel", labels: "Way", sizes: "Children", each: 2, shape: "disc", layout: "STACK", numbers: false, emoji: "Icon", colours: "__none__", material: "__none__", size: 1\.5, position: \[1, 2, 3\]/
+      );
+      expect(() => flock.prepareUserCode(code)).not.to.throw();
     });
   });
 }

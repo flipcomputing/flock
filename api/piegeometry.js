@@ -21,7 +21,7 @@ export function pieColumnDefaults(specs) {
   };
 }
 
-function columnIndex(columns, name) {
+export function columnIndex(columns, name) {
   if (typeof name !== 'string' || name === '') return -1;
   const exact = columns.indexOf(name);
   if (exact !== -1) return exact;
@@ -29,13 +29,13 @@ function columnIndex(columns, name) {
   return columns.findIndex((c) => String(c).toLowerCase() === lower);
 }
 
-function sizeOf(value) {
+export function sizeOf(value) {
   if (typeof value === 'number') return value;
   if (typeof value !== 'string' || value.trim() === '') return NaN;
   return Number(value);
 }
 
-function paletteColours(count) {
+export function paletteColours(count) {
   const colours = Array.from({ length: count }, (_, i) => PIE_PALETTE[i % PIE_PALETTE.length]);
   if (count > 1 && colours[count - 1] === colours[0]) {
     colours[count - 1] = PIE_PALETTE[count % PIE_PALETTE.length];

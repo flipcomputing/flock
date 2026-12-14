@@ -3048,6 +3048,9 @@ function scaleMemberSizeInputs(block, factor, { mesh = null, suppress = null } =
       mul(block, 'RADIUS');
       mul(block, 'THICKNESS');
       break;
+    case 'create_pictogram':
+      mul(block, 'SIZE');
+      break;
     case 'create_donut':
     case 'create_ring': {
       const dims = mesh?.metadata?.ringDimensions ?? mesh?.metadata?.donutDimensions;
@@ -3517,6 +3520,12 @@ export function updateScaleBlock(mesh, originalBottomY = null) {
       case 'create_pie_chart':
         setNumberInputs(block, { RADIUS: Math.max(w, h) / 2, THICKNESS: d });
         break;
+
+      case 'create_pictogram': {
+        const grown = Math.max(Math.abs(mesh.scaling.x), Math.abs(mesh.scaling.y));
+        setNumberInputs(block, { SIZE: (getNumberInput(block, 'SIZE') || 1) * grown });
+        break;
+      }
 
       case 'create_donut':
         setWallSizeInputs(block, { diameter: w, thickness: h });

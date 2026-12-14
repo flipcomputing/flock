@@ -162,6 +162,11 @@ const AVAILABLE_SUITES = [
     pattern: '@piegeometry',
   },
   {
+    id: 'pictogramgeometry',
+    name: 'Pictogram Geometry Tests',
+    pattern: '@pictogramgeometry',
+  },
+  {
     id: 'terrain',
     name: 'Terrain From Table Tests',
     pattern: '@terrain',

@@ -19,6 +19,7 @@ import {
   hasComputedValue,
   mapSourceFromBlock,
   readLineFromBlock,
+  readPictogramFromBlock,
   readPieFromBlock,
 } from './blockmesh.js';
 
@@ -53,6 +54,7 @@ export function createMeshOnCanvas(block) {
     'create_freeform',
     'create_line',
     'create_pie_chart',
+    'create_pictogram',
     'create_donut',
     'create_ring',
     'create_plane',
@@ -736,6 +738,13 @@ function createShapeInternal(block) {
     case 'create_pie_chart':
       newMesh = flock.createPieChart(`pie__${block.id}`, {
         ...readPieFromBlock(block),
+        position: [position.x, position.y, position.z],
+      });
+      break;
+
+    case 'create_pictogram':
+      newMesh = flock.createPictogram(`pictogram__${block.id}`, {
+        ...readPictogramFromBlock(block),
         position: [position.x, position.y, position.z],
       });
       break;

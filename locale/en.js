@@ -470,8 +470,10 @@ export default {
   create_table_copies:
     'add collection %1 from %2 rows of %3 \nlayout: %4 spacing: %5 per row: %6 \nvolume: %10 width: %7 height: %8 depth: %9 \ncolor: %11 material: %12 alpha: %13 label: %14 note: %15 %16 \neach: %17 row: %18 number: %19 %20',
   create_board: 'add board %1 showing %2 %3 width: %4 height: %5 rows: %6 \n%10 x: %7 y: %8 z: %9',
+  create_pictogram:
+    'add pictogram %1 showing %2 labels: %3 amount: %4 each icon: %5 \nlayout: %15 shape: %6 emoji: %7 color: %8 material: %9 numbers: %16 \nsize: %10 %14 x: %11 y: %12 z: %13',
   create_pie_chart:
-    'add pie chart %1 showing %2 labels: %3 sizes: %4 colors: %5 \nradius: %6 thickness: %7 %11 x: %8 y: %9 z: %10',
+    'add pie chart %1 showing %2 labels: %3 amount: %4 colors: %5 \nradius: %6 thickness: %7 %11 x: %8 y: %9 z: %10',
   table_add_row: 'add row to %1 %2 %3 %4 %5',
   table_add_row_end_option: 'at end',
   table_add_row_at_option: 'at row',
@@ -1438,6 +1440,7 @@ export default {
   tallest_buildings_tables_ui: 'Tallest buildings (tables)',
   letter_frequency_ui: 'Letter frequency',
   tree_heights_ui: 'Tree heights',
+  how_i_get_to_school_ui: 'How I get to school',
   periodic_discovery_ui: 'Discovering the elements',
   reaction_time_ui: 'Reaction time test',
   hut_builder_ui: 'Hut builder',
@@ -1652,11 +1655,15 @@ export default {
     'Add one copy of an object for each row of a table. Volume, width, height, depth, color, material, alpha, label and note can come from columns. Click an object to play its note. The object is the first item. It changes when the table changes.',
   copies_link_none: 'none',
   create_pie_chart_tooltip:
-    'Add a 3D pie chart of a table. Each label gets one slice, sized by a number column or by counting rows. It changes when the table changes.',
+    'Add a 3D pie chart of a table. Each label gets one slice. Its size is the amount from a number column, or from counting rows. It changes when the table changes.',
   pie_count_rows: 'count rows',
   pie_default_colours: 'default',
   pie_count_heading: 'Count',
   pie_percent_heading: 'Percent',
+  create_pictogram_tooltip:
+    'Add a 3D pictogram of a table. Each label gets a row of icons, one for each amount in "each icon". Icons can show an emoji, a color and a material from columns. It changes when the table changes.',
+  pictogram_shape_cube: 'cube',
+  pictogram_shape_disc: 'disc',
   table_add_row_tooltip:
     'Add a row at the end of the table, or at a row number. The rows from that number move down by one. Give one value for each column, in column order. The first row is row 1.',
   table_get_value_tooltip: 'The value in one cell of the table. The first row is row 1.',

@@ -11,6 +11,7 @@ import {
   PIE_RADIUS,
   PIE_THICKNESS,
 } from '../api/piegeometry.js';
+import { PICTOGRAM_EACH, PICTOGRAM_NONE, PICTOGRAM_SIZE } from '../api/pictogramgeometry.js';
 
 export function registerTablesGenerators(javascriptGenerator) {
   const value = (block, name, fallback) =>
@@ -82,6 +83,25 @@ export function registerTablesGenerators(javascriptGenerator) {
       `colours: ${field('COLOURS', PIE_DEFAULT_COLOURS)}`,
       `radius: ${value(block, 'RADIUS', String(PIE_RADIUS))}`,
       `thickness: ${value(block, 'THICKNESS', String(PIE_THICKNESS))}`,
+      `position: ${getPositionTuple(block)}`,
+    ]);
+  };
+
+  javascriptGenerator.forBlock['create_pictogram'] = function (block) {
+    const { userVariableName } = getVariableInfo(block, 'TABLE');
+    const field = (name, fallback) => JSON.stringify(block.getFieldValue(name) ?? fallback);
+    return createMesh(block, 'Pictogram', [
+      `table: ${JSON.stringify(userVariableName)}`,
+      `labels: ${field('LABELS', '')}`,
+      `sizes: ${field('SIZES', PIE_COUNT_ROWS)}`,
+      `each: ${value(block, 'EACH', String(PICTOGRAM_EACH))}`,
+      `shape: ${field('SHAPE', 'cube')}`,
+      `layout: ${field('LAYOUT', 'ROW')}`,
+      `numbers: ${block.getFieldValue('NUMBERS') !== 'FALSE'}`,
+      `emoji: ${field('EMOJI', PICTOGRAM_NONE)}`,
+      `colours: ${field('COLOURS', PIE_DEFAULT_COLOURS)}`,
+      `material: ${field('MATERIAL', PICTOGRAM_NONE)}`,
+      `size: ${value(block, 'SIZE', String(PICTOGRAM_SIZE))}`,
       `position: ${getPositionTuple(block)}`,
     ]);
   };

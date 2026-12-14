@@ -102,6 +102,8 @@ const LATE_BOUND_CREATE_TYPES = new Set([
 
 const PIE_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS']);
 const PIE_CHANGES = new Set([...PIE_FIELDS, 'RADIUS', 'THICKNESS']);
+const PICTOGRAM_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SHAPE', 'LAYOUT', 'NUMBERS', 'EMOJI', 'COLOURS', 'MATERIAL']);
+const PICTOGRAM_CHANGES = new Set([...PICTOGRAM_FIELDS, 'EACH', 'SIZE']);
 const BOARD_CHANGES = new Set(['TABLE', 'WIDTH', 'HEIGHT', 'ROWS']);
 
 const LINE_CHANGES = new Set([
@@ -727,6 +729,22 @@ function readBoardFromBlock(block) {
     if (!Number.isFinite(board[key])) delete board[key];
   }
   return board;
+}
+
+export function readPictogramFromBlock(block) {
+  return {
+    table: block.getField('TABLE')?.getText() ?? '',
+    labels: block.getFieldValue('LABELS'),
+    sizes: block.getFieldValue('SIZES'),
+    each: readNumberInput(block, 'EACH', 1),
+    shape: block.getFieldValue('SHAPE'),
+    layout: block.getFieldValue('LAYOUT'),
+    numbers: block.getFieldValue('NUMBERS') !== 'FALSE',
+    emoji: block.getFieldValue('EMOJI'),
+    colours: block.getFieldValue('COLOURS'),
+    material: block.getFieldValue('MATERIAL'),
+    size: readNumberInput(block, 'SIZE', 1),
+  };
 }
 
 export function readPieFromBlock(block) {
@@ -1540,6 +1558,15 @@ function handlePrimitiveGeometryChange(mesh, block, changed) {
     case 'create_line': {
       if (LINE_CHANGES.has(changed)) {
         flock.setLineShape(mesh, readLineFromBlock(block, mesh.metadata.line));
+        repositionPrimitiveFromBlock();
+      }
+      break;
+    }
+
+    case 'create_pictogram': {
+      if (PICTOGRAM_CHANGES.has(changed)) {
+        flock.setPictogramShape(mesh, readPictogramFromBlock(block));
+        if (changed === 'SIZE') mesh.scaling.set(1, 1, 1);
         repositionPrimitiveFromBlock();
       }
       break;
@@ -2437,6 +2464,8 @@ export function updateMeshFromBlock(meshesOrMesh, block, changeEvent) {
     } else if (block.type === 'create_line' && LINE_CHANGES.has(changeEvent.name)) {
       changed = changeEvent.name;
     } else if (block.type === 'create_pie_chart' && PIE_FIELDS.has(changeEvent.name)) {
+      changed = changeEvent.name;
+    } else if (block.type === 'create_pictogram' && PICTOGRAM_FIELDS.has(changeEvent.name)) {
       changed = changeEvent.name;
     } else if (block.type === 'create_board' && changeEvent.name === 'TABLE') {
       changed = 'TABLE';

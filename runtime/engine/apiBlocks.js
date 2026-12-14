@@ -25,6 +25,11 @@ import {
   PIE_RADIUS,
   PIE_THICKNESS,
 } from '../../api/piegeometry.js';
+import {
+  PICTOGRAM_EACH,
+  PICTOGRAM_NONE,
+  PICTOGRAM_SIZE,
+} from '../../api/pictogramgeometry.js';
 
 const { variable, input, constant, field, flag, name, object, list } = arg;
 
@@ -1213,6 +1218,22 @@ export function registerApiExecutors(map) {
       opt.constant('colours', block.getFieldValue('COLOURS') ?? PIE_DEFAULT_COLOURS),
       opt.input('radius', 'RADIUS', PIE_RADIUS),
       opt.input('thickness', 'THICKNESS', PIE_THICKNESS),
+      opt.tuple('position'),
+    ])(block, c)
+  );
+  define('create_pictogram', (block, c) =>
+    createMesh('createPictogram', [
+      opt.constant('table', c.variableName(block.getFieldValue('TABLE'))),
+      opt.constant('labels', block.getFieldValue('LABELS') ?? ''),
+      opt.constant('sizes', block.getFieldValue('SIZES') ?? PIE_COUNT_ROWS),
+      opt.input('each', 'EACH', PICTOGRAM_EACH),
+      opt.constant('shape', block.getFieldValue('SHAPE') ?? 'cube'),
+      opt.constant('layout', block.getFieldValue('LAYOUT') ?? 'ROW'),
+      opt.constant('numbers', block.getFieldValue('NUMBERS') !== 'FALSE'),
+      opt.constant('emoji', block.getFieldValue('EMOJI') ?? PICTOGRAM_NONE),
+      opt.constant('colours', block.getFieldValue('COLOURS') ?? PIE_DEFAULT_COLOURS),
+      opt.constant('material', block.getFieldValue('MATERIAL') ?? PICTOGRAM_NONE),
+      opt.input('size', 'SIZE', PICTOGRAM_SIZE),
       opt.tuple('position'),
     ])(block, c)
   );

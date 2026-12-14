@@ -766,6 +766,50 @@ export const cases = {
       { name: 'Votes', id: 'v_Votes', type: 'Table' },
     ],
   },
+  pictogram: {
+    ...project(
+      ['pictogram'],
+      [
+        start(
+          {
+            type: 'table_create',
+            fields: { VAR: { id: 'v_Travel' } },
+            extraState: { columns: ['Way', 'Icon', 'Children'] },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Travel' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Walk'), txt('\u{1F6B6}'), num(3)) },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Travel' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Bus'), txt('\u{1F68C}'), num(1.5)) },
+          },
+          {
+            type: 'create_pictogram',
+            fields: {
+              ID_VAR: varRef('pictogram'),
+              TABLE: { id: 'v_Travel' },
+              LABELS: 'Way',
+              SIZES: 'Children',
+              SHAPE: 'disc',
+              LAYOUT: 'STACK',
+              NUMBERS: 'FALSE',
+              EMOJI: 'Icon',
+              COLOURS: '__default__',
+              MATERIAL: '__none__',
+            },
+            inputs: { EACH: num(1), SIZE: num(1), X: num(0), Y: num(1), Z: num(2) },
+          }
+        ),
+      ]
+    ),
+    variables: [
+      { name: 'pictogram', id: 'v_pictogram' },
+      { name: 'Travel', id: 'v_Travel', type: 'Table' },
+    ],
+  },
   board_screen: {
     ...project(
       ['board'],

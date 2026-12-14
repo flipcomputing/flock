@@ -406,8 +406,10 @@ export default {
   table_create: 'tabla %1 %2', // ai
   table_from: 'tabla %1 a partir de %2 %3', // ai
   create_board: 'añadir tablero %1 que muestra %2 %3 ancho: %4 alto: %5 filas: %6 \n%10 x: %7 y: %8 z: %9', // ai
+  create_pictogram:
+    'añadir pictograma %1 que muestra %2 etiquetas: %3 cantidad: %4 cada icono: %5 \ndisposición: %15 forma: %6 emoji: %7 color: %8 material: %9 números: %16 \ntamaño: %10 %14 x: %11 y: %12 z: %13', // ai
   create_pie_chart:
-    'añadir gráfico circular %1 que muestra %2 etiquetas: %3 tamaños: %4 colores: %5 \nradio: %6 grosor: %7 %11 x: %8 y: %9 z: %10', // ai
+    'añadir gráfico circular %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 \nradio: %6 grosor: %7 %11 x: %8 y: %9 z: %10', // ai
   table_add_row: 'añadir fila a %1 %2 %3 %4 %5', // ai
   table_add_row_end_option: 'al final', // ai
   table_add_row_at_option: 'en la fila', // ai
@@ -1324,6 +1326,7 @@ export default {
   tallest_buildings_tables_ui: 'Edificios Más Altos (tablas)', // ai
   letter_frequency_ui: 'Frecuencia de letras', // ai
   tree_heights_ui: 'Altura de los árboles', // ai
+  how_i_get_to_school_ui: 'Cómo voy a la escuela', // ai
   reaction_time_ui: 'Prueba de tiempo de reacción', // ai
   hut_builder_ui: 'Constructor de cabañas', // ai
   tally_counting_ui: 'Contar con palotes', // ai
@@ -1529,11 +1532,15 @@ export default {
   board_placement_world: 'en el mundo', // ai
   board_placement_screen: 'fijo en la pantalla', // ai
   create_pie_chart_tooltip:
-    'Añade un gráfico circular 3D de una tabla. Cada etiqueta tiene una porción, según una columna de números o contando filas. Cambia cuando cambia la tabla.', // ai
+    'Añade un gráfico circular 3D de una tabla. Cada etiqueta tiene una porción. Su tamaño es la cantidad de una columna de números o de contar filas. Cambia cuando cambia la tabla.', // ai
   pie_count_rows: 'contar filas', // ai
   pie_default_colours: 'predeterminados', // ai
   pie_count_heading: 'Cantidad', // ai
   pie_percent_heading: 'Porcentaje', // ai
+  create_pictogram_tooltip:
+    'Añade un pictograma 3D de una tabla. Cada etiqueta tiene una fila de iconos, uno por cada cantidad de "cada icono". Los iconos pueden mostrar un emoji, un color y un material de columnas. Cambia cuando cambia la tabla.', // ai
+  pictogram_shape_cube: 'cubo', // ai
+  pictogram_shape_disc: 'disco', // ai
   table_from_tooltip:
     'Una copia de otra tabla, hecha de nuevo cada vez que empieza el proyecto. Los pasos de dentro cambian la copia, nunca el original. No se guarda nada de ella.', // ai
   table_create_tooltip:

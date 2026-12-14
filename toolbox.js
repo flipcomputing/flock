@@ -6,6 +6,7 @@ import { getPlaceOnGroundEnabled, onControlPreferenceChange } from './ui/control
 import { isFeatureEnabled } from './main/features.js';
 import { translate } from './main/translation.js';
 import { pieColumnDefaults } from './api/piegeometry.js';
+import { pictogramColumnDefaults } from './api/pictogramgeometry.js';
 import { copyColumnDefaults } from './api/copies.js';
 import { showVariableShadows } from './blocks/monitorOptions.js';
 
@@ -4715,6 +4716,19 @@ export function tableFlyoutBlocks(
       inputs: {
         RADIUS: numberShadow(2),
         THICKNESS: numberShadow(0.6),
+        X: numberShadow(0),
+        Y: numberShadow(0),
+        Z: numberShadow(0),
+      },
+    },
+    {
+      kind: 'block',
+      type: 'create_pictogram',
+      keyword: 'pictogram',
+      fields: { TABLE, LAYOUT: 'ROW', ...pictogramColumnDefaults(specs) },
+      inputs: {
+        EACH: numberShadow(1),
+        SIZE: numberShadow(1),
         X: numberShadow(0),
         Y: numberShadow(0),
         Z: numberShadow(0),

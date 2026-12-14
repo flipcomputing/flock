@@ -12,7 +12,7 @@ import {
 import { addInitialTransformRows } from './initialTransformRows.js';
 import { addBoardPlacement, addPlacementOption, handleBoardBlockEvent } from './boardPlacement.js';
 import { nextVariableName } from './variableNames.js';
-import { translate, getTooltip } from '../main/translation.js';
+import { translate, getTooltip, getOption } from '../main/translation.js';
 import {
   UNIT_LENGTH,
   cellNumber,
@@ -21,6 +21,12 @@ import {
   normaliseMoney,
 } from '../api/tables.js';
 import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, pieColumnDefaults } from '../api/piegeometry.js';
+import {
+  PICTOGRAM_LAYOUTS,
+  PICTOGRAM_NONE,
+  PICTOGRAM_SHAPES,
+  pictogramColumnDefaults,
+} from '../api/pictogramgeometry.js';
 import { NO_LINK, TABLE_COPIES_TYPE, copyColumnDefaults } from '../api/copies.js';
 import { isProjectLoading } from '../main/projectLoading.js';
 import {
@@ -308,7 +314,10 @@ class FieldChartColumn extends FieldTableColumn {
   }
 
   columnOptions() {
-    let options = super.columnOptions().filter(([, value]) => value !== this.special?.value);
+    const specials = [this.special ?? []].flat();
+    let options = super
+      .columnOptions()
+      .filter(([, value]) => !specials.some((special) => special.value === value));
     if (this.numeric) {
       const block = this.getSourceBlock();
       const workspace = block?.isInFlyout ? block.workspace.targetWorkspace : block?.workspace;
@@ -320,9 +329,12 @@ class FieldChartColumn extends FieldTableColumn {
           value === this.getValue() || (isNumberSpec(specs.get(value)) && mayBeNumbers(data, value))
       );
     }
-    if (!this.special) return options;
-    const item = [translate(this.special.label), this.special.value];
-    return this.special.first ? [item, ...options] : [...options, item];
+    const item = (special) => [translate(special.label), special.value];
+    return [
+      ...specials.filter((special) => special.first).map(item),
+      ...options,
+      ...specials.filter((special) => !special.first).map(item),
+    ];
   }
 }
 
@@ -330,6 +342,8 @@ Blockly.fieldRegistry.register(CHART_COLUMN_FIELD, FieldChartColumn);
 
 export const PIE_CHART_TYPE = 'create_pie_chart';
 const PIE_COLUMN_FIELDS = ['LABELS', 'SIZES', 'COLOURS'];
+export const PICTOGRAM_TYPE = 'create_pictogram';
+const PICTOGRAM_COLUMN_FIELDS = ['LABELS', 'SIZES', 'EMOJI', 'COLOURS', 'MATERIAL'];
 const COPY_COLUMN_FIELDS = [
   'WIDTH',
   'HEIGHT',
@@ -343,6 +357,7 @@ const COPY_COLUMN_FIELDS = [
 ];
 const CHART_COLUMN_FIELDS = {
   [PIE_CHART_TYPE]: PIE_COLUMN_FIELDS,
+  [PICTOGRAM_TYPE]: PICTOGRAM_COLUMN_FIELDS,
   [TABLE_COPIES_TYPE]: COPY_COLUMN_FIELDS,
 };
 
@@ -421,6 +436,43 @@ function fillPieColumns(block) {
     if (value === special[name] || columns.includes(value)) continue;
     block.setFieldValue(defaults[name], name);
   }
+}
+
+const PICTOGRAM_SPECIALS = {
+  SIZES: [PIE_COUNT_ROWS],
+  EMOJI: [PICTOGRAM_NONE],
+  COLOURS: [PIE_DEFAULT_COLOURS, PICTOGRAM_NONE],
+  MATERIAL: [PICTOGRAM_NONE],
+};
+
+function fillPictogramColumns(block) {
+  const workspace = block.isInFlyout ? block.workspace.targetWorkspace : block.workspace;
+  const { columns, specs } = tableColumnInfo(workspace, block.getField('TABLE')?.getText());
+  if (!columns.length) return;
+  const defaults = pictogramColumnDefaults(columns.map((name) => specs.get(name) ?? { name }));
+  for (const name of PICTOGRAM_COLUMN_FIELDS) {
+    const value = block.getFieldValue(name);
+    if (PICTOGRAM_SPECIALS[name]?.includes(value) || columns.includes(value)) continue;
+    block.setFieldValue(defaults[name], name);
+  }
+}
+
+function handlePictogramEvent(block, event) {
+  const tableChanged =
+    event.type === Blockly.Events.BLOCK_CHANGE &&
+    event.blockId === block.id &&
+    event.element === 'field' &&
+    event.name === 'TABLE';
+  if (tableChanged && event.recordUndo && !isProjectLoading()) {
+    const previousGroup = Blockly.Events.getGroup();
+    Blockly.Events.setGroup(event.group || true);
+    try {
+      fillPictogramColumns(block);
+    } finally {
+      Blockly.Events.setGroup(previousGroup || false);
+    }
+  }
+  handleBlockChange(block, event, 'pictogram');
 }
 
 function handlePieChartEvent(block, event) {
@@ -914,6 +966,62 @@ export function defineTableBlocks() {
     }),
     function () {
       registerBlockHandler(this, (changeEvent) => handlePieChartEvent(this, changeEvent));
+      addDoMutatorWithToggleBehavior(this);
+      addInitialTransformRows(this);
+    }
+  );
+
+  const noLink = { value: PICTOGRAM_NONE, label: 'copies_link_none', first: true };
+  defineTableBlock(
+    PICTOGRAM_TYPE,
+    (block) => ({
+      args0: [
+        {
+          type: 'field_variable',
+          name: 'ID_VAR',
+          variable: nextVariableName(block, 'pictogram'),
+        },
+        tableField(),
+        { type: CHART_COLUMN_FIELD, name: 'LABELS' },
+        {
+          type: CHART_COLUMN_FIELD,
+          name: 'SIZES',
+          special: { value: PIE_COUNT_ROWS, label: 'pie_count_rows' },
+        },
+        { type: 'input_value', name: 'EACH', check: 'Number' },
+        {
+          type: 'field_dropdown',
+          name: 'SHAPE',
+          options: PICTOGRAM_SHAPES.map((shape) => [translate(`pictogram_shape_${shape}`), shape]),
+        },
+        { type: CHART_COLUMN_FIELD, name: 'EMOJI', value: PICTOGRAM_NONE, special: noLink },
+        {
+          type: CHART_COLUMN_FIELD,
+          name: 'COLOURS',
+          value: PIE_DEFAULT_COLOURS,
+          special: [
+            { value: PIE_DEFAULT_COLOURS, label: 'pie_default_colours', first: true },
+            noLink,
+          ],
+        },
+        { type: CHART_COLUMN_FIELD, name: 'MATERIAL', value: PICTOGRAM_NONE, special: noLink },
+        { type: 'input_value', name: 'SIZE', check: 'Number' },
+        { type: 'input_value', name: 'X', check: 'Number' },
+        { type: 'input_value', name: 'Y', check: 'Number' },
+        { type: 'input_value', name: 'Z', check: 'Number' },
+        { type: 'field_pick_position', name: 'PICK_POSITION' },
+        {
+          type: 'field_dropdown',
+          name: 'LAYOUT',
+          options: PICTOGRAM_LAYOUTS.map((layout) => [getOption(`copies_${layout}`), layout]),
+        },
+        { type: 'field_checkbox', name: 'NUMBERS', checked: true },
+      ],
+      previousStatement: null,
+      nextStatement: null,
+    }),
+    function () {
+      registerBlockHandler(this, (changeEvent) => handlePictogramEvent(this, changeEvent));
       addDoMutatorWithToggleBehavior(this);
       addInitialTransformRows(this);
     }
