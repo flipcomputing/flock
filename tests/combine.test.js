@@ -98,8 +98,8 @@ export function runCombineTests(flock) {
       expect(code).to.include('operation: "subtract"');
       const [, parts] = code.match(/build: async function \((\w+)\)/);
       const [, tools] = code.match(/tools: async function \((\w+)\)/);
-      expect(code).to.include(`setParent(${parts}, base)`);
-      expect(code).to.include(`setParent(${tools}, hole)`);
+      expect(code).to.include(`joinGroup(${parts}, base)`);
+      expect(code).to.include(`joinGroup(${tools}, hole)`);
     });
 
     it('omits tools for single-compartment operations', function () {
@@ -117,7 +117,7 @@ export function runCombineTests(flock) {
       const code = generate(combine);
       expect(code).not.to.include('combineMeshes');
       expect(code).not.to.include('combined1 =');
-      expect(code).not.to.include('setParent');
+      expect(code).not.to.match(/setParent|joinGroup/);
       expect(code).to.match(/base = createBox[\s\S]*hole = createBox/);
     });
   });

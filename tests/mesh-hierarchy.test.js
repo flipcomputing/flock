@@ -2,9 +2,10 @@ import { expect } from 'chai';
 import { useMockPhysicsScene } from './utils/mockSceneTestUtils.js';
 import * as Blockly from 'blockly';
 import { meshMap } from '../generators/generators.js';
-import { bakeGroupScale, healGroupOrigin, settleGroupRotation, updateChildBlockRotations, updateScaleBlock, setGizmoManager, gizmoManager } from '../ui/gizmos.js';
-import { suppressBlockLiveUpdates, unsuppressBlockLiveUpdates, updateMeshFromBlock, syncGroupParentOnMove, setGroupSelectionFollower, getColorRoot, handleMaterialOrColorChange, updateBlockColorAndHighlight } from '../ui/blockmesh.js';
+import { bakeGroupScale, healGroupOrigin, settleGroupRotation, updateChildBlockRotations, updateScaleBlock, setGizmoManager, gizmoManager, translateGroupedMesh } from '../ui/gizmos.js';
+import { suppressBlockLiveUpdates, unsuppressBlockLiveUpdates, updateMeshFromBlock, syncGroupParentOnMove, findEnclosingGroupBlock, setGroupSelectionFollower, getColorRoot, handleMaterialOrColorChange, updateBlockColorAndHighlight } from '../ui/blockmesh.js';
 import { findInitialSize, getInitialSizeValues } from '../ui/initialTransform.js';
+import { getArrangeMembers } from '../ui/groupArrange.js';
 
 function configureDraco(BABYLON) {
   const base = import.meta?.env?.BASE_URL ?? '/';
@@ -488,6 +489,126 @@ export function runMeshHierarchyTests(flock) {
         expect(groupMesh.position.z).to.be.closeTo(3, 0.01);
       });
 
+      it('should align a rotated round member by its true extent', async function () {
+        const id = 'arrangeTurnedCylinder';
+        flock.createCylinder(id, {
+          color: '#ffffff',
+          height: 1,
+          diameterTop: 2,
+          diameterBottom: 2,
+          position: [0, 0, 0],
+        });
+        meshIds.push(id);
+        const cylinder = flock.scene.getMeshByName(id);
+        cylinder.metadata.blockKey = id;
+        cylinder.rotationQuaternion = flock.BABYLON.Quaternion.RotationAxis(
+          flock.BABYLON.Vector3.Up(),
+          Math.PI / 4
+        );
+        const literal = { getField: (f) => (f === 'NUM' ? {} : null) };
+        const member = {
+          id,
+          type: 'create_cylinder',
+          isEnabled: () => true,
+          getNextBlock: () => null,
+          getInputTargetBlock: (name) => (['X', 'Y', 'Z'].includes(name) ? literal : null),
+        };
+        const groupBlock = { getInputTargetBlock: (name) => (name === 'DO' ? member : null) };
+
+        const [{ bounds }] = getArrangeMembers(groupBlock);
+        expect(bounds.max.x - bounds.min.x).to.be.closeTo(2, 0.01);
+        expect(bounds.max.z - bounds.min.z).to.be.closeTo(2, 0.01);
+      });
+
+      it('should fit its shell to the members when the group is scaled or rotated', async function () {
+        const { Vector3, Quaternion } = flock.BABYLON;
+        await flock.createGroup('localBoundsGroup', { position: [0, 0, 0] });
+        await flock.createBox('localBoundsA', { width: 2, height: 1, depth: 1, position: [-3, 0, 0] });
+        await flock.createBox('localBoundsB', { width: 2, height: 1, depth: 1, position: [3, 0, 0] });
+        meshIds.push('localBoundsGroup', 'localBoundsA', 'localBoundsB');
+        await flock.joinGroup('localBoundsGroup', 'localBoundsA');
+        await flock.joinGroup('localBoundsGroup', 'localBoundsB');
+        const group = flock.scene.getMeshByName('localBoundsGroup');
+        const worldExtent = () => {
+          group.computeWorldMatrix(true);
+          group.refreshBoundingInfo();
+          const bb = group.getBoundingInfo().boundingBox;
+          return bb.maximumWorld.subtract(bb.minimumWorld);
+        };
+        const before = worldExtent();
+
+        group.scaling = new Vector3(2, 2, 2);
+        flock.recomputeGroupGeometry(group);
+        const scaled = worldExtent();
+        expect(scaled.x, 'scaled width').to.be.closeTo(before.x * 2, 0.01);
+        expect(scaled.y, 'scaled height').to.be.closeTo(before.y * 2, 0.01);
+
+        group.scaling = new Vector3(1, 1, 1);
+        group.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), Math.PI / 2);
+        flock.recomputeGroupGeometry(group);
+        const turned = worldExtent();
+        expect(turned.x, 'turned shell spans the old depth').to.be.closeTo(before.z, 0.01);
+        expect(turned.z, 'turned shell spans the old width').to.be.closeTo(before.x, 0.01);
+      });
+
+      it('should not recompute a centred nested group when healing its origin', async function () {
+        await flock.createGroup('healOuter', { position: [0, 0, 0] });
+        await flock.createGroup('healInner', { position: [0, 0, 0] });
+        await flock.createBox('healInnerA', { width: 1, height: 1, depth: 1, position: [5, 0, 0] });
+        await flock.createBox('healOuterB', { width: 1, height: 1, depth: 1, position: [-1, 0, 0] });
+        meshIds.push('healOuter', 'healInner', 'healInnerA', 'healOuterB');
+        await flock.joinGroup('healInner', 'healInnerA');
+        await flock.joinGroup('healOuter', 'healOuterB');
+        await flock.joinGroup('healOuter', 'healInner');
+        const inner = flock.scene.getMeshByName('healInner');
+        expect(inner.position.x, 'inner position is relative to the outer group').to.not.be.closeTo(
+          inner.getAbsolutePosition().x,
+          0.01
+        );
+
+        const original = flock.recomputeGroupGeometry;
+        let calls = 0;
+        flock.recomputeGroupGeometry = (...args) => {
+          calls++;
+          return original.apply(flock, args);
+        };
+        try {
+          healGroupOrigin(inner);
+        } finally {
+          flock.recomputeGroupGeometry = original;
+        }
+        expect(calls).to.equal(0);
+      });
+
+      it('should let an explicit parent outrank group membership, in either order', async function () {
+        const box = (id, x) =>
+          flock.createBox(id, { width: 1, height: 1, depth: 1, position: [x, 0, 0] });
+        await flock.createGroup('joinGroupG', { position: [0, 0, 0] });
+        await box('joinGroupA', -4);
+        await box('joinGroupMember', 4);
+        await flock.joinGroup('joinGroupG', 'joinGroupMember');
+        meshIds.push('joinGroupG', 'joinGroupA', 'joinGroupMember');
+        const group = flock.scene.getMeshByName('joinGroupG');
+        const owner = flock.scene.getMeshByName('joinGroupA');
+
+        // Parent block after the add block: the parent wins.
+        await box('joinGroupLate', 0);
+        meshIds.push('joinGroupLate');
+        await flock.joinGroup('joinGroupG', 'joinGroupLate');
+        expect(flock.scene.getMeshByName('joinGroupLate').parent).to.equal(group);
+        await flock.setParent('joinGroupA', 'joinGroupLate');
+        expect(flock.scene.getMeshByName('joinGroupLate').parent).to.equal(owner);
+        expect(group.position.x, 'group re-centres on its remaining member').to.be.closeTo(4, 0.01);
+
+        // Parent block before the add block: still the parent.
+        const early = flock.setParent('joinGroupA', 'joinGroupEarly');
+        await box('joinGroupEarly', 1);
+        meshIds.push('joinGroupEarly');
+        await flock.joinGroup('joinGroupG', 'joinGroupEarly');
+        await early;
+        expect(flock.scene.getMeshByName('joinGroupEarly').parent).to.equal(owner);
+      });
+
       it('should keep a child at its own world position when parented, and re-centre itself onto it', async function () {
         const groupId = 'hierarchyGroup2';
         const childId = 'hierarchyGroupChild2';
@@ -883,6 +1004,61 @@ export function runMeshHierarchyTests(flock) {
         }
       });
 
+      it('should group a mesh nested inside a group DO, like Play', async function () {
+        this.timeout(15000);
+
+        const groupName = await flock.createGroup('hierarchyGroupNested', { position: [0, 0, 0] });
+        const childName = await flock.createBox('hierarchyGroupNestedChild', {
+          width: 1,
+          height: 1,
+          depth: 1,
+          position: [2, 0, 0],
+        });
+        const groupMesh = flock.scene.getMeshByName(groupName);
+        const childMesh = flock.scene.getMeshByName(childName);
+        groupMesh.metadata.blockKey = 'nestedGroup';
+        childMesh.metadata.blockKey = 'nestedChild';
+        meshIds.push(groupName, childName);
+
+        const container = (type, active, parent) => ({
+          type,
+          getFieldValue: (f) => (f === 'ACTIVE' ? (active ? 'TRUE' : 'FALSE') : null),
+          getSurroundParent: () => parent,
+        });
+        const groupMock = { id: 'nestedGroup', disposed: false, ...container('create_group', true, null) };
+        const memberMock = { id: 'nestedChild', type: 'create_box', disposed: false };
+
+        memberMock.getSurroundParent = () => container('controls_repeat_ext', true, groupMock);
+        expect(findEnclosingGroupBlock(memberMock)).to.equal(groupMock);
+        syncGroupParentOnMove(childMesh, memberMock);
+        expect(childMesh.parent).to.equal(groupMesh);
+
+        memberMock.getSurroundParent = () => container('combine', true, groupMock);
+        expect(findEnclosingGroupBlock(memberMock)).to.equal(null);
+        memberMock.getSurroundParent = () => container('combine', false, groupMock);
+        expect(findEnclosingGroupBlock(memberMock)).to.equal(groupMock);
+
+        const inner = container('create_group', false, groupMock);
+        memberMock.getSurroundParent = () => inner;
+        expect(findEnclosingGroupBlock(memberMock)).to.equal(null);
+        syncGroupParentOnMove(childMesh, memberMock);
+        expect(childMesh.parent).to.equal(null);
+
+        // Explicitly parented to the box whose DO holds it: that parent stays.
+        const ownerName = await flock.createBox('hierarchyGroupNestedOwner', {
+          width: 1,
+          height: 1,
+          depth: 1,
+          position: [-2, 0, 0],
+        });
+        meshIds.push(ownerName);
+        const ownerMesh = flock.scene.getMeshByName(ownerName);
+        childMesh.setParent(ownerMesh);
+        memberMock.getSurroundParent = () => container('create_box', true, groupMock);
+        expect(syncGroupParentOnMove(childMesh, memberMock)).to.equal(null);
+        expect(childMesh.parent).to.equal(ownerMesh);
+      });
+
       it('should resolve colour to the member, not the group', async function () {
         this.timeout(15000);
 
@@ -1125,6 +1301,90 @@ export function runMeshHierarchyTests(flock) {
         }
       });
 
+      it('should scale a mesh parented to a member when baking a group scale', async function () {
+        const groupName = await flock.createGroup('bakeParentedGroup', { position: [0, 0, 0] });
+        const ownerName = await flock.createBox('bakeParentedOwner', { width: 1, height: 1, depth: 1, position: [0, 0, 0] });
+        const riderName = await flock.createBox('bakeParentedRider', { width: 1, height: 1, depth: 1, position: [2, 0, 0] });
+        const groupMesh = flock.scene.getMeshByName(groupName);
+        const owner = flock.scene.getMeshByName(ownerName);
+        const rider = flock.scene.getMeshByName(riderName);
+        owner.setParent(groupMesh);
+        rider.setParent(owner);
+        flock.recomputeGroupGeometry(groupMesh);
+        meshIds.push(groupName);
+        owner.metadata.blockKey = 'bakeParentedOwnerKey';
+        rider.metadata.blockKey = 'bakeParentedRiderKey';
+        const ownerMock = mockBoxBlock({ WIDTH: 1, HEIGHT: 1, DEPTH: 1, X: 0, Y: 0, Z: 0 });
+        const riderMock = mockBoxBlock({ WIDTH: 1, HEIGHT: 1, DEPTH: 1, X: 2, Y: 0, Z: 0 });
+        meshMap['bakeParentedOwnerKey'] = ownerMock.block;
+        meshMap['bakeParentedRiderKey'] = riderMock.block;
+        try {
+          groupMesh.scaling.set(2, 2, 2);
+          groupMesh.computeWorldMatrix(true);
+          expect(bakeGroupScale(groupMesh)).to.be.true;
+          expect(ownerMock.holders.WIDTH._v).to.be.closeTo(2, 1e-4);
+          expect(riderMock.holders.WIDTH._v, 'rider size').to.be.closeTo(2, 1e-4);
+          expect(riderMock.holders.X._v, 'rider position').to.be.closeTo(
+            flock.getBlockPositionFromMesh(rider).x,
+            1e-3
+          );
+        } finally {
+          delete meshMap['bakeParentedOwnerKey'];
+          delete meshMap['bakeParentedRiderKey'];
+        }
+      });
+
+      it('should keep ground level members on the ground under their new place when a group moves', async function () {
+        const groupName = await flock.createGroup('groundMoveGroup', { position: [0, 0, 0] });
+        const memberName = await flock.createBox('groundMoveMember', { width: 1, height: 1, depth: 1, position: [0, 0, 0] });
+        const groupMesh = flock.scene.getMeshByName(groupName);
+        const member = flock.scene.getMeshByName(memberName);
+        member.setParent(groupMesh);
+        flock.recomputeGroupGeometry(groupMesh);
+        meshIds.push(groupName);
+        member.metadata.blockKey = 'groundMoveKey';
+
+        const holders = { X: { _v: 0 }, Y: null, Z: { _v: 0 } };
+        const num = (holder) => ({
+          getField: (f) => (f === 'NUM' ? {} : null),
+          getFieldValue: () => String(holder._v),
+          setFieldValue: (nv) => {
+            holder._v = Number(nv);
+          },
+        });
+        let yTarget = {
+          type: 'ground_level',
+          dispose: () => {
+            holders.Y = { _v: 0 };
+            yTarget = num(holders.Y);
+          },
+        };
+        const targets = { X: () => num(holders.X), Y: () => yTarget, Z: () => num(holders.Z) };
+        meshMap['groundMoveKey'] = {
+          id: 'groundMoveKey',
+          type: 'create_box',
+          disposed: false,
+          getFieldValue: () => null,
+          getInput: (name) => (targets[name] ? { connection: { targetBlock: targets[name] } } : null),
+          getInputTargetBlock: (name) => targets[name]?.() ?? null,
+        };
+        const originalGround = flock.getGroundLevelAt;
+        flock.getGroundLevelAt = (x) => (x > 3 ? 1 : 0);
+        try {
+          translateGroupedMesh(groupMesh, new flock.BABYLON.Vector3(2, 0, 0));
+          expect(holders.X._v).to.be.closeTo(2, 1e-4);
+          expect(yTarget.type, 'level ground keeps ground level').to.equal('ground_level');
+
+          translateGroupedMesh(groupMesh, new flock.BABYLON.Vector3(2, 0, 0));
+          expect(holders.X._v).to.be.closeTo(4, 1e-4);
+          expect(yTarget.type, 'higher ground keeps ground level').to.equal('ground_level');
+          expect(member.getAbsolutePosition().y, 'stands on the higher ground').to.be.closeTo(1.5, 1e-4);
+        } finally {
+          flock.getGroundLevelAt = originalGround;
+          delete meshMap['groundMoveKey'];
+        }
+      });
+
       it('should write scale-baked member values at 4dp and snap live onto them', async function () {
         this.timeout(15000);
 
@@ -1286,13 +1546,13 @@ export function runMeshHierarchyTests(flock) {
 
           updateChildBlockRotations(groupMesh);
 
-          const is1dp = (v) => Math.abs(v * 10 - Math.round(v * 10)) < 1e-6;
+          const is2dp = (v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
           const is4dp = (v) => Math.abs(v * 1e4 - Math.round(v * 1e4)) < 1e-6;
           for (const v of Object.values(memberHolders).map((h) => h._v)) {
             expect(v, 'baked position at 4dp').to.satisfy(is4dp);
           }
           for (const v of Object.values(rot.holders).map((h) => h._v)) {
-            expect(v, 'baked rotation at 1dp').to.satisfy(is1dp);
+            expect(v, 'baked rotation at 2dp').to.satisfy(is2dp);
           }
           expect(rot.holders.Y._v).to.be.closeTo(45, 0.1);
 
@@ -1300,6 +1560,20 @@ export function runMeshHierarchyTests(flock) {
           expect(live.x).to.be.closeTo(memberHolders.X._v, 1e-4);
           expect(live.y).to.be.closeTo(memberHolders.Y._v, 1e-4);
           expect(live.z).to.be.closeTo(memberHolders.Z._v, 1e-4);
+        } finally {
+          delete meshMap[memberBlock.id];
+        }
+      });
+
+      it('should write member rotations to hundredths of a degree', async function () {
+        this.timeout(15000);
+
+        const { groupMesh, rot, memberBlock } = await setupRotatingGroup('hierarchyGroupRot2dp');
+        try {
+          groupMesh.rotationQuaternion = flock.eulerDegreesToQuat(0, 33.333, 0);
+          groupMesh.computeWorldMatrix(true);
+          updateChildBlockRotations(groupMesh);
+          expect(rot.holders.Y._v).to.be.closeTo(33.33, 1e-6);
         } finally {
           delete meshMap[memberBlock.id];
         }

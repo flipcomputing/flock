@@ -312,6 +312,46 @@ function attachToCharacter(api, meshToAttach, targetMesh, logicalName, specFor, 
   });
 }
 
+const isGroupNode = (node) => node?.metadata?.shapeType === 'Group';
+
+function attachToParent(parentModelName, childModelName, api, { keepOwnParent = false } = {}) {
+  if (Array.isArray(childModelName)) {
+    return Promise.all(
+      childModelName.map((child) => attachToParent(parentModelName, child, api, { keepOwnParent }))
+    ).then(() => {});
+  }
+  const attached = new Promise((resolve) => {
+    flock.whenModelReady(parentModelName, (parentMesh) => {
+      flock.whenModelReady(childModelName, (childMesh) => {
+        if (
+          !flock.requireMesh(parentMesh, { api, name: parentModelName }) ||
+          !flock.requireMesh(childMesh, { api, name: childModelName })
+        ) {
+          resolve();
+          return;
+        }
+        const oldParent = childMesh.parent;
+        if (keepOwnParent && oldParent && oldParent !== parentMesh && !isGroupNode(oldParent)) {
+          resolve();
+          return;
+        }
+        childMesh.setParent(parentMesh);
+        if (oldParent !== parentMesh) joinActiveDrives(childMesh);
+        syncAttachedPhysics(childMesh);
+
+        if (isGroupNode(parentMesh)) flock.recomputeGroupGeometry(parentMesh);
+        if (oldParent !== parentMesh && isGroupNode(oldParent) && !oldParent.isDisposed()) {
+          flock.recomputeGroupGeometry(oldParent);
+        }
+
+        resolve();
+      });
+    });
+  });
+  flock._trackPendingChild(parentModelName, attached);
+  return attached;
+}
+
 export const flockMesh = {
   createCapsuleFromBoundingBox(mesh, scene) {
     const CAPSULE_DEGENERATE_EPSILON = 0.01;
@@ -1415,34 +1455,49 @@ export const flockMesh = {
       delete mesh.metadata.originalMax;
     }
   },
-  recomputeGroupGeometry(groupMesh) {
-    if (!groupMesh || groupMesh.metadata?.shapeType !== 'Group') return null;
-    const directChildren = groupMesh.getChildMeshes(true);
+  // The members' extent in the group's own space, so a scaled or rotated
+  // group still fits them. Ghosted CSG source meshes are left out.
+  _groupLocalBounds(groupMesh) {
+    const directChildren = groupMesh?.getChildMeshes(true) ?? [];
     if (!directChildren.length) return null;
-
-    groupMesh.computeWorldMatrix(true);
-    // Ghosted CSG source meshes are excluded from bounds (at any depth) but
-    // still go through the recentre loop below, so their position stays correct.
+    const { Matrix, Vector3 } = flock.BABYLON;
+    const toLocal = Matrix.Invert(groupMesh.computeWorldMatrix(true));
     const isNotGhost = (node) => !node.metadata?.isGhost;
     const boundsChildren = directChildren.filter(isNotGhost);
     let min = null;
     let max = null;
-    (boundsChildren.length ? boundsChildren : directChildren).forEach((child) => {
-      const bounds = child.getHierarchyBoundingVectors(true, isNotGhost);
+    const extend = (worldPoint) => {
+      const p = Vector3.TransformCoordinates(worldPoint, toLocal);
       if (!min) {
-        min = bounds.min.clone();
-        max = bounds.max.clone();
+        min = p.clone();
+        max = p.clone();
       } else {
-        flock.BABYLON.Vector3.CheckExtends(bounds.min, min, max);
-        flock.BABYLON.Vector3.CheckExtends(bounds.max, min, max);
+        Vector3.CheckExtends(p, min, max);
       }
-    });
+    };
+    for (const child of boundsChildren.length ? boundsChildren : directChildren) {
+      child.computeWorldMatrix(true);
+      if (child.subMeshes) child.getBoundingInfo().boundingBox.vectorsWorld.forEach(extend);
+      else extend(child.absolutePosition);
+      for (const node of child.getDescendants(false)) {
+        if (!isNotGhost(node) || !node.getBoundingInfo || node.getTotalVertices() === 0) continue;
+        node.computeWorldMatrix(true);
+        node.getBoundingInfo().boundingBox.vectorsWorld.forEach(extend);
+      }
+    }
+    return { min, max };
+  },
+  recomputeGroupGeometry(groupMesh) {
+    if (!groupMesh || groupMesh.metadata?.shapeType !== 'Group') return null;
+    const directChildren = groupMesh.getChildMeshes(true);
+    const bounds = flock._groupLocalBounds(groupMesh);
+    if (!bounds) return null;
 
-    const size = max.subtract(min);
-    const newOrigin = new flock.BABYLON.Vector3(
-      (min.x + max.x) / 2,
-      (min.y + max.y) / 2,
-      (min.z + max.z) / 2
+    // Ghosts still go through the recentre below, so their position stays correct.
+    const size = bounds.max.subtract(bounds.min);
+    const newOrigin = flock.BABYLON.Vector3.TransformCoordinates(
+      bounds.min.add(bounds.max).scale(0.5),
+      groupMesh.getWorldMatrix()
     );
 
     directChildren.forEach((child) => child.setParent(null));
@@ -1697,36 +1752,12 @@ export const flockMesh = {
     syncAttachedPhysics(mesh);
   },
   setParent(parentModelName, childModelName) {
-    if (Array.isArray(childModelName)) {
-      return Promise.all(
-        childModelName.map((child) => flock.setParent(parentModelName, child))
-      ).then(() => {});
-    }
-    const attached = new Promise((resolve) => {
-      flock.whenModelReady(parentModelName, (parentMesh) => {
-        flock.whenModelReady(childModelName, (childMesh) => {
-          if (
-            !flock.requireMesh(parentMesh, { api: 'setParent', name: parentModelName }) ||
-            !flock.requireMesh(childMesh, { api: 'setParent', name: childModelName })
-          ) {
-            resolve();
-            return;
-          }
-          const wasChild = childMesh.parent === parentMesh;
-          childMesh.setParent(parentMesh);
-          if (!wasChild) joinActiveDrives(childMesh);
-          syncAttachedPhysics(childMesh);
-
-          if (parentMesh.metadata?.shapeType === 'Group') {
-            flock.recomputeGroupGeometry(parentMesh);
-          }
-
-          resolve();
-        });
-      });
-    });
-    flock._trackPendingChild(parentModelName, attached);
-    return attached;
+    return attachToParent(parentModelName, childModelName, 'setParent');
+  },
+  // Group membership from block nesting: an explicit parent outranks it,
+  // whichever runs first.
+  joinGroup(groupName, childName) {
+    return attachToParent(groupName, childName, 'joinGroup', { keepOwnParent: true });
   },
   parentChild(parentModelName, childModelName, offsetX = 0, offsetY = 0, offsetZ = 0) {
     return new Promise((resolve) => {

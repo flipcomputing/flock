@@ -16,11 +16,10 @@ import {
   updateOrCreateMeshFromBlock,
   handleInitialTransformRowsChange,
   getMeshFromBlock,
-  getMeshesFromBlock,
   getActiveSceneControllerBlockId,
   clearSkyMesh,
   setClearSkyToBlack,
-  syncGroupParentOnMove,
+  syncGroupParentsInStack,
   getCloneDoOwner,
 } from '../ui/blockmesh.js';
 import { removeUIControlsForBlock } from '../ui/uicontrolgizmo.js';
@@ -726,20 +725,11 @@ export function handleMeshLifecycleChange(block, changeEvent) {
   const mesh = getMeshFromBlock(block);
 
   if (changeEvent.type === Blockly.Events.BLOCK_MOVE && changeEvent.blockId === block.id) {
-    if (block.getParent() && !mesh) {
-      updateOrCreateMeshFromBlock(block, changeEvent);
-    } else if (mesh) {
-      // The move may have changed which group (if any) this block's mesh is
-      // a direct child of - convert once, in place, so nothing jumps.
-      syncGroupParentOnMove(mesh, block);
-      // Blockly fires one move event for the head of a dragged stack; blocks
-      // chained after it moved along with it get no event of their own.
-      let sibling = block.getNextBlock?.();
-      while (sibling) {
-        getMeshesFromBlock(sibling).forEach((m) => syncGroupParentOnMove(m, sibling));
-        sibling = sibling.getNextBlock?.();
-      }
-    }
+    if (block.getParent() && !mesh) updateOrCreateMeshFromBlock(block, changeEvent);
+    // The move may have changed which group each mesh in the dragged stack
+    // belongs to - convert once, in place, so nothing jumps. Blockly fires one
+    // move event for the stack's head only.
+    syncGroupParentsInStack(block);
     return true;
   }
 

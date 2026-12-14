@@ -2819,6 +2819,14 @@ function findOrCreateRotateBlock(mesh) {
 // values, so coarser rounding visibly breaks flush alignments, while finer
 // digits are float32 noise from Babylon's world matrices.
 const MEMBER_DECIMALS = 4;
+// Tenths of a degree open visible gaps at the ends of long tilted members.
+const MEMBER_ROTATION_DECIMALS = 2;
+
+function memberRotationInDegrees(mesh) {
+  const euler = mesh.rotationQuaternion ? mesh.rotationQuaternion.toEulerAngles() : mesh.rotation;
+  const { ToDegrees } = flock.BABYLON.Tools;
+  return { x: ToDegrees(euler.x), y: ToDegrees(euler.y), z: ToDegrees(euler.z) };
+}
 
 function writePositionToBlock(block, pos, { decimals = 1 } = {}) {
   if (block.type === 'clone_mesh') {
@@ -3154,26 +3162,9 @@ function scaleMemberSizeInputs(block, factor, { mesh = null, suppress = null } =
 // already aligned. Preserves every world transform.
 export function healGroupOrigin(groupMesh) {
   if (!groupMesh || groupMesh.isDisposed?.()) return;
-  groupMesh.computeWorldMatrix(true);
-  let min = null;
-  let max = null;
-  for (const m of groupMesh.getChildMeshes?.(false) || []) {
-    if (!m || m.isDisposed?.()) continue;
-    const b = m.getHierarchyBoundingVectors(true);
-    if (!b) continue;
-    if (!min) {
-      min = b.min.clone();
-      max = b.max.clone();
-    } else {
-      flock.BABYLON.Vector3.CheckExtends(b.min, min, max);
-      flock.BABYLON.Vector3.CheckExtends(b.max, min, max);
-    }
-  }
-  if (!min || !max) return;
-  const dx = (min.x + max.x) / 2 - groupMesh.position.x;
-  const dy = (min.y + max.y) / 2 - groupMesh.position.y;
-  const dz = (min.z + max.z) / 2 - groupMesh.position.z;
-  if (dx * dx + dy * dy + dz * dz > 1e-6) {
+  const bounds = flock._groupLocalBounds(groupMesh);
+  if (!bounds) return;
+  if (bounds.min.add(bounds.max).scale(0.5).lengthSquared() > 1e-6) {
     flock.recomputeGroupGeometry(groupMesh);
   }
 }
@@ -3286,18 +3277,23 @@ export function bakeGroupScale(groupMesh) {
     return true;
   }
 
+  const groupScaleAbove = (m) => {
+    let factor = 1;
+    for (let p = m.parent; p; p = p.parent) {
+      if (p.metadata?.shapeType === 'Group') factor *= p.scaling.x;
+    }
+    return factor;
+  };
   const factors = new Map();
   const seenKeys = new Set();
   for (const m of entities) {
     const key = m.metadata?.blockKey;
     if (!key || seenKeys.has(key)) return false;
     seenKeys.add(key);
-    let factor = 1;
-    for (let p = m.parent; p; p = p.parent) {
-      if (p.metadata?.shapeType === 'Group') factor *= p.scaling.x;
-    }
-    factors.set(key, factor);
+    factors.set(key, groupScaleAbove(m));
   }
+  // Read before the group scales reset below.
+  const subFactors = new Map(descendants.map((m) => [m, groupScaleAbove(m)]));
 
   const groupId = Blockly.utils.idGenerator.genUid();
   Blockly.Events.setGroup(groupId);
@@ -3346,9 +3342,10 @@ export function bakeGroupScale(groupMesh) {
     restoreParents();
     // Physics bodies rebuild once per direct parent group below, not here:
     // rebuilding twice in one tick corrupts the Havok body.
-    // Members below top-level entities have no size to write, but their
-    // world positions moved, so their blocks update too (read unparented,
-    // like updateChildBlockPositions).
+    // Below top-level entities, a mesh with its own block was parented there
+    // by a parent block: its size scales like a member's. Parts of a model
+    // share its key and only ride along. Positions are read unparented, like
+    // updateChildBlockPositions.
     const snappedSubs = [];
     for (const m of descendants) {
       if (!m || m.isDisposed?.() || m.metadata?.shapeType === 'Group') continue;
@@ -3358,6 +3355,8 @@ export function bakeGroupScale(groupMesh) {
       if (!childBlock || childBlock.disposed) continue;
       seenKeys.add(key);
       suppress(key);
+      // Blocks only: the live mesh already shows the scale through its parent.
+      scaleMemberSizeInputs(childBlock, subFactors.get(m), { suppress });
       const parent = m.parent;
       m.setParent(null);
       let pos;
@@ -4718,7 +4717,7 @@ export function updateChildBlockRotations(mesh, { snap = true } = {}) {
     let rotation;
     let pos;
     try {
-      rotation = getMeshRotationInDegrees(child);
+      rotation = memberRotationInDegrees(child);
       // A rotated group moves its members: persist world positions too, read
       // in the same unparented window, or re-run restores them unrotated.
       pos = readBlockPosition(child, meshMap[key]);
@@ -4726,7 +4725,7 @@ export function updateChildBlockRotations(mesh, { snap = true } = {}) {
       child.setParent(childParent);
     }
 
-    setInitialRotationValues(rotateBlock, rotation);
+    setInitialRotationValues(rotateBlock, rotation, { decimals: MEMBER_ROTATION_DECIMALS });
     let memberBlock = null;
     if (pos) {
       memberBlock = meshMap[key];

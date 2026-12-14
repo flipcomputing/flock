@@ -122,7 +122,7 @@ export function withGroupParent(parentVar, generateFn) {
 }
 
 export function maybeParentToGroup(variableName) {
-  return currentGroupParent ? `setParent(${currentGroupParent}, ${variableName});\n` : '';
+  return currentGroupParent ? `joinGroup(${currentGroupParent}, ${variableName});\n` : '';
 }
 
 export function createMesh(block, meshType, params) {

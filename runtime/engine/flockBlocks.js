@@ -128,7 +128,7 @@ export function createMesh(apiName, entries) {
     const options = compileOptions(block, c, all);
     return statement(options.nodes, (vals, f) => {
       target.set(f, c.apiCall(apiName, [meshId, options.build(vals, f)]));
-      if (group) c.apiCall('setParent', [group.get(f), target.get(f)]);
+      if (group) c.apiCall('joinGroup', [group.get(f), target.get(f)]);
       if (doFn) c.apiCall('runDo', [target.get(f), doFn(f)]);
       if (thenFn) c.apiCall('runThen', [target.get(f), thenFn(f)]);
     });
@@ -176,7 +176,7 @@ export function createModelLike(
     const options = compileOptions(block, c, all);
     return statement(options.nodes, (vals, f) => {
       target.set(f, c.apiCall(apiName, [options.build(vals, f)]));
-      if (group) c.apiCall('setParent', [group.get(f), target.get(f)]);
+      if (group) c.apiCall('joinGroup', [group.get(f), target.get(f)]);
     });
   };
 }
@@ -711,7 +711,7 @@ export function registerFlockExecutors(map) {
         const options = { operation, build: build(f) };
         if (tools) options.tools = tools(f);
         target.set(f, await c.apiCall('combineMeshes', [meshId, options]));
-        if (group) c.apiCall('setParent', [group.get(f), target.get(f)]);
+        if (group) c.apiCall('joinGroup', [group.get(f), target.get(f)]);
       },
       { awaitResult: true }
     );

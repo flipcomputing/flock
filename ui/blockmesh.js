@@ -1787,17 +1787,35 @@ function applyChildBlockPosition(mesh, block) {
   }
 }
 
-export function findEnclosingGroupBlock(block) {
-  const container = block?.getSurroundParent?.();
-  if (!container || container.type !== 'create_group') return null;
-  if (container.getFieldValue('ACTIVE') !== 'TRUE') return null;
-
-  let cur = container.getInput('DO')?.connection?.targetBlock();
-  while (cur) {
-    if (cur === block) return container;
-    cur = cur.getNextBlock();
+// Matches Play: a mesh made anywhere inside a group's DO joins the nearest
+// group, unless an active combine or a definition claims it first.
+function nearestGroupContainer(block) {
+  for (let cur = block?.getSurroundParent?.(); cur; cur = cur.getSurroundParent?.()) {
+    if (cur.type === 'create_group') return cur;
+    if (cur.type === 'combine' && cur.getFieldValue('ACTIVE') === 'TRUE') return null;
+    if (cur.type?.startsWith('procedures_def')) return null;
   }
   return null;
+}
+
+export function findEnclosingGroupBlock(block) {
+  const container = nearestGroupContainer(block);
+  return container?.getFieldValue('ACTIVE') === 'TRUE' ? container : null;
+}
+
+// A dragged stack carries the meshes of every block inside it.
+export function syncGroupParentsInStack(block) {
+  if (!block || block.disposed || isInsideProcedureDefinition(block)) return;
+  for (const moved of block.getDescendants(false)) {
+    if (isInitialTransformBlock(moved)) continue;
+    getMeshesFromBlock(moved).forEach((mesh) => syncGroupParentOnMove(mesh, moved));
+  }
+}
+
+// An explicit parent (another mesh or a bone) set by a parent block outranks
+// group membership, as in Play where that block runs after the group's.
+function hasOwnParent(mesh) {
+  return !!mesh.parent && mesh.parent.metadata?.shapeType !== 'Group';
 }
 
 function resolveGroupMesh(groupBlock) {
@@ -2003,6 +2021,7 @@ export function syncGroupParentOnMove(mesh, block) {
 
   if (newGroupMesh) {
     if (mesh.parent === newGroupMesh || mesh === newGroupMesh) return newGroupMesh;
+    if (hasOwnParent(mesh)) return null;
     mesh.setParent(newGroupMesh);
     // A drop grouping the selected mesh moves selection to the group, like
     // a canvas pick; any other selection is left alone.
@@ -2231,28 +2250,27 @@ function reattachToParent(mesh, parentMesh) {
   if (groupBlock) recomputeGroupPivot(groupBlock);
 }
 
-function getDirectGroupMemberBlocks(groupBlock) {
-  const members = [];
-  let cur = groupBlock?.getInput('DO')?.connection?.targetBlock();
-  while (cur) {
-    members.push(cur);
-    cur = cur.getNextBlock();
-  }
-  return members;
+function getGroupMemberBlocks(groupBlock) {
+  const first = groupBlock?.getInputTargetBlock('DO');
+  if (!first) return [];
+  return first
+    .getDescendants(false)
+    .filter((b) => !isInitialTransformBlock(b) && nearestGroupContainer(b) === groupBlock);
 }
 
 function handleGroupActiveToggle(groupMesh, groupBlock) {
   if (!groupMesh || groupMesh.isDisposed?.()) return;
 
+  const memberBlocks = getGroupMemberBlocks(groupBlock);
   groupActiveToggleListener?.([
     groupMesh,
-    ...getDirectGroupMemberBlocks(groupBlock).flatMap((b) => getMeshesFromBlock(b)),
+    ...memberBlocks.flatMap((b) => getMeshesFromBlock(b)),
   ]);
 
   if (groupBlock.getFieldValue('ACTIVE') === 'TRUE') {
-    getDirectGroupMemberBlocks(groupBlock).forEach((memberBlock) => {
+    memberBlocks.forEach((memberBlock) => {
       getMeshesFromBlock(memberBlock).forEach((mesh) => {
-        if (mesh && mesh !== groupMesh && mesh.parent !== groupMesh) {
+        if (mesh && mesh !== groupMesh && mesh.parent !== groupMesh && !hasOwnParent(mesh)) {
           mesh.setParent(groupMesh);
           flock._syncAttachedPhysics?.(mesh);
         }

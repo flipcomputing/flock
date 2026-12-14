@@ -579,6 +579,7 @@ export const flockSandbox = {
       runThen: this.runThen?.bind(this),
       parentChild: this.parentChild?.bind(this),
       setParent: this.setParent?.bind(this),
+      joinGroup: this.joinGroup?.bind(this),
       mergeMeshes: this.mergeMeshes?.bind(this),
       subtractMeshes: this.subtractMeshes?.bind(this),
       embedMeshes: this.embedMeshes?.bind(this),

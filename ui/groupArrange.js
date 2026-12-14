@@ -16,14 +16,74 @@ export function minMembersFor(mode) {
   return mode === 'distribute' ? 3 : 2;
 }
 
+const isGhost = (node) => !!node.metadata?.isGhost;
+
+// A rotated mesh's bounding box surrounds its rotated local box, which
+// overshoots round shapes; its vertices give the exact extent. Skinned
+// vertices sit in skeleton space, so those keep the box.
+function extendByNode(node, extend) {
+  const { Quaternion, Vector3, VertexBuffer } = flock.BABYLON;
+  const world = node.computeWorldMatrix(true);
+  const rotation = new Quaternion();
+  world.decompose(undefined, rotation);
+  const rotated = Math.abs(rotation.w) < 1 - 1e-9;
+  const positions =
+    rotated && !node.skeleton && !node.hasThinInstances
+      ? node.getVerticesData?.(VertexBuffer.PositionKind)
+      : null;
+  if (!positions) {
+    const bb = node.getBoundingInfo().boundingBox;
+    extend(bb.minimumWorld);
+    extend(bb.maximumWorld);
+    return;
+  }
+  const point = new Vector3();
+  for (let i = 0; i < positions.length; i += 3) {
+    Vector3.TransformCoordinatesFromFloatsToRef(
+      positions[i],
+      positions[i + 1],
+      positions[i + 2],
+      world,
+      point
+    );
+    extend(point);
+  }
+}
+
+function hierarchyBounds(part) {
+  let min = null;
+  let max = null;
+  const extend = (p) => {
+    if (!min) {
+      min = p.clone();
+      max = p.clone();
+    } else {
+      flock.BABYLON.Vector3.CheckExtends(p, min, max);
+    }
+  };
+  part.computeWorldMatrix(true);
+  if (!part.subMeshes) extend(part.absolutePosition);
+  else if (part.getTotalVertices() > 0) extendByNode(part, extend);
+  else {
+    const bb = part.getBoundingInfo().boundingBox;
+    extend(bb.minimumWorld);
+    extend(bb.maximumWorld);
+  }
+  for (const node of part.getDescendants(false)) {
+    if (isGhost(node) || !node.getBoundingInfo || node.getTotalVertices() === 0) continue;
+    extendByNode(node, extend);
+  }
+  return { min, max };
+}
+
 function boundsOf(mesh) {
   mesh.computeWorldMatrix(true);
   const parts = mesh.metadata?.shapeType === 'Group' ? mesh.getChildMeshes(false) : [mesh];
   let min = null;
   let max = null;
   for (const part of parts) {
-    if (!part || part.isDisposed?.()) continue;
-    const b = part.getHierarchyBoundingVectors(true);
+    if (!part || part.isDisposed?.() || isGhost(part)) continue;
+    const b = hierarchyBounds(part);
     if (!ARRANGE_AXES.every((axis) => b.min[axis] <= b.max[axis])) continue;
     if (!min) {
       min = b.min.clone();

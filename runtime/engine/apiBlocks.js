@@ -795,7 +795,7 @@ export function registerApiExecutors(map) {
       }),
       body,
       outer
-        ? node.sync((f) => void c.apiCall('setParent', [outer.get(f), target.get(f)]))
+        ? node.sync((f) => void c.apiCall('joinGroup', [outer.get(f), target.get(f)]))
         : node.empty,
     ]);
   });
@@ -833,7 +833,7 @@ export function registerApiExecutors(map) {
     const options = compileOptions(block, c, entries);
     return statement(options.nodes, (vals, f) => {
       target.set(f, c.apiCall('cloneMesh', [options.build(vals, f)]));
-      if (group) c.apiCall('setParent', [group.get(f), target.get(f)]);
+      if (group) c.apiCall('joinGroup', [group.get(f), target.get(f)]);
     });
   });
   const copiesBlock = (block, c) => {
@@ -920,7 +920,7 @@ export function registerApiExecutors(map) {
     const options = compileOptions(block, c, entries);
     return statement(options.nodes, (vals, f) => {
       target.set(f, c.apiCall('mirror', [source.get(f), options.build(vals, f)]));
-      if (group) c.apiCall('setParent', [group.get(f), target.get(f)]);
+      if (group) c.apiCall('joinGroup', [group.get(f), target.get(f)]);
     });
   });
   const meshOperation = (type, apiName, withBase) =>
@@ -940,7 +940,7 @@ export function registerApiExecutors(map) {
       if (!group) return inner;
       return sequence([
         inner,
-        node.sync((f) => void c.apiCall('setParent', [group.get(f), target.get(f)])),
+        node.sync((f) => void c.apiCall('joinGroup', [group.get(f), target.get(f)])),
       ]);
     });
   meshOperation('merge_meshes', 'mergeMeshes', false);
@@ -1312,7 +1312,7 @@ export function registerApiExecutors(map) {
           f,
           await c.apiCall('addPrefab', [`${c.variableName(id)}__${block.id}`, options])
         );
-        if (group) c.apiCall('setParent', [group.get(f), target.get(f)]);
+        if (group) c.apiCall('joinGroup', [group.get(f), target.get(f)]);
       },
       { awaitResult: true }
     );
