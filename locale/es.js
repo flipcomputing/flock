@@ -213,9 +213,6 @@ export default {
   wait_seconds: 'esperar %1 segundos', // human
   wait_until: 'esperar hasta %1', // human
   local_variable: 'local %1 = %2',
-  for_loop2: 'para cada %1 desde %2 hasta %3 de %4 haz %5', // human
-  for_loop: 'para cada %1 desde %2 hasta %3 de %4 haz %5', // human
-  get_lexical_variable: '%1', // human
 
   // Custom block translations - Effects blocks
   main_light: 'intensidad de luz: %1 color: %2 suelo: %3 sombreado %4', // human
@@ -641,10 +638,6 @@ export default {
   wait_until_tooltip: 'Espera hasta que la condición sea verdadera.', // human
   local_variable_tooltip:
     'Crea una versión local de una variable seleccionada. Oculta la variable global y puede tener un valor distinto.', // human
-  for_loop2_tooltip: 'Bucle desde un número inicial hasta uno final usando un cierto paso.', // human
-  for_loop_tooltip:
-    'Bucle desde un número inicial hasta uno final usando un cierto paso. Haz clic en el menú para seleccionar la variable del bucle para usar en tu código', // human
-  get_lexical_variable_tooltip: 'Obtiene el valor de una variable léxica.', // human
 
   // Tooltip translations - Effects blocks
   main_light_tooltip:
@@ -1725,7 +1718,6 @@ export default {
     "La columna {column} de {table} es para verdadero o falso, así que '{value}' no encaja.", // ai
   table_not_a_row:
     'Eso no es una fila de tabla. Usa una fila de un bloque para cada fila o de un bloque fila de.', // ai
-  table_loop_same_variable: 'Usa variables distintas para la fila y su número.', // ai
   new_table_decision: 'Nueva tabla...', // ai
   rename_table_option: "Renombrar la tabla '%1'", // ai
   delete_table_option: "Borrar la tabla '%1'", // ai

@@ -8,6 +8,21 @@ const PARAM_DEFAULT_SHADOW = { type: 'math_number', fields: { NUM: 0 } };
 const CALLER_ROW_PREFIX = 'ROW_';
 const PARAM_PILL_HEIGHT = 40;
 const PARAM_PILL_X_PADDING = 12;
+const PILL_CLASS = 'flockParamPill';
+
+function colourPill(field, open = false) {
+  if (!field.borderRect_) return;
+  const style = field.getConstants().getBlockStyle('variable_blocks');
+  const fill = open ? style.colourTertiary : style.colourPrimary;
+  field.borderRect_.style.setProperty('fill', fill, 'important');
+  field.borderRect_.style.setProperty('stroke', style.colourTertiary);
+}
+
+function roundPill(field) {
+  const radius = String(field.size_.height / 2);
+  field.borderRect_?.setAttribute('rx', radius);
+  field.borderRect_?.setAttribute('ry', radius);
+}
 
 const rowIcon = (on) =>
   'data:image/svg+xml,' +
@@ -102,15 +117,12 @@ export class ParamNameField extends Blockly.FieldTextInput {
   initView() {
     super.initView();
     this.textElement_.classList.add('blocklyDropdownText');
-    this.borderRect_?.classList.add('flockParamPill');
+    this.borderRect_?.classList.add(PILL_CLASS);
   }
 
   applyColour() {
     super.applyColour();
-    if (!this.borderRect_) return;
-    const style = this.getConstants().getBlockStyle('variable_blocks');
-    this.borderRect_.style.setProperty('fill', style.colourPrimary, 'important');
-    this.borderRect_.style.setProperty('stroke', style.colourTertiary);
+    colourPill(this);
   }
 
   updateSize_() {
@@ -123,9 +135,7 @@ export class ParamNameField extends Blockly.FieldTextInput {
 
   positionBorderRect_() {
     super.positionBorderRect_();
-    const radius = String(this.size_.height / 2);
-    this.borderRect_?.setAttribute('rx', radius);
-    this.borderRect_?.setAttribute('ry', radius);
+    roundPill(this);
   }
 
   onMouseDown_(e) {
@@ -135,6 +145,21 @@ export class ParamNameField extends Blockly.FieldTextInput {
 }
 
 export class GrabbableVariableField extends Blockly.FieldVariable {
+  initView() {
+    super.initView();
+    this.borderRect_?.classList.add(PILL_CLASS);
+  }
+
+  applyColour() {
+    super.applyColour();
+    colourPill(this, Boolean(this.menu_));
+  }
+
+  positionBorderRect_() {
+    super.positionBorderRect_();
+    roundPill(this);
+  }
+
   onMouseDown_(e) {
     super.onMouseDown_(e);
     recordFieldPress(this, e);
@@ -142,6 +167,21 @@ export class GrabbableVariableField extends Blockly.FieldVariable {
 }
 
 Blockly.fieldRegistry.register('field_grabbable_variable', GrabbableVariableField);
+
+export function makeVariableFieldGrabbable(block, name) {
+  const field = block.getField(name);
+  if (!(field instanceof Blockly.FieldVariable) || field instanceof GrabbableVariableField) return;
+  const input = field.getParentInput();
+  const index = input.fieldRow.indexOf(field);
+  const grabbable = new GrabbableVariableField(
+    field.defaultVariableName || null,
+    field.getValidator(),
+    field.variableTypes,
+    field.defaultType
+  );
+  input.removeField(name);
+  input.insertFieldAt(index, grabbable, name);
+}
 
 function pressedGetter(block, e, variableIdOf) {
   if (!(e instanceof PointerEvent) || block.isInFlyout) return null;
@@ -167,7 +207,7 @@ function pressedGetter(block, e, variableIdOf) {
   );
 }
 
-export function grabVariableOnDrag(block, variableIdOf) {
+export function grabVariableOnDrag(block, variableIdOf = (field) => field.getValue()) {
   const startDrag = block.startDrag;
   if (!startDrag) return;
   block.startDrag = function (e) {

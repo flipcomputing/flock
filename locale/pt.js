@@ -211,9 +211,6 @@ export default {
   wait_seconds: 'esperar %1 segundos',
   wait_until: 'esperar até %1',
   local_variable: 'variável local %1 = %2',
-  for_loop2: 'para cada %1 de %2 até %3 passo %4 faça %5',
-  for_loop: 'para cada %1 de %2 até %3 passo %4 faça %5',
-  get_lexical_variable: '%1',
 
   // Custom block translations - Effects blocks
   main_light: 'intensidade de luz: %1 cor: %2 chão: %3',
@@ -515,10 +512,6 @@ export default {
   wait_until_tooltip: 'Aguarda até que a condição seja verdadeira.',
   local_variable_tooltip:
     'Cria uma versão local de uma variável selecionada. Isso oculta a variável global e pode ter um valor diferente.',
-  for_loop2_tooltip: 'Repete de um número inicial até um final com um passo definido.',
-  for_loop_tooltip:
-    'Repete de um número inicial até um final com um passo definido. Clique no menu suspenso para obter a variável do loop para usar no seu código.',
-  get_lexical_variable_tooltip: 'Obtém o valor de uma variável lexical.',
 
   // Tooltip translations - Effects blocks
   main_light_tooltip: 'Define a intensidade da luz principal.',

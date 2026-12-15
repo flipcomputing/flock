@@ -55,13 +55,46 @@ function scopedVariableIds(block) {
   return [...procedureParamIds(block), ...body.flatMap(declaredVariableIds)];
 }
 
+function scopedSections(block) {
+  return SECTION_SCOPED[block.type] ?? (LOOP_TYPES.has(block.type) ? ['DO'] : null);
+}
+
 function coversChild(ancestor, child) {
-  const sections = SECTION_SCOPED[ancestor.type];
+  const sections = scopedSections(ancestor);
   if (sections && child) {
     return sections.some((name) => ancestor.getInputTargetBlock(name) === child);
   }
   const encloses = LOOP_TYPES.has(ancestor.type) || PROCEDURE_DEFINITION_TYPES.has(ancestor.type);
   return !child || !encloses || child !== ancestor.getNextBlock();
+}
+
+function headerLoopVariableIds(connection) {
+  const ids = new Set();
+  let block = connection.getSourceBlock();
+  let input = block.inputList.find((candidate) => candidate.connection === connection);
+  while (block) {
+    if (input && !scopedSections(block)?.includes(input.name) && LOOP_TYPES.has(block.type)) {
+      scopedVariableIds(block).forEach((id) => ids.add(id));
+    }
+    const parent = block.getParent();
+    input = parent?.getInputWithBlock(block);
+    block = parent;
+  }
+  return ids;
+}
+
+function placesOwnLoopVariable(output, input) {
+  if (output.type !== Blockly.ConnectionType.OUTPUT_VALUE) return false;
+  const ids = headerLoopVariableIds(input);
+  if (!ids.size) return false;
+  return output
+    .getSourceBlock()
+    .getDescendants(false)
+    .some((block) => variableFieldIds(block).some((id) => ids.has(id)));
+}
+
+export function refusesLoopHeaderDrop(a, b) {
+  return placesOwnLoopVariable(a, b) || placesOwnLoopVariable(b, a);
 }
 
 export function isInsideProcedureDefinition(block) {

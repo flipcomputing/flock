@@ -212,9 +212,6 @@ export default {
   wait_seconds: 'czekaj %1 sekund',
   wait_until: 'czekaj aż %1',
   local_variable: 'lokalna zmienna %1 = %2',
-  for_loop2: 'dla %1 od %2 do %3 co %4 wykonaj %5',
-  for_loop: 'dla %1 od %2 do %3 co %4 wykonaj %5',
-  get_lexical_variable: '%1',
 
   // Custom block blocks - Effects blocks
   main_light: 'intensywność światła: %1 kolor: %2 podłoże: %3',
@@ -510,10 +507,6 @@ export default {
   wait_seconds_tooltip: 'Odczekaj określony czas w sekundach.',
   wait_until_tooltip: 'Czekaj, aż warunek będzie prawdziwy.',
   local_variable_tooltip: 'Utwórz lokalną wersję zmiennej. Ukrywa globalną o tej samej nazwie.',
-  for_loop2_tooltip: 'Pętla od wartości startowej do końcowej o zadanym kroku.',
-  for_loop_tooltip:
-    'Pętla od wartości startowej do końcowej o zadanym kroku. Kliknij dropdown, by wybrać zmienną pętli.',
-  get_lexical_variable_tooltip: 'Pobierz wartość zmiennej leksykalnej.',
 
   // Tooltip translations - Effects blocks
   main_light_tooltip: 'Ustaw intensywność głównego światła.',

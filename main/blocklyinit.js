@@ -33,7 +33,11 @@ import { definePhysicsBlocks } from '../blocks/physics.js';
 import { defineConnectBlocks } from '../blocks/connect.js';
 import { defineModifyBlocks } from '../blocks/modify.js';
 import { defineTransformBlocks } from '../blocks/transform.js';
-import { defineControlBlocks, separateNestedLoopVariables } from '../blocks/control.js';
+import {
+  defineControlBlocks,
+  separateClashingPills,
+  separateNestedLoopVariables,
+} from '../blocks/control.js';
 import { defineSectionBlock } from '../blocks/section.js';
 import { defineConditionBlocks } from '../blocks/condition.js';
 import { defineAnimateBlocks } from '../blocks/animate.js';
@@ -55,7 +59,11 @@ import {
 } from '../blocks/tables.js';
 import { installTableLiveSync } from '../ui/tableLiveSync.js';
 import { defineUnknownBlock } from '../blocks/unknownBlock.js';
-import { localVariableIds, unavailableVariableUses } from '../blocks/variableScope.js';
+import {
+  localVariableIds,
+  refusesLoopHeaderDrop,
+  unavailableVariableUses,
+} from '../blocks/variableScope.js';
 import { handleRecentObjectEvent } from '../blocks/variableNames.js';
 import { localVariableBlock, tableFlyoutBlocks } from '../toolbox.js';
 import { defineGenerators } from '../generators/generators.js';
@@ -369,6 +377,13 @@ Blockly.utils.colour.setHsvSaturation(0.3); // 0 (inclusive) to 1 (exclusive), d
 Blockly.utils.colour.setHsvValue(0.85); // 0 (inclusive) to 1 (exclusive), defaulting to 0.65
 
 const MODE = { IF: 'IF', ELSEIF: 'ELSEIF', ELSE: 'ELSE' };
+
+function installLoopHeaderDropCheck(workspace) {
+  const checker = workspace.connectionChecker;
+  const doDragChecks = checker.doDragChecks.bind(checker);
+  checker.doDragChecks = (a, b, distance) =>
+    doDragChecks(a, b, distance) && !refusesLoopHeaderDrop(a, b);
+}
 
 export function initializeIfClauseConnectionChecker(workspace) {
   const connectionChecker = workspace.connectionChecker;
@@ -942,6 +957,7 @@ export function initializeWorkspace() {
   workspace.addChangeListener(BlockDynamicConnection.finalizeConnections);
   workspace.addChangeListener(handleRecentObjectEvent);
   workspace.addChangeListener(separateNestedLoopVariables);
+  workspace.addChangeListener(separateClashingPills);
   workspace.addChangeListener(handleBlockDelete);
   workspace.addChangeListener(queueDisclosureSync);
 
@@ -1669,7 +1685,7 @@ function installShadowNavigationPatch(ws) {
   // The block a field, connection or nested block sits on — one hop straight to the
   // block that owns it, not the sibling-by-sibling walk ArrowLeft's getOutNode does
   // (which passes through every other input on the way, e.g. FROM/TO before BY on a
-  // for_loop). A shadow's field skips the shadow itself, matching the rest of this file.
+  // controls_for). A shadow's field skips the shadow itself, matching the rest of this file.
   const containingBlockOf = (node) => {
     if (!node) return null;
     if (typeof node.getCommentText === 'function') {
@@ -2660,6 +2676,7 @@ export function createBlocklyWorkspace() {
   })();
 
   initializeIfClauseConnectionChecker(workspace);
+  installLoopHeaderDropCheck(workspace);
   installVariableScopeWarnings(workspace);
   window.flockRefreshContrastWarnings = installContrastWarnings(workspace);
   window.flockRefreshAnimationWarnings = installAnimationWarnings(workspace);

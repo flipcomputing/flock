@@ -12,6 +12,7 @@ import {
 import { addInitialTransformRows } from './initialTransformRows.js';
 import { addBoardPlacement, addPlacementOption, handleBoardBlockEvent } from './boardPlacement.js';
 import { nextVariableName } from './variableNames.js';
+import { grabVariableOnDrag } from './procedureParams.js';
 import { translate, getTooltip, getOption } from '../main/translation.js';
 import {
   UNIT_LENGTH,
@@ -1268,8 +1269,8 @@ export function defineTableBlocks() {
     () => ({
       message1: '%1',
       args0: [
-        { type: 'field_variable', name: 'VAR', variable: 'row' },
-        { type: 'field_variable', name: 'INDEX', variable: 'count' },
+        { type: 'field_grabbable_variable', name: 'VAR', variable: 'row' },
+        { type: 'field_grabbable_variable', name: 'INDEX', variable: 'count' },
         tableField(),
       ],
       args1: [{ type: 'input_statement', name: 'DO' }],
@@ -1280,14 +1281,7 @@ export function defineTableBlocks() {
     function () {
       this.getField('VAR').defaultVariableName = 'row';
       this.getField('INDEX').defaultVariableName = 'count';
-      this.setOnChange(function () {
-        if (this.isInFlyout) return;
-        const same = this.getFieldValue('VAR') === this.getFieldValue('INDEX');
-        this.setWarningText(
-          same ? translate('table_loop_same_variable') : null,
-          'table_loop_same_variable'
-        );
-      });
+      grabVariableOnDrag(this);
     }
   );
 

@@ -226,9 +226,6 @@ export default {
   all_with_tag: 'all with tag %1',
   all_clones_of: 'all clones of %1',
   lists_shuffle: 'shuffled %1',
-  for_loop2: 'for each %1 from %2 to %3 by %4 do %5',
-  for_loop: 'for each %1 from %2 to %3 by %4 do %5',
-  get_lexical_variable: '%1',
   section: 'section %1 start: %2',
   section_default_name: 'Section',
   section_toggle_alt: 'expand or collapse section',
@@ -720,10 +717,6 @@ export default {
     'A copy of the list with its items in a random order. The original list is not changed.',
   all_clones_of_tooltip:
     'A list of all the clones of this object, including clones of its clones. Mirrored copies are not included.',
-  for_loop2_tooltip: 'Loop from a starting number to an ending number by a given step.',
-  for_loop_tooltip:
-    'Loop from a starting number to an ending number by a given step. Click on the dropdown to get the loop variable to use in your code.',
-  get_lexical_variable_tooltip: 'Get the value of a lexical variable.',
   section_tooltip: 'Organize related blocks. Use sections to create scenes or levels.',
   section_control_tooltip:
     'Load, unload, or switch to a section. Load has no effect if already loaded; switch unloads every other loaded section first.',
@@ -1846,7 +1839,6 @@ export default {
     "Column {column} in {table} is for true or false, so '{value}' doesn't fit.",
   table_not_a_row:
     "That isn't a table row. Use the row from a for each row block or a row of block.",
-  table_loop_same_variable: 'Use different variables for the row and its number.',
   new_table_decision: 'New table...',
   rename_table_option: "Rename the '%1' table",
   delete_table_option: "Delete the '%1' table",

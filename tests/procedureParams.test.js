@@ -9,8 +9,10 @@ import { getParamDefaultShadowState } from '../blocks/procedureParams.js';
 import {
   isInsideProcedureDefinition,
   localVariableIds,
+  refusesLoopHeaderDrop,
   unavailableVariableUses,
 } from '../blocks/variableScope.js';
+import { separateClashingPills } from '../blocks/control.js';
 import { isProjectLoading, setProjectLoading } from '../main/projectLoading.js';
 
 function appendDefinition(workspace, params, inputs = {}) {
@@ -448,6 +450,72 @@ export function runProcedureParamsTests() {
         expect(optionNames(body)).to.include('i');
         expect(optionNames(after)).to.not.include('i');
         expect(optionNames(outside)).to.not.include('i');
+      });
+
+      it('keeps a loop variable out of its own header inputs', function () {
+        const loop = Blockly.serialization.blocks.append(
+          {
+            type: 'controls_for',
+            fields: { VAR: { name: 'i' } },
+            inputs: {
+              FROM: { block: { type: 'variables_get', fields: { VAR: { name: 'i' } } } },
+              DO: { block: { type: 'variables_set', fields: { VAR: { name: 'i' } } } },
+            },
+          },
+          workspace
+        );
+        const from = loop.getInputTargetBlock('FROM');
+
+        expect(optionNames(from)).to.not.include('i');
+        expect(unavailableVariableUses(workspace).has(from)).to.equal(true);
+      });
+
+      it("refuses a loop's own variable in its header but allows it in the body", function () {
+        const loop = Blockly.serialization.blocks.append(
+          {
+            type: 'controls_for',
+            fields: { VAR: { name: 'i' } },
+            inputs: { DO: { block: { type: 'print_text' } } },
+          },
+          workspace
+        );
+        const own = Blockly.serialization.blocks.append(
+          {
+            type: 'math_arithmetic',
+            inputs: { A: { block: { type: 'variables_get', fields: { VAR: { name: 'i' } } } } },
+          },
+          workspace
+        );
+        const other = Blockly.serialization.blocks.append(
+          { type: 'variables_get', fields: { VAR: { name: 'score' } } },
+          workspace
+        );
+        const from = loop.getInput('FROM').connection;
+        const text = loop.getInputTargetBlock('DO').getInput('TEXT').connection;
+
+        expect(refusesLoopHeaderDrop(own.outputConnection, from)).to.equal(true);
+        expect(refusesLoopHeaderDrop(from, own.outputConnection)).to.equal(true);
+        expect(refusesLoopHeaderDrop(other.outputConnection, from)).to.equal(false);
+        expect(refusesLoopHeaderDrop(own.outputConnection, text)).to.equal(false);
+      });
+
+      it('renames the other pill when two pills on a block pick the same variable', function () {
+        const copies = Blockly.serialization.blocks.append(
+          {
+            type: 'create_copies',
+            fields: { ITEM_VAR: { name: 'item' }, INDEX: { name: 'count' } },
+          },
+          workspace
+        );
+        const item = copies.getField('ITEM_VAR');
+        const oldValue = item.getValue();
+        item.setValue(copies.getField('INDEX').getValue());
+        separateClashingPills(
+          new Blockly.Events.BlockChange(copies, 'field', 'ITEM_VAR', oldValue, item.getValue())
+        );
+
+        expect(item.getText()).to.equal('count');
+        expect(copies.getField('INDEX').getText()).to.equal('count2');
       });
 
       it('scopes a collection item and number to its sections', function () {

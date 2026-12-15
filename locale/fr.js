@@ -211,9 +211,6 @@ export default {
   wait_seconds: 'attendre %1 secondes',
   wait_until: 'attendre jusqu’à ce que %1',
   local_variable: 'variable locale %1 = %2',
-  for_loop2: 'pour chaque %1 de %2 à %3 par %4 faire %5',
-  for_loop: 'pour chaque %1 de %2 à %3 par %4 faire %5',
-  get_lexical_variable: '%1',
 
   // Custom block translations - Effects blocks
   main_light: 'intensité lumineuse : %1 couleur : %2 sol : %3',
@@ -515,10 +512,6 @@ export default {
   wait_until_tooltip: 'Attendre jusqu’à ce que la condition soit vraie.',
   local_variable_tooltip:
     "Créer une version locale d'une variable sélectionnée. Cela masque la variable globale et peut avoir une valeur différente.",
-  for_loop2_tooltip: 'Boucle d’un nombre de départ à un nombre de fin avec un pas donné.',
-  for_loop_tooltip:
-    'Boucle d’un nombre de départ à un nombre de fin avec un pas donné. Cliquez sur le menu déroulant pour obtenir la variable de boucle à utiliser dans votre code.',
-  get_lexical_variable_tooltip: 'Obtenir la valeur d’une variable lexicale.',
 
   // Tooltip translations - Effects blocks
   main_light_tooltip: "Définit l'intensité de la lumière principale.",

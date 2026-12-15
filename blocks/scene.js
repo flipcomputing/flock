@@ -700,7 +700,7 @@ function initCopiesBlock(block, sourceArgs, linkArgs = [], rowArgs = []) {
     this.getInput('EACH').setVisible(Boolean(this.isDoOpen?.()));
   };
   addDoMutatorWithToggleBehavior(block);
-  grabVariableOnDrag(block, (field) => field.getValue());
+  grabVariableOnDrag(block);
   const toggle = block.getField('TOGGLE_BUTTON').getParentInput();
   block.inputList.splice(block.inputList.indexOf(toggle), 1);
   block.inputList.splice(block.inputList.indexOf(block.getInput('PER_ROW')) + 1, 0, toggle);

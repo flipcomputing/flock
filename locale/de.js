@@ -212,9 +212,6 @@ export default {
   wait_seconds: 'warte %1 Sekunden',
   wait_until: 'warte bis %1',
   local_variable: 'lokal %1 = %2',
-  for_loop2: 'für %1 von %2 bis %3 mit Schritt %4 dann %5',
-  for_loop: 'für %1 von %2 bis %3 mit Schritt %4 dann %5',
-  get_lexical_variable: '%1',
 
   // Custom block translations - Effects blocks
   main_light: 'Lichtintensität: %1 Farbe: %2 Boden: %3',
@@ -659,9 +656,6 @@ export default {
   wait_seconds_tooltip: 'Warte die angegebene Dauer in Sekunden.',
   wait_until_tooltip: 'Warte, bis Bedingung wahr ist.',
   local_variable_tooltip: 'Erstelle eine lokale Variable (überschreibt globale mit eigenem Wert).',
-  for_loop2_tooltip: 'Schleife von Start‑ bis Endwert mit Schritt.',
-  for_loop_tooltip: 'Schleife mit Start, Ende und Schritt. Dropdown zur Auswahl der Loop‑Variable.',
-  get_lexical_variable_tooltip: 'Hole den Wert einer lexikalischen Variablen.',
 
   // Effects tooltips
   main_light_tooltip: 'Stelle die Intensität der Hauptbeleuchtung ein.',

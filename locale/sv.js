@@ -210,9 +210,6 @@ export default {
   wait_seconds: 'vänta %1 sekunder',
   wait_until: 'vänta tills %1',
   local_variable: 'lokal %1 = %2',
-  for_loop2: 'för varje %1 från %2 till %3 med steg %4 gör %5',
-  for_loop: 'för varje %1 från %2 till %3 med steg %4 gör %5',
-  get_lexical_variable: '%1',
 
   // Custom block translations - Effects blocks
   main_light: 'ljusintensitet: %1 färg: %2 mark: %3',
@@ -511,10 +508,6 @@ export default {
   wait_until_tooltip: 'Vänta tills villkoret är uppfyllt.',
   local_variable_tooltip:
     'Skapa en lokal version av en vald variabel. Den döljer den globala variabeln och kan ha ett annat värde.',
-  for_loop2_tooltip: 'Loop från ett starttal till ett slutvärde med ett givet steg.',
-  for_loop_tooltip:
-    'Loop från ett starttal till ett slutvärde med ett givet steg. Klicka på rullgardinsmenyn för att använda loopvariabeln i koden.',
-  get_lexical_variable_tooltip: 'Hämta värdet av en lexikal variabel.',
 
   // Tooltip translations - Effects blocks
   main_light_tooltip: 'Ställ in intensiteten på huvudljuset.',
