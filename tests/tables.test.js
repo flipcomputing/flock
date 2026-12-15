@@ -1525,6 +1525,10 @@ export function runTablesTests(flock) {
 
       it("replaces the live tables with the loaded project's tables", async function () {
         const stop = installTableLiveSync(workspace);
+        const consoleError = console.error;
+        const loadErrors = [];
+        workspace.scroll = () => {};
+        console.error = (...args) => loadErrors.push(args);
         try {
           flock.createTable('T', ['n'], [[1], [99]]);
           flock.createTable('Old', ['n'], [[3]]);
@@ -1538,9 +1542,11 @@ export function runTablesTests(flock) {
             () => {},
             { keepCanvasAspect: true }
           );
+          expect(loadErrors).to.deep.equal([]);
           expect(liveTable('T').rows).to.deep.equal([[7]]);
           expect(liveTable('Old')).to.equal(null);
         } finally {
+          console.error = consoleError;
           stop();
           resetTables();
         }
