@@ -24,18 +24,31 @@ export function fitText(ctx, text, width) {
 const MIN_PADDING = 8;
 const PADDING_SHARE = 0.04;
 const FONT_SHARE = 0.6;
+const TIGHT_FONT_SHARE = 0.72;
 
 const boardPadding = (height) => Math.max(MIN_PADDING, Math.round(height * PADDING_SHARE));
 
-export function boardLayout({ width, height, maxRows }) {
+export function boardLayout({ width, height, maxRows, fontSize = 0, dataRows = 0 }) {
   const padding = boardPadding(height);
-  const lines = maxRows + 3;
-  const lineHeight = (height - padding * 2) / lines;
+  const space = height - padding * 2;
+  let lineHeight = space / (maxRows + 3);
+  let rows = maxRows;
+  if (fontSize > 0) {
+    const room = Math.floor((space * TIGHT_FONT_SHARE) / fontSize + 1e-6) - 2;
+    const hidden = dataRows > Math.min(room, maxRows);
+    rows = Math.min(maxRows, Math.max(0, hidden ? room - 1 : room));
+    const lines = Math.max(1, Math.min(rows, dataRows) + (hidden ? 3 : 2));
+    lineHeight = Math.min(fontSize / FONT_SHARE, space / lines);
+  }
   return {
     padding,
     lineHeight,
-    fontSize: Math.max(6, Math.floor(lineHeight * FONT_SHARE)),
-    cellPadding: Math.max(4, Math.round(lineHeight * 0.3)),
+    rows,
+    fontSize:
+      fontSize > 0
+        ? Math.max(1, Math.round(fontSize))
+        : Math.max(6, Math.floor(lineHeight * FONT_SHARE)),
+    cellPadding: Math.max(fontSize > 0 ? 1 : 4, Math.round(lineHeight * 0.3)),
     innerWidth: width - padding * 2,
   };
 }
@@ -130,12 +143,30 @@ function evenWidths(natural, total) {
 
 export function drawBoard(
   ctx,
-  { width, height, caption, columns, specs, rows, maxRows, background, moreText, emptyText }
+  {
+    width,
+    height,
+    caption,
+    columns,
+    specs,
+    rows,
+    maxRows,
+    textSize,
+    background,
+    moreText,
+    emptyText,
+  }
 ) {
-  const layout = boardLayout({ width, height, maxRows });
+  const layout = boardLayout({
+    width,
+    height,
+    maxRows,
+    fontSize: textSize,
+    dataRows: rows.length,
+  });
   const { padding, lineHeight, fontSize } = layout;
   const ink = textColourOn(background) ?? '#ffffff';
-  const shown = rows.slice(0, maxRows);
+  const shown = rows.slice(0, layout.rows);
   const texts = shown.map((row) => columns.map((_, c) => cellText(specs[c], row[c] ?? '')));
   const marks = shown.map((row) => columns.map((_, c) => cellMark(specs[c], row[c] ?? '')));
   const {
@@ -219,7 +250,7 @@ export function drawBoard(
   if (moreText) {
     ctx.globalAlpha = 0.8;
     ctx.textAlign = 'left';
-    ctx.fillText(fitText(ctx, moreText, layout.innerWidth), padding, middle(maxRows + 2));
+    ctx.fillText(fitText(ctx, moreText, layout.innerWidth), padding, middle(layout.rows + 2));
   }
   ctx.restore();
 }

@@ -141,6 +141,45 @@ export function runBoardsTests(flock) {
       expect(boardLayout({ ...doubled, maxRows: 10 }).fontSize).to.equal(SCREEN_BOARD_FONT * 2);
     });
 
+    it('uses a set text size and shows only the rows that fit', function () {
+      const auto = boardLayout({ width: 1024, height: 768, maxRows: 10 });
+      expect(auto.rows).to.equal(10);
+      const small = boardLayout({ width: 1024, height: 768, maxRows: 10, fontSize: 12 });
+      expect(small).to.include({ fontSize: 12, rows: 10 });
+      const big = { width: 1024, height: 768, maxRows: 10, fontSize: 60 };
+      const hiding = boardLayout({ ...big, dataRows: 20 });
+      expect(hiding.fontSize).to.equal(60);
+      expect(hiding.rows).to.be.above(0).and.below(10);
+      expect(hiding.padding * 2 + hiding.lineHeight * (hiding.rows + 3)).to.be.at.most(768);
+      expect(boardLayout({ ...big, dataRows: hiding.rows + 1 }).rows).to.equal(hiding.rows + 1);
+      const full = boardLayout({
+        width: 1024,
+        height: 768,
+        maxRows: 30,
+        fontSize: 24,
+        dataRows: 40,
+      });
+      expect(full.padding * 2 + full.lineHeight * (full.rows + 3)).to.be.closeTo(768, 1);
+      expect(boardLayout({ width: 100, height: 100, maxRows: 10, fontSize: 200 }).rows).to.equal(0);
+      const space = { width: 4000, height: 4000 };
+      const sized = screenBoardRect({ width: 4, height: 3, rows: 10, size: 30 }, 1, space);
+      expect(boardLayout({ ...sized, maxRows: 10 }).fontSize).to.equal(30);
+    });
+
+    it('shows fewer rows on a world board with big text', function () {
+      expect(twinRows(board({ rows: 3, size: 4 }))).to.have.length(3);
+      const big = board({ rows: 3, size: 14 });
+      expect(twinRows(big)).to.have.length(1);
+      expect(twin(big).querySelector('tfoot').textContent).to.equal('and 2 more rows');
+      flock.setBoardShape(big, { size: 0 });
+      expect(twinRows(big)).to.have.length(3);
+    });
+
+    it('fills a world board with set text size with every row that fits', function () {
+      expect(twinRows(board({ rows: 1, size: 4 }))).to.have.length(3);
+      expect(twinRows(board({ rows: 1 }))).to.have.length(1);
+    });
+
     it('shrinks a fixed board to the room left beside its offset', function () {
       const board = { width: 4, height: 3, rows: 10 };
       const space = { width: 300, height: 1000 };
@@ -371,7 +410,7 @@ export function runBoardsTests(flock) {
           })
         );
         expect(code).to.match(
-          /scoreboard = createBoard\("scoreboard__[^"]+", \{ table: "Scores", color: "#1f2937", width: 5, height: 2, rows: 6, position: \[1, 2, 3\]/
+          /scoreboard = createBoard\("scoreboard__[^"]+", \{ table: "Scores", color: "#1f2937", width: 5, height: 2, rows: 6, size: 0, position: \[1, 2, 3\]/
         );
         expect(() => flock.prepareUserCode(code)).not.to.throw();
       });
@@ -390,6 +429,7 @@ export function runBoardsTests(flock) {
             inputs: {
               WIDTH: number(5),
               ROWS: number(6),
+              SIZE: number(8),
               X: number(1),
               SCREEN_X: number(30),
               SCREEN_Y: number(-10),
@@ -397,7 +437,7 @@ export function runBoardsTests(flock) {
           })
         );
         expect(code).to.match(
-          /scoreboard = createBoard\("scoreboard__[^"]+", \{ table: "Scores", color: "#1f2937", width: 5, height: 3, rows: 6, placement: "screen", x: 30, y: -10, hAlign: "LEFT", vAlign: "BOTTOM", blockKey: "[^"]+" \}\);/
+          /scoreboard = createBoard\("scoreboard__[^"]+", \{ table: "Scores", color: "#1f2937", width: 5, height: 3, rows: 6, size: 8, placement: "screen", x: 30, y: -10, hAlign: "LEFT", vAlign: "BOTTOM", blockKey: "[^"]+" \}\);/
         );
         expect(code).not.to.include('position');
         expect(() => flock.prepareUserCode(code)).not.to.throw();

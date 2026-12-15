@@ -924,11 +924,16 @@ export function defineTableBlocks() {
         { type: 'input_value', name: 'Y', check: 'Number' },
         { type: 'input_value', name: 'Z', check: 'Number' },
         { type: 'field_pick_position', name: 'PICK_POSITION' },
+        { type: 'input_value', name: 'SIZE', check: 'Number' },
       ],
       previousStatement: null,
       nextStatement: null,
     }),
     function () {
+      this.getInput('SIZE').connection.setShadowState({
+        type: 'math_number',
+        fields: { NUM: 0 },
+      });
       registerBlockHandler(this, (changeEvent) => handleBoardBlockEvent(this, changeEvent));
       addBoardPlacement(this);
       addDoMutatorWithToggleBehavior(this);

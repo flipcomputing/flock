@@ -104,7 +104,7 @@ const PIE_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS']);
 const PIE_CHANGES = new Set([...PIE_FIELDS, 'RADIUS', 'THICKNESS']);
 const PICTOGRAM_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SHAPE', 'LAYOUT', 'NUMBERS', 'EMOJI', 'COLOURS', 'MATERIAL']);
 const PICTOGRAM_CHANGES = new Set([...PICTOGRAM_FIELDS, 'EACH', 'SIZE']);
-const BOARD_CHANGES = new Set(['TABLE', 'WIDTH', 'HEIGHT', 'ROWS']);
+const BOARD_CHANGES = new Set(['TABLE', 'WIDTH', 'HEIGHT', 'ROWS', 'SIZE']);
 
 const LINE_CHANGES = new Set([
   'COLOR',
@@ -724,8 +724,9 @@ function readBoardFromBlock(block) {
     width: literalNumber(block, 'WIDTH'),
     height: literalNumber(block, 'HEIGHT'),
     rows: literalNumber(block, 'ROWS'),
+    size: literalNumber(block, 'SIZE'),
   };
-  for (const key of ['width', 'height', 'rows']) {
+  for (const key of ['width', 'height', 'rows', 'size']) {
     if (!Number.isFinite(board[key])) delete board[key];
   }
   return board;

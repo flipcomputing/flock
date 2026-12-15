@@ -466,7 +466,8 @@ export default {
     'add collection %1 from %2 count: %3 \nlayout: %4 spacing: %5 per row: %6 \neach: %7 number: %8 %9',
   create_table_copies:
     'add collection %1 from %2 rows of %3 \nlayout: %4 spacing: %5 per row: %6 \nvolume: %10 width: %7 height: %8 depth: %9 \ncolor: %11 material: %12 alpha: %13 label: %14 note: %15 %16 \neach: %17 row: %18 number: %19 %20',
-  create_board: 'add board %1 showing %2 %3 width: %4 height: %5 rows: %6 \n%10 x: %7 y: %8 z: %9',
+  create_board:
+    'add board %1 showing %2 %3 width: %4 height: %5 rows: %6 size: %11 \n%10 x: %7 y: %8 z: %9',
   create_pictogram:
     'add pictogram %1 showing %2 labels: %3 amount: %4 each icon: %5 \nlayout: %15 shape: %6 emoji: %7 color: %8 material: %9 numbers: %16 \nsize: %10 %14 x: %11 y: %12 z: %13',
   create_pie_chart:

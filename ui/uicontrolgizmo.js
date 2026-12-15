@@ -70,6 +70,7 @@ const UI_BLOCKS = {
       WIDTH: { option: 'width', empty: 4 },
       HEIGHT: { option: 'height', empty: 3 },
       ROWS: { option: 'rows', empty: 10 },
+      SIZE: { option: 'size', empty: 0 },
     },
     fields: ALIGN_FIELDS,
     extra: (block) => ({ table: block.getField('TABLE')?.getVariable?.()?.name ?? '' }),
@@ -117,7 +118,16 @@ const UI_PREVIEWS = {
   },
   create_board: {
     create: 'createScreenBoard',
-    defaults: { table: '', width: 4, height: 3, rows: 10, x: 20, y: 20, hAlign: 'RIGHT' },
+    defaults: {
+      table: '',
+      width: 4,
+      height: 3,
+      rows: 10,
+      size: 0,
+      x: 20,
+      y: 20,
+      hAlign: 'RIGHT',
+    },
     id: (block) => ({ id: `preview_${block.id}` }),
   },
   show_variable: {

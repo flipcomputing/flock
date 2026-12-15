@@ -1190,6 +1190,7 @@ export function registerApiExecutors(map) {
       opt.input('width', 'WIDTH', 4),
       opt.input('height', 'HEIGHT', 3),
       opt.input('rows', 'ROWS', 10),
+      opt.input('size', 'SIZE', 0),
     ];
     if (!isScreenBoard(block)) {
       return createMesh('createBoard', [...board, opt.tuple('position')])(block, c);

@@ -32,6 +32,7 @@ export const MAX_BOARD_ROWS = 30;
 const REDRAW_INTERVAL = 100;
 const DEFAULT_BACKGROUND = '#1f2937';
 export const SCREEN_BOARD_FONT = 20;
+const SAY_SIZE_PER_UNIT = 32;
 const SCREEN_EDGE = 8;
 
 const boards = new Set();
@@ -43,6 +44,11 @@ let stopObserving = null;
 const size = (value, fallback) => {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : fallback;
+};
+
+const textSize = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : 0;
 };
 
 const rowCount = (rows) => Math.min(MAX_BOARD_ROWS, Math.max(1, Math.round(Number(rows) || 0)));
@@ -57,12 +63,28 @@ function textureSize(width, height) {
   };
 }
 
-function boardData(board) {
+function textPixels(board) {
+  if (board.screen || !board.size) return 0;
+  return (board.size * board.pixels.height) / board.height / SAY_SIZE_PER_UNIT;
+}
+
+const maxRowsOf = (board) => (textPixels(board) ? MAX_BOARD_ROWS : board.rows);
+
+function layoutOf(board) {
+  return boardLayout({
+    ...board.pixels,
+    maxRows: maxRowsOf(board),
+    fontSize: textPixels(board),
+    dataRows: liveTable(board.table)?.rows.length ?? 0,
+  });
+}
+
+function boardData(board, shownRows) {
   const table = liveTable(board.table);
   const columns = table ? [...table.columns] : [];
   const specs = table ? table.specs : [];
   const rows = table ? table.rows : [];
-  const hidden = Math.max(0, rows.length - board.rows);
+  const hidden = Math.max(0, rows.length - shownRows);
   return {
     caption: board.table,
     columns,
@@ -143,8 +165,8 @@ function controlRect(control) {
   };
 }
 
-function updateTwin(board, data) {
-  const shown = data.rows.slice(0, board.rows);
+function updateTwin(board, data, shownRows) {
+  const shown = data.rows.slice(0, shownRows);
   registerUITable(
     board.twinId,
     {
@@ -159,16 +181,18 @@ function updateTwin(board, data) {
 
 function draw(board) {
   followTable(board);
-  const data = boardData(board);
+  const shownRows = layoutOf(board).rows;
+  const data = boardData(board, shownRows);
   drawBoard(board.context(), {
     width: board.pixels.width,
     height: board.pixels.height,
-    maxRows: board.rows,
+    maxRows: maxRowsOf(board),
+    textSize: textPixels(board),
     background: board.background,
     ...data,
   });
   board.commit();
-  updateTwin(board, data);
+  updateTwin(board, data, shownRows);
 }
 
 function redrawDirty() {
@@ -191,7 +215,7 @@ function tableChanged(name) {
 function whenFontReady(board) {
   const fonts = globalThis.document?.fonts;
   if (!fonts?.load) return;
-  const { fontSize } = boardLayout({ ...board.pixels, maxRows: board.rows });
+  const { fontSize } = layoutOf(board);
   const font = boardFont(fontSize);
   if (fonts.check?.(font)) return;
   fonts
@@ -303,8 +327,8 @@ function axisStart(space, length, offset, align, endName) {
   return px;
 }
 
-export function screenBoardRect({ width, height, rows }, scale, space, layout = {}) {
-  const boardHeight = boardHeightForFont(SCREEN_BOARD_FONT * scale, rows);
+export function screenBoardRect({ width, height, rows, size }, scale, space, layout = {}) {
+  const boardHeight = boardHeightForFont((size || SCREEN_BOARD_FONT) * scale, rows);
   const boardWidth = (boardHeight * width) / height;
   const margin = SCREEN_EDGE * scale;
   const fit = Math.min(
@@ -331,6 +355,7 @@ function layoutScreenBoard(control, options) {
   board.width = size(layout.width, 4);
   board.height = size(layout.height, 3);
   board.rows = rowCount(layout.rows);
+  board.size = textSize(layout.size);
   board.background = background(layout.color);
   const { width, height } = screenBoardRect(
     board,
@@ -359,6 +384,7 @@ export const flockBoards = {
       width = 4,
       height = 3,
       rows = 10,
+      size: fontSize = 0,
       color = DEFAULT_BACKGROUND,
       position = [0, 0, 0],
       rotation = null,
@@ -385,6 +411,7 @@ export const flockBoards = {
       width,
       height,
       rows: rowCount(rows),
+      size: textSize(fontSize),
       background: background(color),
       pixels: textureSize(width, height),
       twinId: `board:${box.uniqueId}`,
@@ -412,7 +439,7 @@ export const flockBoards = {
     return name;
   },
 
-  setBoardShape(mesh, { table, width, height, rows, color } = {}) {
+  setBoardShape(mesh, { table, width, height, rows, size: fontSize, color } = {}) {
     const board = boardsByMesh.get(mesh);
     if (!board || !boards.has(board)) return;
     if (table !== undefined && String(table) !== board.table) {
@@ -420,6 +447,7 @@ export const flockBoards = {
       board.renamed(board.table);
     }
     if (rows !== undefined) board.rows = rowCount(rows);
+    if (fontSize !== undefined) board.size = textSize(fontSize);
     if (color !== undefined) board.background = background(color);
     const newWidth = size(width, board.width);
     const newHeight = size(height, board.height);
@@ -444,6 +472,7 @@ export const flockBoards = {
     width = 4,
     height = 3,
     rows = 10,
+    size = 0,
     color = DEFAULT_BACKGROUND,
     x = 20,
     y = 20,
@@ -464,6 +493,7 @@ export const flockBoards = {
     texture.addControl(control);
 
     const board = {
+      screen: true,
       canvas,
       twinId: `board:${name}`,
       context: () => canvas.getContext('2d'),
@@ -478,7 +508,18 @@ export const flockBoards = {
       },
     };
     control.board = board;
-    layoutScreenBoard(control, { table, width, height, rows, color, x, y, hAlign, vAlign });
+    layoutScreenBoard(control, {
+      table,
+      width,
+      height,
+      rows,
+      size,
+      color,
+      x,
+      y,
+      hAlign,
+      vAlign,
+    });
 
     const engine = flock.scene.getEngine();
     const resizeObserver = engine.onResizeObservable.add(() =>

@@ -52,6 +52,7 @@ export function registerTablesGenerators(javascriptGenerator) {
         `width: ${value(block, 'WIDTH', '4')}`,
         `height: ${value(block, 'HEIGHT', '3')}`,
         `rows: ${value(block, 'ROWS', '10')}`,
+        `size: ${value(block, 'SIZE', '0')}`,
         `placement: "screen"`,
         `x: ${value(block, 'SCREEN_X', String(SCREEN_BOARD_DEFAULTS.x))}`,
         `y: ${value(block, 'SCREEN_Y', String(SCREEN_BOARD_DEFAULTS.y))}`,
@@ -69,6 +70,7 @@ export function registerTablesGenerators(javascriptGenerator) {
       `width: ${value(block, 'WIDTH', '4')}`,
       `height: ${value(block, 'HEIGHT', '3')}`,
       `rows: ${value(block, 'ROWS', '10')}`,
+      `size: ${value(block, 'SIZE', '0')}`,
       `position: ${getPositionTuple(block)}`,
     ]);
   };

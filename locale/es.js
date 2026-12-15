@@ -402,7 +402,7 @@ export default {
   say: 'decir %1 por %2 s %3 \ntexto %4 en: %5 alfa %6 tamaño %7 %8 %9', // human
   table_create: 'tabla %1 %2', // ai
   table_from: 'tabla %1 a partir de %2 %3', // ai
-  create_board: 'añadir tablero %1 que muestra %2 %3 ancho: %4 alto: %5 filas: %6 \n%10 x: %7 y: %8 z: %9', // ai
+  create_board: 'añadir tablero %1 que muestra %2 %3 ancho: %4 alto: %5 filas: %6 tamaño: %11 \n%10 x: %7 y: %8 z: %9', // ai
   create_pictogram:
     'añadir pictograma %1 que muestra %2 etiquetas: %3 cantidad: %4 cada icono: %5 \ndisposición: %15 forma: %6 emoji: %7 color: %8 material: %9 números: %16 \ntamaño: %10 %14 x: %11 y: %12 z: %13', // ai
   create_pie_chart:
