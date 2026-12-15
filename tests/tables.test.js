@@ -54,6 +54,7 @@ import {
 } from '../blocks/tableData.js';
 import { openTableEditor, openTableView } from '../ui/tableEditor.js';
 import { freeTableName, importTableFile, tableNameFromFile } from '../ui/tableDrop.js';
+import { TABLE_DISPLAYS, addTableDisplay } from '../ui/tableDisplays.js';
 import { autosaveHeld } from '../main/autosaveHold.js';
 import { AUTOSAVE_TABLE_MAX_ROWS, TABLE_CATEGORY_MAX_VALUES } from '../config.js';
 import {
@@ -1553,9 +1554,78 @@ export function runTablesTests(flock) {
       });
     });
 
+    describe('add a chart from the table editor', function () {
+      let workspace;
+      const types = (first) => {
+        const list = [];
+        for (let b = first; b; b = b.getNextBlock()) list.push(b.type);
+        return list;
+      };
+      const x = (owner) => owner.getInputTargetBlock('X').getFieldValue('NUM');
+
+      before(function () {
+        if (!Blockly.Blocks.table_create) defineTableBlocks();
+      });
+
+      beforeEach(function () {
+        workspace = new Blockly.Workspace();
+        Blockly.serialization.workspaces.load(
+          project(chain(tableCreate(table('Pets'), ['Pet', 'Count']), print(text('hi')))),
+          workspace
+        );
+      });
+
+      afterEach(function () {
+        workspace.dispose();
+      });
+
+      it('adds charts after the table and its charts, in the order chosen', function () {
+        const [creator] = workspace.getBlocksByType('table_create', false);
+        const pie = addTableDisplay(creator, 'create_pie_chart');
+        const pictogram = addTableDisplay(creator, 'create_pictogram');
+        expect(types(creator)).to.deep.equal([
+          'table_create',
+          'create_pie_chart',
+          'create_pictogram',
+          'print_text',
+        ]);
+        expect(pie.getField('TABLE').getText()).to.equal('Pets');
+        expect(pie.getFieldValue('LABELS')).to.equal('Pet');
+        expect([x(pie), x(pictogram)]).to.deep.equal([0, 6]);
+      });
+
+      it('undoes and redoes adding a chart in one step', async function () {
+        const tick = () => new Promise((resolve) => setTimeout(resolve, 50));
+        const [creator] = workspace.getBlocksByType('table_create', false);
+        await tick();
+        workspace.clearUndo();
+        addTableDisplay(creator, 'create_pie_chart');
+        await tick();
+        workspace.undo(false);
+        await tick();
+        expect(workspace.getBlocksByType('create_pie_chart', false)).to.have.length(0);
+        expect(types(creator)).to.deep.equal(['table_create', 'print_text']);
+        workspace.undo(true);
+        await tick();
+        expect(types(creator)).to.deep.equal(['table_create', 'create_pie_chart', 'print_text']);
+      });
+
+      it('lists one menu entry for each chart type', function () {
+        expect(TABLE_DISPLAYS.map((display) => display.type)).to.deep.equal([
+          'create_board',
+          'create_pie_chart',
+          'create_pictogram',
+          'create_table_copies',
+        ]);
+        for (const display of TABLE_DISPLAYS) {
+          expect(enLocale[display.label], display.label).to.be.a('string');
+        }
+      });
+    });
+
     describe('column menu', function () {
       let workspace;
-      const menu = (COLUMN) => ({ shadow: { type: 'table_column_menu', fields: { COLUMN } } });
+      const menu =(COLUMN) => ({ shadow: { type: 'table_column_menu', fields: { COLUMN } } });
       const getColumn = (name, column) =>
         block('table_get_column', {
           fields: { TABLE: table(name) },

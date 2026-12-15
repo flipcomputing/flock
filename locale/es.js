@@ -1768,6 +1768,11 @@ export default {
   table_editor_all_cleared: 'Todas las celdas vaciadas', // ai
   table_editor_column_moved: 'Columna %1 movida', // ai
   table_editor_export_csv: 'Guardar como archivo CSV', // ai
+  table_editor_add_display: 'Mostrar en la escena', // ai
+  table_display_board: 'Tablero', // ai
+  table_display_pie_chart: 'Gráfico circular', // ai
+  table_display_pictogram: 'Pictograma', // ai
+  table_display_collection: 'Colección', // ai
   table_editor_sort: 'Ordenar por %1, %2', // ai
   table_editor_sort_column: 'Ordenar por una columna', // ai
   table_editor_sorted: 'Ordenado por %1, %2', // ai

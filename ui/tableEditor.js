@@ -23,6 +23,7 @@ import { TABLE_CATEGORY_MAX_VALUES, TABLE_COLUMN_MAX_WIDTHS_EM } from '../config
 import { checkboxSvg, isCheckbox } from './checkboxMarks.js';
 import { saveBlob } from '../main/saveFile.js';
 import { holdAutosave } from '../main/autosaveHold.js';
+import { TABLE_DISPLAYS, addTableDisplay } from './tableDisplays.js';
 import {
   BOM,
   CSV_LIMITS,
@@ -102,6 +103,7 @@ const ICONS = {
   importCsv: [['path', { d: 'M12 15V4M7 9l5-5 5 5M5 20h14' }]],
   exportCsv: [['path', { d: 'M12 4v11M7 10l5 5 5-5M5 20h14' }]],
   sort: [['path', { d: 'M7 9l5-5 5 5M7 15l5 5 5-5' }]],
+  addDisplay: [['path', { d: 'M4 20h16M7 16v-5M12 16V6M17 16v-8' }]],
   close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
 };
 
@@ -339,7 +341,8 @@ class TableEditor {
             button('delete', () => this.deleteSelection()),
             button('sort', () => this.sortColumn(this.active.column, { keepFocus: true })),
             button('importCsv', () => this.importCsv()),
-            button('exportCsv', () => this.exportCsv())
+            button('exportCsv', () => this.exportCsv()),
+            button('addDisplay', () => this.toggleDisplayMenu())
           )),
           this.message,
           this.scroller,
@@ -351,6 +354,8 @@ class TableEditor {
       )
     );
     this.content = this.container.firstElementChild;
+    this.buttons.addDisplay.setAttribute('aria-haspopup', 'menu');
+    this.buttons.addDisplay.setAttribute('aria-expanded', 'false');
     document.body.append(this.container);
 
     this.container.addEventListener('keydown', (event) => this.onKeydown(event));
@@ -392,6 +397,7 @@ class TableEditor {
       addColumn: 'table_editor_add_column',
       importCsv: 'table_editor_import_csv',
       exportCsv: 'table_editor_export_csv',
+      addDisplay: 'table_editor_add_display',
     };
     for (const [name, key] of Object.entries(labels)) this.label(name, key);
     this.hint.textContent = translate('table_editor_keys');
@@ -412,6 +418,7 @@ class TableEditor {
       this.panel = null;
       this.cancelColourPicker();
       this.closeCellPicker(false);
+      this.closeDisplayMenu(false);
     }
     this.block = block;
     this.view = view;
@@ -447,6 +454,7 @@ class TableEditor {
     this.importDialog?.finish(false, false);
     this.cancelColourPicker();
     this.closeCellPicker(false);
+    this.closeDisplayMenu(false);
     const block = this.liveBlock();
     this.container.hidden = true;
     window.visualViewport?.removeEventListener('resize', this.onViewportChange);
@@ -958,7 +966,9 @@ class TableEditor {
       sort: !hasColumns || column < 0 || importing,
       importCsv: importing,
       exportCsv: !hasColumns || importing,
+      addDisplay: !hasColumns || importing,
     };
+    if (disabled.addDisplay) this.closeDisplayMenu(false);
     for (const [name, off] of Object.entries(disabled)) this.buttons[name].disabled = off;
     for (const name of ['addRow', 'addColumn', 'delete', 'sort', 'importCsv']) {
       this.buttons[name].hidden = this.view;
@@ -2107,6 +2117,88 @@ class TableEditor {
     }
     if (restoreFocus && !this.container.hidden) this.focusActive();
     this.placeSelectHandle();
+  }
+
+  toggleDisplayMenu() {
+    if (this.displayMenu) this.closeDisplayMenu();
+    else this.openDisplayMenu();
+  }
+
+  openDisplayMenu() {
+    this.closeCellPicker(false);
+    const trigger = this.buttons.addDisplay;
+    const items = TABLE_DISPLAYS.map((display) => {
+      const item = h(
+        'button',
+        { type: 'button', role: 'menuitem', tabindex: '-1', class: 'table-editor-menu-item' },
+        icon(display.icon),
+        h('span', {}, translate(display.label))
+      );
+      item.addEventListener('click', () => this.addDisplay(display.type));
+      return item;
+    });
+    const element = h(
+      'div',
+      { class: 'table-editor-menu', role: 'menu', 'aria-label': translate('table_editor_add_display') },
+      ...items
+    );
+    const move = (step) => {
+      const at = items.indexOf(document.activeElement);
+      items[(at + step + items.length) % items.length].focus();
+    };
+    element.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      const moves = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+      if (Object.hasOwn(moves, event.key)) {
+        event.preventDefault();
+        move(moves[event.key]);
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        items.at(event.key === 'Home' ? 0 : -1).focus();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        this.closeDisplayMenu();
+      } else if (event.key === 'Tab') {
+        this.closeDisplayMenu(false);
+      }
+    });
+    const onOutside = (event) => {
+      if (!element.contains(event.target) && !trigger.contains(event.target)) {
+        this.closeDisplayMenu(false);
+      }
+    };
+    this.displayMenu = { element, onOutside };
+    trigger.setAttribute('aria-expanded', 'true');
+    document.body.append(element);
+    const area = visibleArea();
+    const rect = trigger.getBoundingClientRect();
+    const { width, height } = element.getBoundingClientRect();
+    const below = rect.bottom + 4;
+    const top = below + height <= area.top + area.height ? below : rect.top - height - 4;
+    element.style.left = `${clamp(rect.left, area.left + MARGIN, area.left + area.width - width - MARGIN)}px`;
+    element.style.top = `${clamp(top, area.top + MARGIN, area.top + area.height - height - MARGIN)}px`;
+    document.addEventListener('pointerdown', onOutside, true);
+    items[0].focus();
+  }
+
+  closeDisplayMenu(restoreFocus = true) {
+    const menu = this.displayMenu;
+    if (!menu) return;
+    this.displayMenu = null;
+    document.removeEventListener('pointerdown', menu.onOutside, true);
+    menu.element.remove();
+    this.buttons.addDisplay.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && !this.container.hidden) this.buttons.addDisplay.focus();
+  }
+
+  addDisplay(type) {
+    this.closeDisplayMenu();
+    const block = addTableDisplay(this.liveBlock(), type);
+    if (!block) return;
+    requestAnimationFrame(() => {
+      if (block.isDisposed()) return;
+      block.workspace.scrollBoundsIntoView?.(block.getBoundingRectangleWithoutChildren());
+    });
   }
 
   pickedCell(row, column) {
