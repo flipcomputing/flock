@@ -51,8 +51,6 @@ export function runMovementTests(flock) {
       await new Promise((r) => setTimeout(r, 200));
 
       const mesh = flock.scene.getMeshByName(id);
-      mesh.metadata = { ...(mesh.metadata ?? {}), physicsCapsule: true };
-
       const camera = flock.scene.activeCamera;
       const realGetDirection = camera.getDirectionToRef.bind(camera);
       // Aimed 85 degrees down and rolled 30 degrees. Forward's horizontal part is 0.087 long and
@@ -72,7 +70,12 @@ export function runMovementTests(flock) {
       expect(velocity.z).to.be.greaterThan(1);
     });
 
-    it('should do nothing when physicsCapsule metadata is missing', async function () {
+    it('moves an object that has no physics capsule yet', async function () {
+      const groundId = 'groundMoveForwardNoCapsule';
+      await flock.createBox(groundId, { width: 20, height: 1, depth: 20, position: [0, -1, 0] });
+      await flock.setPhysics(groundId, 'STATIC');
+      boxIds.push(groundId);
+
       const id = 'boxMoveForwardNoCapsule';
       await flock.createBox(id, { width: 1, height: 1, depth: 1, position: [0, 0, 0] });
       await flock.setPhysics(id, 'DYNAMIC');
@@ -82,14 +85,13 @@ export function runMovementTests(flock) {
 
       const mesh = flock.scene.getMeshByName(id);
       expect(mesh).to.exist;
-      // Box has no physicsCapsule metadata — function returns early after that check
-      const velBefore = mesh.physics.getLinearVelocity().clone();
+      expect(mesh.metadata?.physicsCapsule).to.be.undefined;
 
       flock.moveForward(id, 5);
 
+      expect(mesh.metadata.physicsCapsule.radius).to.be.closeTo(0.5, 0.01);
       const velAfter = mesh.physics.getLinearVelocity();
-      expect(velAfter.x).to.be.closeTo(velBefore.x, 0.001);
-      expect(velAfter.z).to.be.closeTo(velBefore.z, 0.001);
+      expect(Math.hypot(velAfter.x, velAfter.z)).to.be.closeTo(5, 0.3);
     });
 
     it('ground walking distance is independent of call rate @slow', async function () {
@@ -372,6 +374,108 @@ export function runMovementTests(flock) {
       const vel = mesh.physics.getLinearVelocity();
       const horizontalSpeed = Math.sqrt(vel.x * vel.x + vel.z * vel.z);
       expect(horizontalSpeed).to.be.greaterThan(0);
+    });
+  });
+
+  describe('every shape can be moved @movement', function () {
+    const ids = [];
+
+    afterEach(function () {
+      ids.forEach((id) => flock.dispose(id));
+      ids.length = 0;
+    });
+
+    function waitFrames(count) {
+      return new Promise((r) => {
+        let seen = 0;
+        const cb = () => {
+          if (++seen < count) return;
+          flock.scene.onAfterRenderObservable.removeCallback(cb);
+          r();
+        };
+        flock.scene.onAfterRenderObservable.add(cb);
+      });
+    }
+
+    const shapes = {
+      sphere: (id) => flock.createSphere(id, { position: [0, 0, 0] }),
+      cylinder: (id) =>
+        flock.createCylinder(id, {
+          height: 1,
+          diameterTop: 1,
+          diameterBottom: 1,
+          position: [0, 0, 0],
+        }),
+      capsule: (id) => flock.createCapsule(id, { diameter: 1, height: 2, position: [0, 0, 0] }),
+      wedge: (id) => flock.createWedge(id, { position: [0, 0, 0] }),
+      donut: (id) => flock.createDonut(id, { position: [0, 0, 0] }),
+      ring: (id) => flock.createRing(id, { position: [0, 0, 0] }),
+      plane: (id) => flock.createPlane(id, { width: 1, height: 1, position: [0, 0, 0] }),
+    };
+
+    Object.entries(shapes).forEach(([shape, create]) => {
+      it(`moves a ${shape} forward, sideways and by strafe`, async function () {
+        this.timeout(10000);
+        const groundId = `groundMoveShape_${shape}`;
+        await flock.createBox(groundId, { width: 40, height: 1, depth: 40, position: [0, -1, 0] });
+        await flock.setPhysics(groundId, 'STATIC');
+        ids.push(groundId);
+
+        const id = `moveShape_${shape}`;
+        await create(id);
+        ids.push(id);
+        await flock.setPhysics(id, 'DYNAMIC');
+        await waitFrames(10);
+        const mesh = flock.scene.getMeshByName(id);
+
+        for (const move of ['moveForward', 'moveSideways', 'strafe']) {
+          const start = mesh.position.clone();
+          const drive = () => flock[move](id, 4);
+          flock.scene.onBeforeRenderObservable.add(drive);
+          await waitFrames(15);
+          flock.scene.onBeforeRenderObservable.removeCallback(drive);
+          const moved = Math.hypot(mesh.position.x - start.x, mesh.position.z - start.z);
+          expect(moved, `${shape} ${move}`).to.be.greaterThan(0.3);
+          await waitFrames(5);
+        }
+      });
+    });
+
+    it('moves a group with its members, forward, sideways and by strafe', async function () {
+      this.timeout(10000);
+      const groundId = 'groundMoveGroup';
+      await flock.createBox(groundId, { width: 40, height: 1, depth: 40, position: [0, -1, 0] });
+      await flock.setPhysics(groundId, 'STATIC');
+      ids.push(groundId);
+
+      const groupId = flock.createGroup('moveGroup');
+      ids.push(groupId);
+      for (const [name, x] of [
+        ['moveGroupFront', 0],
+        ['moveGroupBack', 1.2],
+      ]) {
+        await flock.createBox(name, { width: 1, height: 1, depth: 1, position: [x, 0, 0] });
+        ids.push(name);
+        await flock.joinGroup(groupId, name);
+      }
+      await waitFrames(10);
+      const group = flock.scene.getMeshByName(groupId);
+      const member = flock.scene.getMeshByName('moveGroupBack');
+      const gap = () =>
+        flock.BABYLON.Vector3.Distance(group.getAbsolutePosition(), member.getAbsolutePosition());
+      const startGap = gap();
+
+      for (const move of ['moveForward', 'moveSideways', 'strafe']) {
+        const start = group.position.clone();
+        const drive = () => flock[move](groupId, 4);
+        flock.scene.onBeforeRenderObservable.add(drive);
+        await waitFrames(15);
+        flock.scene.onBeforeRenderObservable.removeCallback(drive);
+        const moved = Math.hypot(group.position.x - start.x, group.position.z - start.z);
+        expect(moved, move).to.be.greaterThan(0.3);
+        expect(gap(), move).to.be.closeTo(startGap, 0.01);
+        await waitFrames(5);
+      }
     });
   });
 }

@@ -1445,7 +1445,6 @@ export function runPhysicsTests(flock) {
       it('moves like on the ground and stops dead when move stops', async function () {
         this.timeout(8000);
         const mesh = await makeFloating('boxFloatMove');
-        flock.ensurePhysicsCapsule(mesh);
         const startY = mesh.position.y;
         const drive = () => flock.moveForward('boxFloatMove', 5);
         flock.scene.onBeforeRenderObservable.add(drive);
@@ -1463,7 +1462,6 @@ export function runPhysicsTests(flock) {
       it('restores character gravity when a moved object goes back to dynamic', async function () {
         this.timeout(8000);
         const mesh = await makeFloating('boxFloatChar');
-        flock.ensurePhysicsCapsule(mesh);
         flock.moveForward('boxFloatChar', 3);
         expect(mesh.physics.getGravityFactor()).to.equal(0);
         await flock.setPhysics('boxFloatChar', 'DYNAMIC');

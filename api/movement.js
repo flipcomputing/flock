@@ -403,9 +403,7 @@ export const flockMovement = {
     ensureDynamicForMovement(model);
     if (!model.physics) return;
     flock.ensureVerticalConstraint(model);
-
-    // Only drive designated capsule characters.
-    if (!model.metadata?.physicsCapsule) return;
+    flock.ensurePhysicsCapsule(model);
 
     const B = flock.BABYLON;
     const scene = flock.scene;
@@ -487,6 +485,7 @@ export const flockMovement = {
     if (!model.physics) return;
 
     flock.ensureVerticalConstraint(model);
+    flock.ensurePhysicsCapsule(model);
 
     const B = flock.BABYLON;
 
@@ -496,8 +495,6 @@ export const flockMovement = {
         rightLocal: B.Vector3.Right(),
         cameraRight: new B.Vector3(),
         moveDirection: new B.Vector3(),
-        currentVelocity: new B.Vector3(),
-        finalVelocity: new B.Vector3(),
         facingDirection: new B.Vector3(),
         targetRotation: new B.Quaternion(),
         currentRotationConjugate: new B.Quaternion(),
@@ -515,16 +512,7 @@ export const flockMovement = {
     c.cameraRight.normalize();
     c.cameraRight.scaleToRef(speed, c.moveDirection);
 
-    // Capsule characters go through the air-aware core so momentum is preserved
-    // in the air (matching moveForward); other dynamic meshes keep the direct
-    // horizontal drive.
-    if (model.metadata?.physicsCapsule) {
-      if (flock.applyGroundedMovement(model, c.moveDirection)) return;
-    } else {
-      model.physics.getLinearVelocityToRef(c.currentVelocity);
-      c.finalVelocity.set(c.moveDirection.x, c.currentVelocity.y, c.moveDirection.z);
-      model.physics.setLinearVelocity(c.finalVelocity);
-    }
+    if (flock.applyGroundedMovement(model, c.moveDirection)) return;
 
     // Face the direction of travel: positive speed = right, negative speed = left
     const sign = speed > 0 ? 1 : -1;
@@ -563,6 +551,7 @@ export const flockMovement = {
     if (!model.physics) return;
 
     flock.ensureVerticalConstraint(model);
+    flock.ensurePhysicsCapsule(model);
 
     const B = flock.BABYLON;
 
@@ -572,8 +561,6 @@ export const flockMovement = {
         rightLocal: B.Vector3.Right(),
         cameraRight: new B.Vector3(),
         moveDirection: new B.Vector3(),
-        currentVelocity: new B.Vector3(),
-        finalVelocity: new B.Vector3(),
       };
       model.onDisposeObservable.addOnce(() => {
         model._strafeCache = null;
@@ -585,14 +572,6 @@ export const flockMovement = {
     c.cameraRight.normalize();
     c.cameraRight.scaleToRef(speed, c.moveDirection);
 
-    // Capsule characters use the air-aware core (momentum preserved airborne);
-    // other dynamic meshes keep the direct horizontal drive.
-    if (model.metadata?.physicsCapsule) {
-      if (flock.applyGroundedMovement(model, c.moveDirection)) return;
-    } else {
-      model.physics.getLinearVelocityToRef(c.currentVelocity);
-      c.finalVelocity.set(c.moveDirection.x, c.currentVelocity.y, c.moveDirection.z);
-      model.physics.setLinearVelocity(c.finalVelocity);
-    }
+    flock.applyGroundedMovement(model, c.moveDirection);
   },
 };
