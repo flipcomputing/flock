@@ -652,6 +652,22 @@ export function runPhysicsTests(flock) {
       expect(mesh.position.y).to.be.closeTo(startY, 0.05);
     });
 
+    it('does not jump while an up speed is kept', async function () {
+      this.timeout(8000);
+      const id = 'velNoJump';
+      await flock.createBox(id, { width: 1, height: 1, depth: 1, position: [0, 5, 0] });
+      await flock.setPhysics(id, 'DYNAMIC');
+      boxIds.push(id);
+
+      const mesh = flock.scene.getMeshByName(id);
+      flock.setSpeed(id, 'up', 0);
+      const startY = mesh.position.y;
+      flock.jump(id);
+      expect(mesh.physics.getLinearVelocity().y).to.equal(0);
+      await waitFrames(10);
+      expect(mesh.position.y).to.be.closeTo(startY, 0.01);
+    });
+
     it('assigns a physics capsule like move forward', async function () {
       const id = 'velCapsule';
       // 2 x 4 x 6 box: capsule radius = min(2,6)/2 = 1, height = 4 - 0.01.
@@ -1466,6 +1482,16 @@ export function runPhysicsTests(flock) {
         expect(mesh.physics.getGravityFactor()).to.equal(0);
         await flock.setPhysics('boxFloatChar', 'DYNAMIC');
         expect(mesh.physics.getGravityFactor()).to.equal(3);
+      });
+
+      it('does not jump', async function () {
+        this.timeout(8000);
+        const mesh = await makeFloating('boxFloatJump');
+        const startY = mesh.position.y;
+        flock.jump('boxFloatJump');
+        expect(mesh.physics.getLinearVelocity().y).to.equal(0);
+        await waitFrames(10);
+        expect(mesh.position.y).to.be.closeTo(startY, 0.01);
       });
 
       it('keeps no gravity when the physics shape is rebuilt', async function () {

@@ -378,6 +378,7 @@ export const flockMovement = {
   jump(modelName, { jumpHeight = 1.5 } = {}) {
     const model = flock.scene.getMeshByName(modelName);
     if (!model) return;
+    if (isFlying(model)) return;
     ensureDynamicForMovement(model);
     if (!model.physics) return;
     flock.ensureVerticalConstraint(model);
