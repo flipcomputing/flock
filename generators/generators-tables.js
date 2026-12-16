@@ -1,7 +1,11 @@
 import * as Blockly from 'blockly';
 import { budgetYield } from './generators-control.js';
-import { createMesh, getPositionTuple, getVariableInfo } from './generators-utilities.js';
-import { localVariableIds } from '../blocks/variableScope.js';
+import {
+  createMesh,
+  getPositionTuple,
+  getVariableInfo,
+  passLocalVariableIds,
+} from './generators-utilities.js';
 import { optionValue } from '../runtime/engine/data.js';
 import { addedColumnType, startColumns, startData, startRows } from '../blocks/tableData.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../blocks/boardPlacementOptions.js';
@@ -201,7 +205,7 @@ export function registerTablesGenerators(javascriptGenerator) {
     const row = generator.getVariableName(rowId);
     const index = generator.getVariableName(indexId);
     const table = tableVar(block);
-    const local = localVariableIds(block.workspace);
+    const local = passLocalVariableIds(block.workspace);
     const declare = (id) => (local.has(id) ? 'let ' : '');
     const counter = generator.nameDB_.getDistinctName(
       `${row}_index`,

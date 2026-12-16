@@ -1,11 +1,16 @@
 import * as Blockly from 'blockly';
 import { meshMap, meshBlockIdMap } from './mesh-state.js';
-import { getVariableInfo, maybeParentToGroup, withGroupParent } from './generators-utilities.js';
+import {
+  getVariableInfo,
+  maybeParentToGroup,
+  passLocalVariableIds,
+  withGroupParent,
+} from './generators-utilities.js';
 import { procedureLocalVariables } from '../blocks/variableScope.js';
 
 export function registerFunctionsGenerators(javascriptGenerator) {
   const localDeclarations = (block) =>
-    procedureLocalVariables(block)
+    procedureLocalVariables(block, passLocalVariableIds(block.workspace))
       .map((variable) => {
         const name = javascriptGenerator.nameDB_.getName(
           variable.getId(),

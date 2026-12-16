@@ -102,6 +102,7 @@ export function defineGenerators() {
 
     // Add user variables, but only ones that are being used.
     const local = localVariableIds(workspace);
+    javascriptGenerator.localVariablePass_ = { workspace, ids: local };
     const variables = Blockly.Variables.allUsedVarModels(workspace).filter(
       (variable) => !local.has(variable.getId())
     );

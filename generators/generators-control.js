@@ -1,8 +1,7 @@
 import * as Blockly from 'blockly';
 import { SECTION_NAME_TYPE, findOwningSection } from '../blocks/sectionContainment.js';
-import { getVariableInfo } from './generators-utilities.js';
+import { getVariableInfo, passLocalVariableIds } from './generators-utilities.js';
 import { optionValue } from '../runtime/engine/data.js';
-import { localVariableIds } from '../blocks/variableScope.js';
 
 export function budgetYield(generator, label) {
   const timingVar = generator.nameDB_.getDistinctName(
@@ -250,7 +249,7 @@ export function registerControlGenerators(javascriptGenerator) {
       Blockly.Names.NameType.VARIABLE
     );
 
-    const declaration = localVariableIds(block.workspace).has(block.getFieldValue('VAR'))
+    const declaration = passLocalVariableIds(block.workspace).has(block.getFieldValue('VAR'))
       ? 'let '
       : '';
     const assignment =

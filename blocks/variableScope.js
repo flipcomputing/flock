@@ -172,8 +172,11 @@ export function outOfScopeLocalIds(block) {
   return hidden;
 }
 
-export function procedureLocalVariables(definition) {
-  const local = localVariableIds(definition.workspace);
+export function procedureLocalVariables(
+  definition,
+  workspaceLocal = localVariableIds(definition.workspace)
+) {
+  const local = new Set(workspaceLocal);
   procedureParamIds(definition).forEach((id) => local.delete(id));
   for (let block = definition.getInputTargetBlock('STACK'); block; block = block.getNextBlock()) {
     localBlockVariableIds(block).forEach((id) => local.delete(id));

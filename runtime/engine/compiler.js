@@ -1,7 +1,8 @@
 import * as Blockly from 'blockly';
-import { localVariableIds, procedureLocalVariables } from '../../blocks/variableScope.js';
+import { procedureLocalVariables } from '../../blocks/variableScope.js';
 import { javascriptGenerator } from 'blockly/javascript';
 import { buildContainedIdSet } from '../../blocks/sectionContainment.js';
+import { passLocalVariableIds } from '../../generators/generators-utilities.js';
 import { fromHost, halt, isHalt, markEngineFunction, toHost } from './data.js';
 
 export const BREAK = { signal: 'break' };
@@ -156,7 +157,7 @@ export class Compiler {
     this.unsupported = new Set();
     this.scope = null;
     this.procedures = new Map();
-    this.local = localVariableIds(workspace);
+    this.local = passLocalVariableIds(workspace);
     this.loopDepth = 0;
     this.capturingCallbacks = 0;
     this.groupParentId = null;
@@ -364,7 +365,7 @@ export class Compiler {
     if (groupId) paramIds.push(groupId);
     const paramSlots = paramIds.map((id) => scope.declare(id));
     const returnSlot = scope.declare(this.internal('return', def.id));
-    const locals = procedureLocalVariables(def).map((variable) => ({
+    const locals = procedureLocalVariables(def, this.local).map((variable) => ({
       slot: scope.declare(variable.getId()),
       initial: variable.name,
     }));

@@ -2,10 +2,19 @@ import * as Blockly from 'blockly';
 import { javascriptGenerator } from 'blockly/javascript';
 import { meshMap, meshBlockIdMap } from './mesh-state.js';
 import { optionValue } from '../runtime/engine/data.js';
+import { localVariableIds } from '../blocks/variableScope.js';
 
 // ---------------------------------
 //  Utility functions for generators
 // ---------------------------------
+
+// Reuses init's scope analysis for the whole generation pass.
+export function passLocalVariableIds(workspace) {
+  const pass = javascriptGenerator.localVariablePass_;
+  return javascriptGenerator.isInitialized && pass?.workspace === workspace
+    ? pass.ids
+    : localVariableIds(workspace);
+}
 
 export function getFieldValue(block, fieldName, defaultValue) {
   return (
