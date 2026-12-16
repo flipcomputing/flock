@@ -32,6 +32,7 @@ export function definePhysicsBlocks() {
             name: 'PHYSICS_TYPE',
             options: [
               getDropdownOption('DYNAMIC'),
+              getDropdownOption('FLOATING'),
               getDropdownOption('ANIMATED'),
               getDropdownOption('STATIC'),
               getDropdownOption('NONE'),

@@ -550,7 +550,7 @@ export default {
 
   // Tooltip translations - Physics blocks
   add_physics_tooltip:
-    'Lägg till fysik på objektet. Alternativen är dynamisk, statisk, animerad och ingen.',
+    'Lägg till fysik på objektet. Alternativen är dynamisk, svävande, statisk, animerad och ingen.',
   add_physics_shape_tooltip:
     'Lägg till en fysikform på objektet. Alternativen är objekt eller kapsel.',
   apply_force_tooltip: 'Applicera en kraft på ett objekt i XYZ-riktningar.',
@@ -846,6 +846,8 @@ export default {
   LINKED_option: 'länkad',
 
   DYNAMIC_option: 'dynamisk',
+
+  FLOATING_option: 'svävande',
   ANIMATED_option: 'animerad',
   STATIC_option: 'statisk',
 

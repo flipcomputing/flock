@@ -409,7 +409,7 @@ Applies physics properties to a mesh.
 **Parameters:**
 
 - `meshName` (string): Name of the mesh
-- `physicsType` (string): Type of physics ("DYNAMIC", "STATIC", "KINEMATIC")
+- `physicsType` (string): Type of physics ("DYNAMIC", "FLOATING", "STATIC", "KINEMATIC")
 
 Note: hollow rings and donuts made `DYNAMIC` use a segmented container shape so the hole stays open (a convex hull would fill it in and a triangle mesh is static-only).
 
@@ -855,6 +855,7 @@ await glideTo('player', {
 ### Physics Types
 
 - `"DYNAMIC"` - Object affected by forces and gravity
+- `"FLOATING"` - Like `"DYNAMIC"` but without gravity; moved objects stop when the keys are released
 - `"STATIC"` - Fixed object that doesn't move
 - `"KINEMATIC"` - Object that can be moved but isn't affected by forces
 

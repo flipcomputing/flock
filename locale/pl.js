@@ -548,7 +548,7 @@ export default {
   set_material_tooltip: 'Ustaw podany materiał na wybranym obiekcie.',
 
   // Tooltip translations - Physics blocks
-  add_physics_tooltip: 'Dodaj fizykę do obiektu. Opcje: dynamiczny, statyczny, animowany lub brak.',
+  add_physics_tooltip: 'Dodaj fizykę do obiektu. Opcje: dynamiczny, unoszący się, statyczny, animowany lub brak.',
   add_physics_shape_tooltip: 'Dodaj kształt fizyczny do obiektu. Opcje: obiekt lub kapsuła.',
   apply_force_tooltip: 'Zastosuj siłę na obiekt w kierunkach XYZ.',
   show_physics_tooltip:
@@ -844,6 +844,8 @@ export default {
   LINKED_option: 'połączony',
 
   DYNAMIC_option: 'dynamiczny',
+
+  FLOATING_option: 'unoszący się',
   ANIMATED_option: 'animowany',
   STATIC_option: 'statyczny',
 

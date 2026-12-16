@@ -6603,6 +6603,212 @@ const toolboxSnippetsMovement = {
         },
       },
     },
+    {
+      kind: 'block',
+      type: 'start',
+      keyword: 'fly',
+      hint: 'snippet_fly_hint',
+      collapsed: true,
+      inputs: {
+        DO: {
+          block: {
+            type: 'comment',
+            inputs: {
+              COMMENT: {
+                shadow: {
+                  type: 'text_multiline',
+                  fields: {
+                    TEXT: 'Flying',
+                  },
+                },
+              },
+            },
+            next: {
+              block: {
+                type: 'load_multi_object',
+                fields: {
+                  ID_VAR: {
+                    name: 'plane',
+                  },
+                  MODELS: 'airplane.glb',
+                },
+                inputs: {
+                  SCALE: {
+                    shadow: {
+                      type: 'math_number',
+                      fields: {
+                        NUM: 1,
+                      },
+                    },
+                  },
+                  X: {
+                    shadow: {
+                      type: 'math_number',
+                      fields: {
+                        NUM: 0,
+                      },
+                    },
+                  },
+                  Y: {
+                    shadow: {
+                      type: 'math_number',
+                      fields: {
+                        NUM: 4,
+                      },
+                    },
+                  },
+                  Z: {
+                    shadow: {
+                      type: 'math_number',
+                      fields: {
+                        NUM: 0,
+                      },
+                    },
+                  },
+                  COLORS: {
+                    shadow: buildColorsListShadowSpec('airplane.glb'),
+                  },
+                },
+                next: {
+                  block: {
+                    type: 'add_physics',
+                    fields: {
+                      MODEL_VAR: {
+                        name: 'plane',
+                      },
+                      PHYSICS_TYPE: 'FLOATING',
+                    },
+                    next: {
+                      block: {
+                        type: 'camera_follow',
+                        fields: {
+                          MESH_VAR: {
+                            name: 'plane',
+                          },
+                        },
+                        inputs: {
+                          RADIUS: {
+                            shadow: {
+                              type: 'math_number',
+                              fields: {
+                                NUM: 7,
+                              },
+                            },
+                          },
+                          ANGLE: {
+                            shadow: {
+                              type: 'math_number',
+                              fields: {
+                                NUM: 90,
+                              },
+                            },
+                          },
+                        },
+                        next: {
+                          block: {
+                            type: 'forever',
+                            extraState:
+                              '<mutation xmlns="http://www.w3.org/1999/xhtml" inline="true"></mutation>',
+                            inputs: {
+                              DO: {
+                                block: {
+                                  type: 'if_clause',
+                                  extraState: {
+                                    mode: 'IF',
+                                    stashedCondState: null,
+                                  },
+                                  fields: {
+                                    MODE: 'IF',
+                                  },
+                                  inputs: {
+                                    COND: {
+                                      block: {
+                                        type: 'action_pressed',
+                                        fields: {
+                                          ACTION: 'FORWARD',
+                                        },
+                                      },
+                                    },
+                                    DO: {
+                                      block: {
+                                        type: 'move_forward',
+                                        fields: {
+                                          MODEL: {
+                                            name: 'plane',
+                                          },
+                                          DIRECTION: 'forward',
+                                        },
+                                        inputs: {
+                                          SPEED: {
+                                            shadow: {
+                                              type: 'math_number',
+                                              fields: {
+                                                NUM: 5,
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                  next: {
+                                    block: {
+                                      type: 'if_clause',
+                                      extraState: {
+                                        mode: 'ELSEIF',
+                                        stashedCondState: null,
+                                      },
+                                      fields: {
+                                        MODE: 'ELSEIF',
+                                      },
+                                      inputs: {
+                                        COND: {
+                                          block: {
+                                            type: 'action_pressed',
+                                            fields: {
+                                              ACTION: 'BACKWARD',
+                                            },
+                                          },
+                                        },
+                                        DO: {
+                                          block: {
+                                            type: 'move_forward',
+                                            fields: {
+                                              MODEL: {
+                                                name: 'plane',
+                                              },
+                                              DIRECTION: 'forward',
+                                            },
+                                            inputs: {
+                                              SPEED: {
+                                                shadow: {
+                                                  type: 'math_number',
+                                                  fields: {
+                                                    NUM: -5,
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   ],
 };
 

@@ -695,7 +695,7 @@ export default {
   set_material_tooltip: 'Setze das angegebene Material auf das Objekt',
 
   // Physics tooltips
-  add_physics_tooltip: 'Füge Physik zum Objekt hinzu: dynamisch, statisch, animiert oder keine.',
+  add_physics_tooltip: 'Füge Physik zum Objekt hinzu: dynamisch, schwebend, statisch, animiert oder keine.',
   add_physics_shape_tooltip: 'Füge Physik‑Form hinzu: Objekt oder Kapsel.',
   apply_force_tooltip: 'Wende Kraft auf Objekt in XYZ‑Richtung an.',
   show_physics_tooltip:
@@ -935,6 +935,8 @@ export default {
   LINKED_option: 'verknüpft',
 
   DYNAMIC_option: 'dynamisch',
+
+  FLOATING_option: 'schwebend',
   ANIMATED_option: 'animiert',
   STATIC_option: 'statisch',
 

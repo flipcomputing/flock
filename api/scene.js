@@ -73,6 +73,7 @@ function moveBody(from, to) {
   movePendingBody(from, to);
   if (!isBodyAlive(from.physics)) return;
   const body = from.physics.clone(to);
+  body.setGravityFactor(from.physics.getGravityFactor());
   shareShape(from.physics.shape);
   body.setLinearVelocity(from.physics.getLinearVelocity());
   body.setAngularVelocity(from.physics.getAngularVelocity());
@@ -645,6 +646,7 @@ function cloneBody(source, target) {
     return;
   }
   target.physics = source.physics.clone(target);
+  target.physics.setGravityFactor(source.physics.getGravityFactor());
   restoreRestingState(source, target.physics);
   shareShape(source.physics.shape);
 }

@@ -551,7 +551,7 @@ export default {
 
   // Tooltip translations - Physics blocks
   add_physics_tooltip:
-    "Aggiunge la fisica all'oggetto. Opzioni: dinamica, statica, animata e nessuna.",
+    "Aggiunge la fisica all'oggetto. Opzioni: dinamica, fluttuante, statica, animata e nessuna.",
   add_physics_shape_tooltip: "Aggiunge una forma fisica all'oggetto. Opzioni: oggetto o capsula.",
   apply_force_tooltip: 'Applica una forza a un oggetto nelle direzioni XYZ.',
   show_physics_tooltip:
@@ -847,6 +847,8 @@ export default {
   LINKED_option: 'collegato',
 
   DYNAMIC_option: 'dinamica',
+
+  FLOATING_option: 'fluttuante',
   ANIMATED_option: 'animata',
   STATIC_option: 'statica',
 

@@ -1,4 +1,4 @@
-import { keepsVerticalSpeed } from './physics.js';
+import { isDynamicType, isFlying, setBaseGravity } from './physics.js';
 
 let flock;
 
@@ -8,7 +8,7 @@ export function setFlockReference(ref) {
 
 function ensureDynamicForMovement(mesh) {
   if (!mesh) return null;
-  if (mesh.metadata?.physicsType !== 'DYNAMIC') {
+  if (!isDynamicType(mesh.metadata?.physicsType)) {
     flock.setPhysicsForMesh(mesh, 'DYNAMIC');
     flock._claimDynamic(mesh);
   }
@@ -57,7 +57,7 @@ function nowMs() {
 function ensureCharacterBody(model) {
   const body = model.physics;
   if (model._characterSetupBody === body && model._characterSetupShape === body.shape) return;
-  body.setGravityFactor?.(CHARACTER_GRAVITY_FACTOR);
+  setBaseGravity(model, CHARACTER_GRAVITY_FACTOR);
   if (body.shape) {
     body.shape.material = {
       ...body.shape.material,
@@ -235,7 +235,7 @@ export const flockMovement = {
     const withinCoyoteTime = model._lastGroundedAt
       ? now - model._lastGroundedAt <= COYOTE_TIME_MS
       : false;
-    const flying = keepsVerticalSpeed(model);
+    const flying = isFlying(model);
 
     // --- Horizontal control policy ---
     const prev = model._lastMoveForwardMs !== undefined ? model._lastMoveForwardMs : now;

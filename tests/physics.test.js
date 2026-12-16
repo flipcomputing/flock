@@ -1390,6 +1390,106 @@ export function runPhysicsTests(flock) {
       const mesh = flock.scene.getMeshByName(id);
       expect(mesh.physics).to.be.null;
     });
+
+    describe('FLOATING', function () {
+      function waitFrames(count) {
+        return new Promise((r) => {
+          let seen = 0;
+          const cb = () => {
+            if (++seen < count) return;
+            flock.scene.onAfterRenderObservable.removeCallback(cb);
+            r();
+          };
+          flock.scene.onAfterRenderObservable.add(cb);
+        });
+      }
+
+      async function makeFloating(id) {
+        await flock.createBox(id, { width: 1, height: 1, depth: 1, position: [0, 5, 0] });
+        boxIds.push(id);
+        await flock.setPhysics(id, 'FLOATING');
+        return flock.scene.getMeshByName(id);
+      }
+
+      it('is dynamic with no gravity and stays at its height', async function () {
+        this.timeout(8000);
+        const mesh = await makeFloating('boxFloatHold');
+        expect(mesh.physics.getMotionType()).to.equal(flock.BABYLON.PhysicsMotionType.DYNAMIC);
+        expect(mesh.physics.getGravityFactor()).to.equal(0);
+        const startY = mesh.position.y;
+        await waitFrames(30);
+        expect(mesh.position.y).to.be.closeTo(startY, 0.01);
+      });
+
+      it('falls again when set back to dynamic', async function () {
+        this.timeout(8000);
+        const mesh = await makeFloating('boxFloatBack');
+        const startY = mesh.position.y;
+        await flock.setPhysics('boxFloatBack', 'DYNAMIC');
+        expect(mesh.physics.getGravityFactor()).to.equal(1);
+        await waitFrames(20);
+        expect(mesh.position.y).to.be.lessThan(startY - 0.1);
+      });
+
+      it('stays floating when set speed or move drive it', async function () {
+        this.timeout(8000);
+        const mesh = await makeFloating('boxFloatDrive');
+        flock.setSpeed('boxFloatDrive', 'forward', 3);
+        expect(mesh.metadata.physicsType).to.equal('FLOATING');
+        flock.setSpeed('boxFloatDrive', 'all', 0);
+        flock.moveForward('boxFloatDrive', 3);
+        expect(mesh.metadata.physicsType).to.equal('FLOATING');
+        expect(mesh.physics.getGravityFactor()).to.equal(0);
+      });
+
+      it('moves like on the ground and stops dead when move stops', async function () {
+        this.timeout(8000);
+        const mesh = await makeFloating('boxFloatMove');
+        flock.ensurePhysicsCapsule(mesh);
+        const startY = mesh.position.y;
+        const drive = () => flock.moveForward('boxFloatMove', 5);
+        flock.scene.onBeforeRenderObservable.add(drive);
+        await waitFrames(20);
+        const moving = mesh.physics.getLinearVelocity();
+        expect(Math.hypot(moving.x, moving.z)).to.be.closeTo(5, 0.3);
+
+        flock.scene.onBeforeRenderObservable.removeCallback(drive);
+        mesh.physics.setLinearVelocity(new flock.BABYLON.Vector3(0, 2, 0));
+        await waitFrames(3);
+        expect(mesh.physics.getLinearVelocity().length()).to.be.lessThan(0.01);
+        expect(mesh.position.y).to.be.closeTo(startY, 0.1);
+      });
+
+      it('restores character gravity when a moved object goes back to dynamic', async function () {
+        this.timeout(8000);
+        const mesh = await makeFloating('boxFloatChar');
+        flock.ensurePhysicsCapsule(mesh);
+        flock.moveForward('boxFloatChar', 3);
+        expect(mesh.physics.getGravityFactor()).to.equal(0);
+        await flock.setPhysics('boxFloatChar', 'DYNAMIC');
+        expect(mesh.physics.getGravityFactor()).to.equal(3);
+      });
+
+      it('keeps no gravity when the physics shape is rebuilt', async function () {
+        const mesh = await makeFloating('boxFloatShape');
+        flock.setPhysicsShape('boxFloatShape', 'CAPSULE');
+        expect(mesh.metadata.physicsType).to.equal('FLOATING');
+        expect(mesh.physics.getGravityFactor()).to.equal(0);
+      });
+
+      it('passes no gravity on to clones', async function () {
+        await makeFloating('boxFloatSrc');
+        const cloneName = flock.cloneMesh({
+          sourceMeshName: 'boxFloatSrc',
+          cloneId: 'boxFloatSrc__1',
+          cloneName: 'boxFloatClone',
+        });
+        const clone = await flock.whenModelReady(cloneName);
+        boxIds.push(clone.name);
+        expect(clone.metadata.physicsType).to.equal('FLOATING');
+        expect(clone.physics.getGravityFactor()).to.equal(0);
+      });
+    });
   });
 
   describe('isTouchingSurface @physics', function () {

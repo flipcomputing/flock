@@ -775,7 +775,7 @@ export default {
   set_material_tooltip: 'Set the specified material on the given object.',
 
   // Tooltip translations - Physics blocks
-  add_physics_tooltip: 'Add physics to the object. Options are dynamic, static, animated and none.',
+  add_physics_tooltip: 'Add physics to the object. Options are dynamic, floating, static, animated and none.',
   add_physics_shape_tooltip: 'Add a physics shape to the object. Options are object or capsule.',
   apply_force_tooltip:
     'Apply a force to an object in XYZ directions. Heavier objects need a larger force for the same motion.',
@@ -955,6 +955,7 @@ export default {
     'Moves the player forward, backward, left and right with the player controls.',
   snippet_movejump_hint:
     'Moves the player in four directions, jumps with button 4 and switches between idle, run and jump animations.',
+  snippet_fly_hint: 'A plane that floats in the air and flies forward and backward with the player controls.',
   snippet_skyworld_hint: 'Adds a gradient sky and a ground map to the scene.',
   snippet_player_camera_hint: 'A player character with a camera that follows them.',
   snippet_hinged_door_hint: 'A room with a door that swings open into the room when clicked, then shuts after a few seconds.',
@@ -1147,6 +1148,8 @@ export default {
   copies_CIRCLE_option: 'in a circle',
 
   DYNAMIC_option: 'dynamic',
+
+  FLOATING_option: 'floating',
   ANIMATED_option: 'animated',
   STATIC_option: 'static',
 

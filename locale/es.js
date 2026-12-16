@@ -691,7 +691,7 @@ export default {
   set_material_tooltip: 'Establecer el material especificado al objeto indicado.', // human
 
   // Tooltip translations - Physics blocks
-  add_physics_tooltip: 'Añade física al objeto. Opciones: dinámico, estático, animado o nada.', // human
+  add_physics_tooltip: 'Añade física al objeto. Opciones: dinámico, flotante, estático, animado o nada.',
   add_physics_shape_tooltip: 'Añade una forma física al objeto. Opciones: objeto o cápsula.', // human
   apply_force_tooltip: 'Aplica una fuerza a un objeto en direcciones XYZ.', // human
   jump_tooltip:
@@ -1023,6 +1023,8 @@ export default {
   LINKED_option: 'vinculado',
 
   DYNAMIC_option: 'dinámico', // human
+
+  FLOATING_option: 'flotante',
   ANIMATED_option: 'animado', // human
   STATIC_option: 'estático', // human
 

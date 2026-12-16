@@ -274,22 +274,26 @@ const keepUpright = (mesh) => {
   }
 };
 
-export const keepsVerticalSpeed = (mesh) => {
+export const isDynamicType = (physicsType) =>
+  physicsType === 'DYNAMIC' || physicsType === 'FLOATING';
+
+const keepsVerticalSpeed = (mesh) => {
   const drive = mesh?.metadata?.velocityDrive;
   return drive?.up !== undefined || drive?.y !== undefined;
 };
 
-const holdKeptSpeedGravity = (mesh) => {
-  const factor = mesh.physics.getGravityFactor();
-  if (factor === 0) return;
-  mesh._keptSpeedGravity = factor;
-  mesh.physics.setGravityFactor(0);
+export const isFlying = (mesh) =>
+  mesh?.metadata?.physicsType === 'FLOATING' || keepsVerticalSpeed(mesh);
+
+export const applyGravity = (physicsBody, mesh) => {
+  if (!physicsBody?.setGravityFactor) return;
+  const factor = isFlying(mesh) ? 0 : (mesh?._baseGravity ?? 1);
+  if (physicsBody.getGravityFactor() !== factor) physicsBody.setGravityFactor(factor);
 };
 
-const releaseKeptSpeedGravity = (mesh) => {
-  if (mesh._keptSpeedGravity === undefined) return;
-  if (isBodyAlive(mesh.physics)) mesh.physics.setGravityFactor(mesh._keptSpeedGravity);
-  delete mesh._keptSpeedGravity;
+export const setBaseGravity = (mesh, factor) => {
+  mesh._baseGravity = factor;
+  applyGravity(mesh.physics, mesh);
 };
 
 // Re-assert the maintained speed (mesh.metadata.velocityDrive) each step. The
@@ -338,8 +342,8 @@ const applyVelocityDrive = (mesh) => {
 
   // Explicit vertical lift (up / y) overrides the gravity-driven vertical.
   const vertical = drive.up !== undefined ? drive.up : drive.y;
+  applyGravity(mesh.physics, mesh);
   if (vertical !== undefined) {
-    holdKeptSpeedGravity(mesh);
     const v = mesh.physics.getLinearVelocity();
     v.y = vertical;
     if (!hasHorizontal && mesh.metadata.constraint) {
@@ -347,8 +351,6 @@ const applyVelocityDrive = (mesh) => {
       v.z = 0;
     }
     mesh.physics.setLinearVelocity(v);
-  } else {
-    releaseKeptSpeedGravity(mesh);
   }
 
   keepUpright(mesh);
@@ -906,13 +908,16 @@ const applyUprightStabiliser = (mesh) => {
   try {
     const v = (mesh._stabiliserVelocity ??= new flock.BABYLON.Vector3());
     mesh.physics.getLinearVelocityToRef(v);
+    const floating = mesh.metadata.physicsType === 'FLOATING';
     const keepHorizontal =
+      !floating &&
       v.x * v.x + v.z * v.z > 1e-6 &&
       mesh.metadata.physicsCapsule &&
       (!flock.checkGrounded(mesh) || mesh._jumpUntilGrounded);
     if (!keepHorizontal) {
       v.x = 0;
       v.z = 0;
+      if (floating) v.y = 0;
       mesh.physics.setLinearVelocity(v);
     }
     mesh.physics.setAngularVelocity(flock.BABYLON.Vector3.ZeroReadOnly);
@@ -1146,6 +1151,7 @@ const applyPhysicsShape = (
   physicsBody.shape = physicsShape;
   applyMass(physicsBody, targetMesh);
   applyBounciness(physicsBody, targetMesh);
+  applyGravity(physicsBody, targetMesh);
   physicsBody.disablePreStep = disablePreStep;
   targetMesh.physics = physicsBody;
   if (normalizedShapeType === 'CAPSULE') physicsBody.setMotionType(motionType);
@@ -1311,6 +1317,7 @@ export const flockPhysics = {
     physicsBody.shape = shape;
     applyMass(physicsBody, mesh);
     applyBounciness(physicsBody, mesh);
+    applyGravity(physicsBody, mesh);
     mesh.physics = physicsBody;
   },
   applyPhysics(geometry, physicsShape) {
@@ -1323,6 +1330,7 @@ export const flockPhysics = {
     physicsBody.shape = physicsShape;
     applyMass(physicsBody, geometry);
     applyBounciness(physicsBody, geometry);
+    applyGravity(physicsBody, geometry);
     physicsBody.disablePreStep = true;
 
     geometry.physics = physicsBody;
@@ -1467,6 +1475,7 @@ export const flockPhysics = {
     physicsBody.shape = newShape;
     applyMass(physicsBody, parent);
     applyBounciness(physicsBody, parent);
+    applyGravity(physicsBody, parent);
     physicsBody.disablePreStep = disablePreStep ?? false;
     physicsBody.setLinearVelocity(linearVelocity);
     physicsBody.setAngularVelocity(angularVelocity);
@@ -1584,7 +1593,7 @@ export const flockPhysics = {
   // A non-zero speed makes the object dynamic, as move forward does.
   setSpeed(meshName, direction, speed = 0) {
     const target = flock.scene.getMeshByName(meshName);
-    if (target && speed !== 0 && target.metadata?.physicsType !== 'DYNAMIC') {
+    if (target && speed !== 0 && !isDynamicType(target.metadata?.physicsType)) {
       flock.setPhysicsForMesh(target, 'DYNAMIC');
       flock._claimDynamic(target);
     }
@@ -1603,7 +1612,7 @@ export const flockPhysics = {
         // Full stop: drop all maintained motion and kill current velocity, so
         // physics (gravity, slopes) takes over normally and driving can resume.
         delete mesh.metadata.velocityDrive;
-        releaseKeptSpeedGravity(mesh);
+        applyGravity(mesh.physics, mesh);
         mesh.physics.setLinearVelocity(new flock.BABYLON.Vector3(0, 0, 0));
         return;
       }
@@ -1640,7 +1649,7 @@ export const flockPhysics = {
 
     endMoveToObject(mesh);
     if (!(speed > 0)) return;
-    if (mesh.metadata?.physicsType !== 'DYNAMIC') {
+    if (!isDynamicType(mesh.metadata?.physicsType)) {
       flock.setPhysicsForMesh(mesh, 'DYNAMIC');
       flock._claimDynamic(mesh);
     }
@@ -1652,7 +1661,7 @@ export const flockPhysics = {
     flock.ensurePhysicsCapsule(mesh);
     flock.ensureVerticalConstraint(mesh);
     delete mesh.metadata.velocityDrive;
-    releaseKeptSpeedGravity(mesh);
+    applyGravity(mesh.physics, mesh);
 
     return new Promise((resolve) => {
       mesh._moveToObject = {
@@ -1726,6 +1735,7 @@ export const flockPhysics = {
         break;
 
       case 'DYNAMIC':
+      case 'FLOATING':
         if (isHollowWalledMesh(mesh)) {
           const current = getShapeTypeFromPhysics(mesh.physics);
           if (current !== 'CONTAINER') {
@@ -1763,6 +1773,7 @@ export const flockPhysics = {
         break;
     }
 
+    if (isBodyAlive(mesh.physics)) applyGravity(mesh.physics, mesh);
     adoptPhysicsChangeDuringDrive(mesh);
     flock._syncTeleportMeshHierarchy?.(mesh);
     return mesh;
@@ -1795,7 +1806,7 @@ export const flockPhysics = {
 
     flock._applyLinked(mesh, 'physics', (target) => {
       flock.setPhysicsForMesh(target, physicsType);
-      if (physicsType === 'DYNAMIC') flock._releaseLinkedPlacement(target);
+      if (isDynamicType(physicsType)) flock._releaseLinkedPlacement(target);
     });
   },
   setPhysicsShape(meshName, shapeType) {
@@ -1831,6 +1842,7 @@ export const flockPhysics = {
           physicsBody.shape = physicsShape;
           applyMass(physicsBody, targetMesh);
           applyBounciness(physicsBody, targetMesh);
+          applyGravity(physicsBody, targetMesh);
           physicsBody.disablePreStep = disablePreStep ?? false;
 
           targetMesh.physics = physicsBody;
@@ -1881,6 +1893,7 @@ export const flockPhysics = {
           physicsBody.shape = physicsShape;
           applyMass(physicsBody, targetMesh);
           applyBounciness(physicsBody, targetMesh);
+          applyGravity(physicsBody, targetMesh);
           physicsBody.disablePreStep = disablePreStep ?? false;
 
           targetMesh.physics = physicsBody;
