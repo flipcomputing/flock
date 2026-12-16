@@ -1,3 +1,5 @@
+import { keepsVerticalSpeed } from './physics.js';
+
 let flock;
 
 export function setFlockReference(ref) {
@@ -233,6 +235,7 @@ export const flockMovement = {
     const withinCoyoteTime = model._lastGroundedAt
       ? now - model._lastGroundedAt <= COYOTE_TIME_MS
       : false;
+    const flying = keepsVerticalSpeed(model);
 
     // --- Horizontal control policy ---
     const prev = model._lastMoveForwardMs !== undefined ? model._lastMoveForwardMs : now;
@@ -243,7 +246,7 @@ export const flockMovement = {
     c.currentHorizontalVelocity.set(cv.x, 0, cv.z);
 
     const ahv = c.appliedHorizontalVelocity;
-    if (grounded || withinCoyoteTime) {
+    if (grounded || withinCoyoteTime || flying) {
       ahv.copyFrom(c.desiredHorizontalVelocity);
     } else {
       // Airborne: preserve momentum (dt-normalised drag) and allow limited air
@@ -266,6 +269,7 @@ export const flockMovement = {
     const rising = model._jumpUntilGrounded && cv.y > 0.1;
     if (
       (grounded || withinCoyoteTime) &&
+      !flying &&
       !rising &&
       hLen > 1e-6 &&
       now - (model._lastStepBoost || 0) > STEP_COOLDOWN_MS
@@ -348,7 +352,9 @@ export const flockMovement = {
     // except while a deliberate jump is in progress (see jump()), so the jump's
     // takeoff velocity survives this per-frame reset until the mesh lands. ---
     let clampedVertical;
-    if (model._jumpUntilGrounded) {
+    if (flying) {
+      clampedVertical = cv.y;
+    } else if (model._jumpUntilGrounded) {
       const ceiling = Math.max(model._jumpVerticalCeiling ?? 0, MAX_VERTICAL_VELOCITY);
       clampedVertical = Math.max(Math.min(cv.y, ceiling), -MAX_FALL_VELOCITY);
       model._jumpVerticalCeiling = Math.min(model._jumpVerticalCeiling ?? 0, clampedVertical);

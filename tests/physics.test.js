@@ -606,6 +606,52 @@ export function runPhysicsTests(flock) {
       expect(mesh.physics.getLinearVelocity().y).to.be.greaterThan(8);
     });
 
+    it('holds height exactly with up 0 and restores gravity after a full stop', async function () {
+      this.timeout(8000);
+      const id = 'velHoldHeight';
+      await flock.createBox(id, { width: 1, height: 1, depth: 1, position: [0, 5, 0] });
+      await flock.setPhysics(id, 'DYNAMIC');
+      boxIds.push(id);
+
+      const mesh = flock.scene.getMeshByName(id);
+      const gravityBefore = mesh.physics.getGravityFactor();
+      const startY = mesh.position.y;
+      flock.setSpeed(id, 'up', 0);
+      expect(mesh.physics.getGravityFactor()).to.equal(0);
+
+      await waitFrames(60);
+      expect(mesh.position.y).to.be.closeTo(startY, 0.01);
+
+      flock.setSpeed(id, 'all', 0);
+      expect(mesh.physics.getGravityFactor()).to.equal(gravityBefore);
+      await waitFrames(20);
+      expect(mesh.position.y).to.be.lessThan(startY - 0.1);
+    });
+
+    it('lets move stop on release while an up speed is kept', async function () {
+      this.timeout(8000);
+      const id = 'velFlyMove';
+      await flock.createBox(id, { width: 1, height: 1, depth: 1, position: [0, 5, 0] });
+      await flock.setPhysics(id, 'DYNAMIC');
+      boxIds.push(id);
+
+      const mesh = flock.scene.getMeshByName(id);
+      const startY = mesh.position.y;
+      flock.setSpeed(id, 'up', 0);
+
+      const drive = () => flock.moveForward(id, 5);
+      flock.scene.onBeforeRenderObservable.add(drive);
+      await waitFrames(20);
+      const moving = mesh.physics.getLinearVelocity();
+      expect(Math.hypot(moving.x, moving.z)).to.be.closeTo(5, 0.3);
+
+      flock.scene.onBeforeRenderObservable.removeCallback(drive);
+      await waitFrames(3);
+      const stopped = mesh.physics.getLinearVelocity();
+      expect(Math.hypot(stopped.x, stopped.z)).to.be.lessThan(0.01);
+      expect(mesh.position.y).to.be.closeTo(startY, 0.05);
+    });
+
     it('assigns a physics capsule like move forward', async function () {
       const id = 'velCapsule';
       // 2 x 4 x 6 box: capsule radius = min(2,6)/2 = 1, height = 4 - 0.01.

@@ -274,6 +274,24 @@ const keepUpright = (mesh) => {
   }
 };
 
+export const keepsVerticalSpeed = (mesh) => {
+  const drive = mesh?.metadata?.velocityDrive;
+  return drive?.up !== undefined || drive?.y !== undefined;
+};
+
+const holdKeptSpeedGravity = (mesh) => {
+  const factor = mesh.physics.getGravityFactor();
+  if (factor === 0) return;
+  mesh._keptSpeedGravity = factor;
+  mesh.physics.setGravityFactor(0);
+};
+
+const releaseKeptSpeedGravity = (mesh) => {
+  if (mesh._keptSpeedGravity === undefined) return;
+  if (isBodyAlive(mesh.physics)) mesh.physics.setGravityFactor(mesh._keptSpeedGravity);
+  delete mesh._keptSpeedGravity;
+};
+
 // Re-assert the maintained speed (mesh.metadata.velocityDrive) each step. The
 // horizontal directions (forward/sideways relative to the object, x/z world) go
 // through move-forward's shared ground-aware engine, so a driven object moves
@@ -321,9 +339,16 @@ const applyVelocityDrive = (mesh) => {
   // Explicit vertical lift (up / y) overrides the gravity-driven vertical.
   const vertical = drive.up !== undefined ? drive.up : drive.y;
   if (vertical !== undefined) {
+    holdKeptSpeedGravity(mesh);
     const v = mesh.physics.getLinearVelocity();
     v.y = vertical;
+    if (!hasHorizontal && mesh.metadata.constraint) {
+      v.x = 0;
+      v.z = 0;
+    }
     mesh.physics.setLinearVelocity(v);
+  } else {
+    releaseKeptSpeedGravity(mesh);
   }
 
   keepUpright(mesh);
@@ -1578,6 +1603,7 @@ export const flockPhysics = {
         // Full stop: drop all maintained motion and kill current velocity, so
         // physics (gravity, slopes) takes over normally and driving can resume.
         delete mesh.metadata.velocityDrive;
+        releaseKeptSpeedGravity(mesh);
         mesh.physics.setLinearVelocity(new flock.BABYLON.Vector3(0, 0, 0));
         return;
       }
@@ -1626,6 +1652,7 @@ export const flockPhysics = {
     flock.ensurePhysicsCapsule(mesh);
     flock.ensureVerticalConstraint(mesh);
     delete mesh.metadata.velocityDrive;
+    releaseKeptSpeedGravity(mesh);
 
     return new Promise((resolve) => {
       mesh._moveToObject = {
