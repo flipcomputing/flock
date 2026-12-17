@@ -644,17 +644,11 @@ function sanitizeMeshVertexDataForCSG(mesh) {
   return true;
 }
 
-function resolveCsgModelIdentity(requestedModelId) {
-  let resolvedModelId = requestedModelId;
-  let blockKey = requestedModelId;
-
-  if (typeof requestedModelId === 'string') {
-    [resolvedModelId, blockKey] = flock._splitBlockKey(requestedModelId);
-  }
-
-  resolvedModelId = flock._reserveName(resolvedModelId);
-
-  return { modelId: resolvedModelId, blockKey };
+function resolveCsgModelIdentity(requestedModelId, api) {
+  const parsed = flock._parseObjectId(requestedModelId, api);
+  if (!parsed) return null;
+  const [name, blockKey] = parsed;
+  return { modelId: flock._reserveName(name), blockKey };
 }
 
 // prepareMeshes renames each tool mesh to the result's identity; capture the
@@ -821,7 +815,9 @@ export const flockCSG = {
   },
   mergeMeshes(modelId, meshList) {
     meshList = [meshList].flat(Infinity);
-    const { modelId: resolvedModelId, blockKey } = resolveCsgModelIdentity(modelId);
+    const identity = resolveCsgModelIdentity(modelId, 'mergeMeshes');
+    if (!identity) return Promise.resolve(null);
+    const { modelId: resolvedModelId, blockKey } = identity;
     modelId = resolvedModelId;
 
     return captureOriginalIdentities(meshList).then((originalIdentities) =>
@@ -1053,7 +1049,9 @@ export const flockCSG = {
     );
   },
   subtractMeshesMerge(modelId, baseMeshName, meshNames, options = {}) {
-    const { modelId: resolvedModelId, blockKey } = resolveCsgModelIdentity(modelId);
+    const identity = resolveCsgModelIdentity(modelId, 'subtractMeshesMerge');
+    if (!identity) return Promise.resolve(null);
+    const { modelId: resolvedModelId, blockKey } = identity;
     modelId = resolvedModelId;
     const keepTools = options.keepTools === true;
 
@@ -1195,7 +1193,9 @@ export const flockCSG = {
     });
   },
   subtractMeshesIndividual(modelId, baseMeshName, meshNames, options = {}) {
-    const { modelId: resolvedModelId, blockKey } = resolveCsgModelIdentity(modelId);
+    const identity = resolveCsgModelIdentity(modelId, 'subtractMeshesIndividual');
+    if (!identity) return Promise.resolve(null);
+    const { modelId: resolvedModelId, blockKey } = identity;
     modelId = resolvedModelId;
     const keepTools = options.keepTools === true;
     const keepAttributes = { stripAttributes: false };
@@ -1336,7 +1336,9 @@ export const flockCSG = {
   },
   intersectMeshes(modelId, meshList) {
     meshList = [meshList].flat(Infinity);
-    const { modelId: resolvedModelId, blockKey } = resolveCsgModelIdentity(modelId);
+    const identity = resolveCsgModelIdentity(modelId, 'intersectMeshes');
+    if (!identity) return Promise.resolve(null);
+    const { modelId: resolvedModelId, blockKey } = identity;
     modelId = resolvedModelId;
 
     return captureOriginalIdentities(meshList).then((originalIdentities) =>
@@ -1446,7 +1448,9 @@ export const flockCSG = {
   },
   createHull(modelId, meshList) {
     meshList = [meshList].flat(Infinity);
-    const { modelId: resolvedModelId, blockKey } = resolveCsgModelIdentity(modelId);
+    const identity = resolveCsgModelIdentity(modelId, 'createHull');
+    if (!identity) return Promise.resolve(null);
+    const { modelId: resolvedModelId, blockKey } = identity;
     modelId = resolvedModelId;
 
     return captureOriginalIdentities(meshList).then((originalIdentities) =>
@@ -1544,8 +1548,9 @@ export const flockCSG = {
     return hullMesh;
   },
   async combineMeshes(modelId, { operation = 'merge', build = null, tools = null } = {}) {
-    if (typeof modelId !== 'string') return null;
-    const [name, blockKey] = flock._splitBlockKey(modelId);
+    const parsed = flock._parseObjectId(modelId, 'combineMeshes');
+    if (!parsed) return null;
+    const [name, blockKey] = parsed;
 
     const parts = await collectCombineParts(build, blockKey);
     if (operation === 'subtract' || operation === 'embed') {

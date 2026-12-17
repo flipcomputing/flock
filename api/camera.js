@@ -173,12 +173,10 @@ export const flockCamera = {
       callback = null,
     } = {}
   ) {
-    if (!cameraId || typeof cameraId !== 'string' || cameraId.length > 100) {
-      console.warn('createCamera: invalid id');
-      return null;
-    }
+    const parsed = flock._parseObjectId(cameraId, 'createCamera');
+    if (!parsed) return null;
     let blockKey;
-    [cameraId, blockKey] = flock._splitBlockKey(cameraId);
+    [cameraId, blockKey] = parsed;
     const groupName = cameraId;
     cameraId = flock._reserveName(cameraId);
 

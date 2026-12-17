@@ -233,6 +233,7 @@ export const flockEffects = {
       __owningSignal = flock.sectionSignal(),
     } = {}
   ) {
+    if (!flock._validObjectId(name, 'createParticleEffect')) return null;
     const resultName = flock._reserveName(name);
 
     const particlePromise = new Promise((resolve) => {

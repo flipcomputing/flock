@@ -629,14 +629,12 @@ export const flockCharts = {
       hasDo = false,
     } = {}
   ) {
-    if (!pictogramId || typeof pictogramId !== 'string' || pictogramId.length > 100) {
-      console.warn('createPictogram: invalid id');
-      return null;
-    }
+    const parsed = flock._parseObjectId(pictogramId, 'createPictogram');
+    if (!parsed) return null;
     const { BABYLON, scene } = flock;
 
     let blockKey;
-    [pictogramId, blockKey] = flock._splitBlockKey(pictogramId);
+    [pictogramId, blockKey] = parsed;
     const groupName = pictogramId;
     pictogramId = flock._reserveName(pictogramId);
 
@@ -724,14 +722,12 @@ export const flockCharts = {
       hasDo = false,
     } = {}
   ) {
-    if (!pieId || typeof pieId !== 'string' || pieId.length > 100) {
-      console.warn('createPieChart: invalid id');
-      return null;
-    }
+    const parsed = flock._parseObjectId(pieId, 'createPieChart');
+    if (!parsed) return null;
     const { BABYLON, scene } = flock;
 
     let blockKey;
-    [pieId, blockKey] = flock._splitBlockKey(pieId);
+    [pieId, blockKey] = parsed;
     const groupName = pieId;
     pieId = flock._reserveName(pieId);
 

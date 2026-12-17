@@ -205,6 +205,18 @@ export function runNameRegistryTests(flock) {
       expect(resolvedMesh.name).to.equal(id);
     });
 
+    it('creates, finds and clones an object with a 100-character name', async function () {
+      const name = 'a very long box name '.repeat(5).slice(0, 100);
+      const id = makeBox(`${name}__a1B2c3D4e5F6g7H8i9J0`);
+      expect(id).to.equal(name);
+      const resolved = await flock.whenModelReady(name);
+      expect(resolved.name).to.equal(name);
+
+      const cloneId = flock.cloneMesh({ sourceMeshName: name, cloneId: `${name}_copy` });
+      createdIds.push(cloneId);
+      expect(await flock.whenModelReady(cloneId)).to.exist;
+    });
+
     it('finds a name with spaces only as written', async function () {
       const plain = makeBox('registryspacedbox');
       const spaced = makeBox('registry spaced box');

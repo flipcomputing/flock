@@ -56,7 +56,11 @@ import { openTableEditor, openTableView } from '../ui/tableEditor.js';
 import { freeTableName, importTableFile, tableNameFromFile } from '../ui/tableDrop.js';
 import { TABLE_DISPLAYS, addTableDisplay } from '../ui/tableDisplays.js';
 import { autosaveHeld } from '../main/autosaveHold.js';
-import { AUTOSAVE_TABLE_MAX_ROWS, TABLE_CATEGORY_MAX_VALUES } from '../config.js';
+import {
+  AUTOSAVE_TABLE_MAX_ROWS,
+  TABLE_CATEGORY_MAX_VALUES,
+  TABLE_COLUMN_NAME_MAX_LENGTH,
+} from '../config.js';
 import {
   BOM,
   CSV_LIMITS,
@@ -212,6 +216,30 @@ export function runTablesTests(flock) {
       it('creates a table and returns its name', function () {
         expect(flock.createTable('Shop', ['Name', 'Price'])).to.equal('Shop');
         expect(flock.getTableRowCount('Shop')).to.equal(0);
+      });
+
+      it('cuts column names added by code and finds them by the long name', function () {
+        const long = 'c'.repeat(150);
+        const cut = 'c'.repeat(TABLE_COLUMN_NAME_MAX_LENGTH);
+        flock.createTable('Shop', ['Item']);
+        flock.addTableColumn('Shop', long);
+        flock.addTableColumn('Shop', `${long}d`);
+        expect(flock.getTableColumnNames('Shop')).to.deep.equal(['Item', cut]);
+        flock.addTableRow('Shop', ['Apple', 'Red']);
+        flock.setTableValue('Shop', 1, long, 'Green');
+        expect(flock.getTableValue('Shop', 1, long)).to.equal('Green');
+        expect(flock.getTableColumn('Shop', long)).to.deep.equal(['Green']);
+        expect(flock.getRowValue(flock.getTableRow('Shop', 1), long)).to.equal('Green');
+        expect(reported).to.deep.equal([]);
+      });
+
+      it('finds a column made unique past the limit by its full name', function () {
+        const cut = 'c'.repeat(TABLE_COLUMN_NAME_MAX_LENGTH);
+        flock.createTable('Shop', [cut, cut]);
+        expect(flock.getTableColumnNames('Shop')).to.deep.equal([cut, `${cut} 2`]);
+        flock.addTableRow('Shop', ['first', 'second']);
+        expect(flock.getTableValue('Shop', 1, `${cut} 2`)).to.equal('second');
+        expect(flock.getTableValue('Shop', 1, cut)).to.equal('first');
       });
 
       it('reads cells, columns, rows and the row count', function () {
@@ -2705,6 +2733,11 @@ export function runTablesTests(flock) {
         expect(csvTable(parseCsv(csv).lines, true, name).columns).to.deep.equal(['Time (ms)']);
       });
 
+      it('cuts long column names from a CSV header', function () {
+        const table = csvTable(parseCsv(`${'n'.repeat(150)},b\n1,2`).lines, true, () => '');
+        expect(table.columns).to.deep.equal(['n'.repeat(TABLE_COLUMN_NAME_MAX_LENGTH), 'b']);
+      });
+
       it('uses the type found in the CSV when the old type does not fit its values', function () {
         const creator = load(
           { columns: ['Price'], rows: [], types: [['Price', { type: 'date' }]] },
@@ -4620,6 +4653,7 @@ export function runTablesTests(flock) {
           const [type, currency] = editor.querySelectorAll('select');
           expect(panel.querySelectorAll('thead tr').length).to.equal(3);
           expect(document.activeElement).to.equal(nameInput);
+          expect(nameInput.maxLength).to.equal(TABLE_COLUMN_NAME_MAX_LENGTH);
           expect(currency.hidden).to.equal(true);
           type.value = 'MONEY';
           type.dispatchEvent(new Event('change'));

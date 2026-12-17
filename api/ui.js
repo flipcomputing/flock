@@ -655,9 +655,7 @@ export const flockUI = {
       flock.scene
     );
 
-    if (!buttonId || typeof buttonId !== 'string') {
-      throw new Error('buttonId must be a valid non-empty string.');
-    }
+    if (!flock._validObjectId(buttonId, 'UIButton')) return null;
 
     const existing = flock.scene.UITexture.getControlByName(buttonId);
     if (existing) {

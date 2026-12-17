@@ -1059,7 +1059,8 @@ export const cases = {
     ]
   ),
   odd_names: (() => {
-    const names = ['class', '1up', 'say "hi" \\ now', '🎉 party', '__proto__'];
+    const long = 'a very long object name '.repeat(5).slice(0, 100);
+    const names = ['class', '1up', 'say "hi" \\ now', '🎉 party', '__proto__', long];
     return project(
       [...names, 'party merge'],
       [
@@ -1068,7 +1069,7 @@ export const cases = {
           {
             type: 'merge_meshes',
             fields: { RESULT_VAR: varRef('party merge') },
-            inputs: { MESH_LIST: list(get('🎉 party'), get('class')) },
+            inputs: { MESH_LIST: list(get('🎉 party'), get(long)) },
           },
           print(get('party merge'))
         ),

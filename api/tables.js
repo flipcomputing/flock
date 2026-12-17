@@ -1,6 +1,7 @@
 import { normaliseColourInput } from '../blocks/colourvalidation.js';
 import { normaliseEmoji } from '../blocks/emoji.js';
-import { materialNames, TABLE_CSV_MAX_BYTES } from '../config.js';
+import { limitName } from '../blocks/nameLength.js';
+import { materialNames, TABLE_COLUMN_NAME_MAX_LENGTH, TABLE_CSV_MAX_BYTES } from '../config.js';
 
 let flock;
 
@@ -120,8 +121,15 @@ export function tableContents(api, name) {
   return { columns: table?.columns ?? [], rows: table?.rows ?? [] };
 }
 
+const limitColumnName = (name) => limitName(String(name), TABLE_COLUMN_NAME_MAX_LENGTH);
+
+export function columnIndex(columns, column) {
+  const index = columns.indexOf(String(column));
+  return index === -1 ? columns.indexOf(limitColumnName(column)) : index;
+}
+
 function findColumn(api, table, name, column) {
-  const index = table.columns.indexOf(String(column));
+  const index = columnIndex(table.columns, column);
   if (index === -1) report(api, 'table_column_not_found', { table: name, column: String(column) });
   return index;
 }
@@ -578,7 +586,9 @@ export const flockTables = {
   },
   addTableColumn(name, column, values, type) {
     const table = findTable('addTableColumn', name);
-    if (!table || table.columns.includes(columnSpec(column).name)) return;
+    const spec = columnSpec(column);
+    column = { ...spec, name: limitColumnName(spec.name) };
+    if (!table || table.columns.includes(column.name)) return;
     appendColumn('addTableColumn', name, table, column, values, type);
   },
   deleteTableColumn(name, column) {
@@ -689,7 +699,7 @@ export const flockTables = {
   },
   getRowValue(row, column) {
     if (!checkRow('getRowValue', row)) return '';
-    const index = row.columns.indexOf(String(column));
+    const index = columnIndex(row.columns, column);
     if (index === -1) {
       report('getRowValue', 'table_column_not_found', { table: row.table, column: String(column) });
       return '';

@@ -461,6 +461,16 @@ export const flockReadiness = {
     return at > 0 && at < id.length - 2 ? [id.slice(0, at), id.slice(at + 2)] : [id, id];
   },
 
+  _validObjectId(id, api, what = 'id') {
+    if (typeof id === 'string' && id !== '') return true;
+    console.warn(`${api}: invalid ${what}`);
+    return false;
+  },
+
+  _parseObjectId(id, api) {
+    return flock._validObjectId(id, api) ? flock._splitBlockKey(id) : null;
+  },
+
   /**
    * The name the user wrote. A registered name is an object's real name, kept whole even with
    * "__" in it; anything else (a create id, a GUI control's name) loses its block key.

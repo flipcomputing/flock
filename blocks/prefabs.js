@@ -12,6 +12,7 @@ import {
   getParamDefaultShadowState,
 } from './procedureParams.js';
 import { translate, getTooltip } from '../main/translation.js';
+import { limitFieldLength } from './nameLength.js';
 import { flock } from '../flock.js';
 import { getMeshesFromBlock, updatePrefabMaterial } from '../ui/blockmesh.js';
 import { isProjectLoading } from '../main/projectLoading.js';
@@ -118,6 +119,7 @@ export function definePrefabBlocks() {
         mutator: 'procedure_def_mutator',
       });
       this.setHelpUrl(getHelpUrlFor(this.type));
+      limitFieldLength(this.getField('NAME'));
       setupProcedureParams(this, { fixedParams: { [MATERIAL_ARG]: MATERIAL_SHADOW } });
       addProcedureInlineOnDrag(this);
       for (const [name, labelKey] of POSITION_INPUTS) appendNumberInput(this, name, labelKey);

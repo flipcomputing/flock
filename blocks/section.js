@@ -5,6 +5,7 @@ import { translate, getTooltip, getDropdownOption } from '../main/translation.js
 import { makeSectionIcon, getCurrentIconColor, BLOCK_ICON_FIELD_NAME } from './blockIcons.js';
 import { toggleSectionCollapsed, SECTION_DO_CHECK, getAllSectionBlocks } from './sectionContainment.js';
 import { isProjectLoading } from '../main/projectLoading.js';
+import { limitFieldLength } from './nameLength.js';
 
 // Sections are identified by this plain name field, not a Blockly variable -
 // the load/save section blocks (added later) will list section names the same
@@ -150,6 +151,7 @@ export function defineSectionBlock() {
         tooltip: getTooltip('section'),
       });
       this.setHelpUrl(getHelpUrlFor(this.type));
+      limitFieldLength(this.getField('NAME'));
       this.setStyle('control_blocks');
       this.inputList[0].insertFieldAt(
         0,

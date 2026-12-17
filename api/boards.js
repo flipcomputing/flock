@@ -481,8 +481,8 @@ export const flockBoards = {
     blockKey = null,
     editorPreview = false,
   } = {}) {
-    if (!flock.scene || !flock.GUI || !id) return null;
-    const name = String(id);
+    if (!flock.scene || !flock.GUI || !flock._validObjectId(id, 'createScreenBoard')) return null;
+    const name = id;
     const texture = ensureUITexture();
     texture.getControlByName(name)?.dispose();
 

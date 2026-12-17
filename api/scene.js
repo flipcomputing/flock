@@ -1432,12 +1432,10 @@ export const flockScene = {
     family = null,
     mode = 'copy',
   } = {}) {
-    if (!sourceMeshName || typeof sourceMeshName !== 'string' || sourceMeshName.length > 100) {
-      console.warn('cloneMesh: invalid sourceMeshName');
-      return null;
-    }
-    if (!cloneId || typeof cloneId !== 'string' || cloneId.length > 100) {
-      console.warn('cloneMesh: invalid cloneId');
+    if (
+      !flock._validObjectId(sourceMeshName, 'cloneMesh', 'sourceMeshName') ||
+      !flock._validObjectId(cloneId, 'cloneMesh', 'cloneId')
+    ) {
       return null;
     }
     if (callback != null && typeof callback !== 'function') {

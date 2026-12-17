@@ -683,15 +683,13 @@ export const flockCopies = {
     callback = null,
     then = null,
   } = {}) {
-    if (!sourceMeshName || typeof sourceMeshName !== 'string' || sourceMeshName.length > 100) {
-      console.warn('createCopies: invalid sourceMeshName');
+    if (
+      !flock._validObjectId(sourceMeshName, 'createCopies', 'sourceMeshName') ||
+      !flock._validObjectId(copiesId, 'createCopies', 'copiesId')
+    ) {
       return null;
     }
-    if (!copiesId || typeof copiesId !== 'string' || copiesId.length > 90) {
-      console.warn('createCopies: invalid copiesId');
-      return null;
-    }
-    if (table != null && (typeof table !== 'string' || table.length > 100)) {
+    if (table != null && typeof table !== 'string') {
       console.warn('createCopies: invalid table');
       return null;
     }

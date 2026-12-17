@@ -679,6 +679,8 @@ export const AUTOSAVE_KEY = 'flock_autosave.flock';
 export const AUTOSAVE_TABLE_MAX_ROWS = 1000;
 export const TABLE_CSV_MAX_BYTES = 1024 * 1024;
 export const TABLE_CATEGORY_MAX_VALUES = 200;
+export const NAME_MAX_LENGTH = 100;
+export const TABLE_COLUMN_NAME_MAX_LENGTH = 100;
 
 export const FLOCK_FORMAT_VERSION = '2.0.0';
 

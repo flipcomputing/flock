@@ -14,6 +14,13 @@ import {
   rememberObjectBlock,
 } from '../blocks/variableNames.js';
 import { separateNestedLoopVariables } from '../blocks/control.js';
+import { promptForName } from '../blocks/nameLength.js';
+import { NAME_MAX_LENGTH } from '../config.js';
+import { defineSectionBlock } from '../blocks/section.js';
+import { definePrefabBlocks, PREFAB_DEF_TYPE } from '../blocks/prefabs.js';
+import { defineMaterialsBlocks } from '../blocks/materials.js';
+import { defineColourBlocks } from '../blocks/colour.js';
+import { injectTestWorkspace, disposeTestWorkspace } from './utils/blocklyTestUtils.js';
 import { defineShapeBlocks } from '../blocks/shapes.js';
 import { defineModelBlocks } from '../blocks/models.js';
 import { defineSceneBlocks } from '../blocks/scene.js';
@@ -749,6 +756,107 @@ export function runVariableNamesTests() {
         append({ type: 'procedures_defnoreturn', fields: { NAME: 'say' } });
 
         expect(generate()).to.match(/async function say\d+\(/);
+      });
+    });
+
+    describe('typed names are at most 100 characters', function () {
+      let originalPrompt;
+      let container;
+      let editorWorkspace;
+      const answer = (text) => {
+        window.prompt = () => text;
+      };
+      const variableNames = () =>
+        editorWorkspace
+          .getVariableMap()
+          .getAllVariables()
+          .map((v) => v.getName());
+
+      before(function () {
+        if (!Blockly.Blocks['material']) defineMaterialsBlocks();
+        if (!Blockly.Blocks['colour']) defineColourBlocks();
+        if (!Blockly.Blocks[PREFAB_DEF_TYPE]) definePrefabBlocks();
+        if (!Blockly.Blocks['section']) defineSectionBlock();
+      });
+
+      beforeEach(function () {
+        originalPrompt = window.prompt;
+        Blockly.dialog.setPrompt(promptForName);
+        container = document.createElement('div');
+        container.style.width = '400px';
+        container.style.height = '300px';
+        document.body.appendChild(container);
+        editorWorkspace = injectTestWorkspace(container, { sounds: false });
+      });
+
+      afterEach(function () {
+        window.prompt = originalPrompt;
+        Blockly.WidgetDiv.hide();
+        disposeTestWorkspace(editorWorkspace);
+        container.remove();
+      });
+
+      it('cuts a new variable name', function () {
+        answer('a'.repeat(150));
+        Blockly.Variables.createVariableButtonHandler(editorWorkspace);
+        expect(variableNames()).to.deep.equal(['a'.repeat(NAME_MAX_LENGTH)]);
+      });
+
+      it('cuts a renamed variable', function () {
+        const variable = editorWorkspace.getVariableMap().createVariable('short');
+        answer('b'.repeat(120));
+        Blockly.Variables.renameVariable(editorWorkspace, variable);
+        expect(variable.getName()).to.equal('b'.repeat(NAME_MAX_LENGTH));
+      });
+
+      it('keeps a name of exactly 100 characters', function () {
+        answer('c'.repeat(NAME_MAX_LENGTH));
+        Blockly.Variables.createVariableButtonHandler(editorWorkspace);
+        expect(variableNames()).to.deep.equal(['c'.repeat(NAME_MAX_LENGTH)]);
+      });
+
+      it('does not split an emoji at the limit', function () {
+        answer('d'.repeat(NAME_MAX_LENGTH - 1) + '🎉');
+        Blockly.Variables.createVariableButtonHandler(editorWorkspace);
+        expect(variableNames()).to.deep.equal(['d'.repeat(NAME_MAX_LENGTH - 1)]);
+      });
+
+      it('leaves a cancelled prompt cancelled', function () {
+        answer(null);
+        Blockly.Variables.createVariableButtonHandler(editorWorkspace);
+        expect(variableNames()).to.deep.equal([]);
+      });
+
+      const editorLimit = (field) => {
+        field.showEditor();
+        return field.htmlInput_.maxLength;
+      };
+
+      for (const type of [
+        'procedures_defnoreturn',
+        'procedures_defreturn',
+        PREFAB_DEF_TYPE,
+        'section',
+      ]) {
+        it(`limits the name typed on ${type}`, function () {
+          const block = Blockly.serialization.blocks.append(
+            { type, fields: { NAME: 'dance' } },
+            editorWorkspace
+          );
+          expect(editorLimit(block.getField('NAME'))).to.equal(NAME_MAX_LENGTH);
+        });
+      }
+
+      it('limits function input names', function () {
+        const block = Blockly.serialization.blocks.append(
+          {
+            type: 'procedures_defnoreturn',
+            fields: { NAME: 'dance' },
+            extraState: { params: [{ name: 'speed', argId: 'speedArg' }] },
+          },
+          editorWorkspace
+        );
+        expect(editorLimit(block.getField('speedArg'))).to.equal(NAME_MAX_LENGTH);
       });
     });
   });

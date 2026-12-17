@@ -3,6 +3,7 @@ import { createMinusField } from '@blockly/block-plus-minus/src/field_minus.js';
 import { getExtraBlockState } from '@blockly/block-plus-minus/src/serialization_helper.js';
 import { translate } from '../main/translation.js';
 import { isProjectLoading } from '../main/projectLoading.js';
+import { limitInputLength } from './nameLength.js';
 
 const PARAM_DEFAULT_SHADOW = { type: 'math_number', fields: { NUM: 0 } };
 const CALLER_ROW_PREFIX = 'ROW_';
@@ -136,6 +137,10 @@ export class ParamNameField extends Blockly.FieldTextInput {
   positionBorderRect_() {
     super.positionBorderRect_();
     roundPill(this);
+  }
+
+  widgetCreate_() {
+    return limitInputLength(super.widgetCreate_());
   }
 
   onMouseDown_(e) {

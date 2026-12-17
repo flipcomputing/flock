@@ -19,7 +19,11 @@ import { cellText, colourRgb, textColourOn } from './tableCellText.js';
 import { createEmojiPicker } from './emojiPicker.js';
 import { openMaterialPicker } from './materialPicker.js';
 import { isTally, tallyCount, tallyStrokes, tallySvg } from './tallyMarks.js';
-import { TABLE_CATEGORY_MAX_VALUES, TABLE_COLUMN_MAX_WIDTHS_EM } from '../config.js';
+import {
+  TABLE_CATEGORY_MAX_VALUES,
+  TABLE_COLUMN_MAX_WIDTHS_EM,
+  TABLE_COLUMN_NAME_MAX_LENGTH,
+} from '../config.js';
 import { checkboxSvg, isCheckbox } from './checkboxMarks.js';
 import { saveBlob } from '../main/saveFile.js';
 import { holdAutosave } from '../main/autosaveHold.js';
@@ -1820,6 +1824,7 @@ class TableEditor {
 
     const nameInput = control('input', translate('table_editor_column_name'), {
       type: 'text',
+      maxlength: TABLE_COLUMN_NAME_MAX_LENGTH,
       class: 'table-editor-input',
       autocomplete: 'off',
       spellcheck: 'false',

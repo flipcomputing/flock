@@ -1,9 +1,16 @@
-import { columnSpec, findTableCell, flockTables, liveTable, typedCell } from './tables.js';
+import {
+  columnSpec,
+  findTableCell,
+  flockTables,
+  liveTable,
+  columnIndex,
+  typedCell,
+} from './tables.js';
 import { cellText } from '../ui/tableCellText.js';
 
 function specFor(tableName, column) {
   const table = liveTable(tableName);
-  const index = table ? table.columns.indexOf(String(column)) : -1;
+  const index = table ? columnIndex(table.columns, column) : -1;
   return index === -1 ? null : table.specs[index];
 }
 

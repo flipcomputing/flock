@@ -8,6 +8,8 @@ import {
   parseNumberText,
 } from '../api/tables.js';
 import { CURRENCY_SYMBOLS, formatMoney } from '../blocks/tableData.js';
+import { limitName } from '../blocks/nameLength.js';
+import { TABLE_COLUMN_NAME_MAX_LENGTH } from '../config.js';
 
 export { CSV_LIMITS };
 
@@ -278,9 +280,12 @@ export function guessHeader(lines, existingColumns = []) {
 }
 
 export const columnName = (text) =>
-  unguard(text ?? '')
-    .replace(/[\r\n\t]+/g, ' ')
-    .trim();
+  limitName(
+    unguard(text ?? '')
+      .replace(/[\r\n\t]+/g, ' ')
+      .trim(),
+    TABLE_COLUMN_NAME_MAX_LENGTH
+  ).trim();
 
 const UNIT_HEADER = /^(.*\S)\s*\(([^()]{1,12})\)$/;
 

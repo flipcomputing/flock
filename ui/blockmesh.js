@@ -500,7 +500,7 @@ export function clonePrefabInstanceForDuplicate(originalBlock, newBlock) {
   );
   if (!group) return null;
   const varText = newBlock.getField?.('ID_VAR')?.getText?.()?.trim() || 'prefab';
-  const cloneId = `${varText}__${newBlock.id}`.slice(0, 100);
+  const cloneId = `${varText}__${newBlock.id}`;
   flock.cloneMesh({ sourceMeshName: group.name, cloneId, blockKey: newBlock.id });
   meshMap[newBlock.id] = newBlock;
   meshBlockIdMap[newBlock.id] = newBlock.id;

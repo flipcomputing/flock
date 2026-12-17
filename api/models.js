@@ -88,13 +88,9 @@ export const flockModels = {
       console.warn('createCharacter: invalid modelName');
       return 'error_' + flock.scene.getUniqueId();
     }
-    if (!modelId || typeof modelId !== 'string' || modelId.length > 100) {
-      console.warn('createCharacter: invalid modelId');
-      return 'error_' + flock.scene.getUniqueId();
-    }
-
-    // e.g. "player__j9#WY5..."; without "__" the id is its own key.
-    const [desiredBase, blockKey] = flock._splitBlockKey(modelId);
+    const parsed = flock._parseObjectId(modelId, 'createCharacter');
+    if (!parsed) return 'error_' + flock.scene.getUniqueId();
+    const [desiredBase, blockKey] = parsed;
 
     modelName = modelName.replace(/[^a-zA-Z0-9._-]/g, '');
     if (!isAssetName(modelName)) {
@@ -507,7 +503,9 @@ export const flockModels = {
       }
       if (flock.maxMeshesReached()) return 'error_' + flock.scene.getUniqueId();
 
-      const [desiredBase, bKey] = flock._splitBlockKey(modelId);
+      const parsed = flock._parseObjectId(modelId, 'createObject');
+      if (!parsed) return 'error_' + flock.scene.getUniqueId();
+      const [desiredBase, bKey] = parsed;
       modelName = modelName.replace(/[^a-zA-Z0-9._-]/g, '');
       if (!isAssetName(modelName)) {
         console.warn('createObject: invalid modelName');

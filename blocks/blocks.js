@@ -31,6 +31,7 @@ import { FieldBlockSearch } from './fieldBlockSearch.js';
 import './fieldPickPosition.js'; // registers field_pick_position
 import './fieldCameraButtons.js'; // registers field_capture_view, field_view_camera
 import { setupProcedureParams } from './procedureParams.js';
+import { limitFieldLength, promptForName } from './nameLength.js';
 import { outOfScopeLocalIds, VariableNameDropdown } from './variableScope.js';
 import { lowestFreeName, nextVariableName, rememberObjectBlock } from './variableNames.js';
 import { isProjectLoading } from '../main/projectLoading.js';
@@ -38,6 +39,7 @@ import { registerRangedNumberField } from './fieldRangedNumber.js';
 
 registerFieldColour();
 registerRangedNumberField();
+Blockly.dialog.setPrompt(promptForName);
 
 const normaliseHexColour = (value) => {
   if (typeof value !== 'string') return '';
@@ -2728,6 +2730,7 @@ for (const type of ['procedures_defreturn', 'procedures_defnoreturn']) {
   const originalInit = Blockly.Blocks[type].init;
   Blockly.Blocks[type].init = function () {
     originalInit.call(this);
+    limitFieldLength(this.getField('NAME'));
     setupProcedureParams(this);
     addProcedureInlineOnDrag(this);
   };

@@ -58,15 +58,6 @@ export function setFlockReference(ref) {
   flock = ref;
 }
 
-// Validate a shape/mesh ID: must be a non-empty string, max 100 chars.
-function validateShapeId(id, fnName) {
-  if (!id || typeof id !== 'string' || id.length > 100) {
-    console.warn(`${fnName}: invalid id`);
-    return false;
-  }
-  return true;
-}
-
 // Coerce a dimension value to a positive finite number, falling back to `fallback`.
 function toDim(v, fallback) {
   const n = Number(v);
@@ -704,14 +695,15 @@ export const flockShapes = {
       hasDo = false,
     } = {}
   ) {
-    if (!validateShapeId(boxId, 'createBox')) return null;
+    const parsed = flock._parseObjectId(boxId, 'createBox');
+    if (!parsed) return null;
     width = toDim(width, 1);
     height = toDim(height, 1);
     depth = toDim(depth, 1);
     alpha = toAlpha(alpha);
 
     let blockKey;
-    [boxId, blockKey] = flock._splitBlockKey(boxId);
+    [boxId, blockKey] = parsed;
 
     let groupName = boxId;
     boxId = flock._reserveName(boxId);
@@ -768,10 +760,11 @@ export const flockShapes = {
     return newBox.name;
   },
   createGroup(groupId, { position = new flock.BABYLON.Vector3(0, 0, 0), callback = null } = {}) {
-    if (!validateShapeId(groupId, 'createGroup')) return null;
+    const parsed = flock._parseObjectId(groupId, 'createGroup');
+    if (!parsed) return null;
 
     let blockKey;
-    [groupId, blockKey] = flock._splitBlockKey(groupId);
+    [groupId, blockKey] = parsed;
 
     let groupName = groupId;
     groupId = flock._reserveName(groupId);
@@ -811,10 +804,11 @@ export const flockShapes = {
       hasDo = false,
     } = {}
   ) {
-    if (!validateShapeId(markerId, 'createMarker')) return null;
+    const parsed = flock._parseObjectId(markerId, 'createMarker');
+    if (!parsed) return null;
 
     let blockKey;
-    [markerId, blockKey] = flock._splitBlockKey(markerId);
+    [markerId, blockKey] = parsed;
 
     let groupName = markerId;
     markerId = flock._reserveName(markerId);
@@ -942,14 +936,15 @@ export const flockShapes = {
       hasDo = false,
     } = {}
   ) {
-    if (!validateShapeId(sphereId, 'createSphere')) return null;
+    const parsed = flock._parseObjectId(sphereId, 'createSphere');
+    if (!parsed) return null;
     diameterX = toDim(diameterX, 1);
     diameterY = toDim(diameterY, 1);
     diameterZ = toDim(diameterZ, 1);
     alpha = toAlpha(alpha);
 
     let blockKey;
-    [sphereId, blockKey] = flock._splitBlockKey(sphereId);
+    [sphereId, blockKey] = parsed;
 
     let groupName = sphereId;
     sphereId = flock._reserveName(sphereId);
@@ -1018,7 +1013,8 @@ export const flockShapes = {
       hasDo = false,
     } = {}
   ) {
-    if (!validateShapeId(cylinderId, 'createCylinder')) return null;
+    const parsed = flock._parseObjectId(cylinderId, 'createCylinder');
+    if (!parsed) return null;
     height = toDim(height, 1);
     diameterTop = toDim(diameterTop, 1);
     diameterBottom = toDim(diameterBottom, 1);
@@ -1034,7 +1030,7 @@ export const flockShapes = {
     };
 
     let blockKey;
-    [cylinderId, blockKey] = flock._splitBlockKey(cylinderId);
+    [cylinderId, blockKey] = parsed;
 
     let groupName = cylinderId;
     cylinderId = flock._reserveName(cylinderId);
@@ -1106,14 +1102,15 @@ export const flockShapes = {
       hasDo = false,
     } = {}
   ) {
-    if (!validateShapeId(capsuleId, 'createCapsule')) return null;
+    const parsed = flock._parseObjectId(capsuleId, 'createCapsule');
+    if (!parsed) return null;
     diameter = toDim(diameter, 1);
     height = toDim(height, 2);
     alpha = toAlpha(alpha);
 
     let radius = diameter / 2;
     let blockKey;
-    [capsuleId, blockKey] = flock._splitBlockKey(capsuleId);
+    [capsuleId, blockKey] = parsed;
 
     let groupName = capsuleId;
 
@@ -1200,7 +1197,8 @@ export const flockShapes = {
       hasDo = false,
     } = {}
   ) {
-    if (!validateShapeId(wedgeId, 'createWedge')) return null;
+    const parsed = flock._parseObjectId(wedgeId, 'createWedge');
+    if (!parsed) return null;
     width = toDim(width, 1);
     height = toDim(height, 1);
     depth = toDim(depth, 1);
@@ -1209,7 +1207,7 @@ export const flockShapes = {
     alpha = toAlpha(alpha);
 
     let blockKey;
-    [wedgeId, blockKey] = flock._splitBlockKey(wedgeId);
+    [wedgeId, blockKey] = parsed;
 
     let groupName = wedgeId;
     wedgeId = flock._reserveName(wedgeId);
@@ -1269,11 +1267,12 @@ export const flockShapes = {
       hasDo = false,
     } = {}
   ) {
-    if (!validateShapeId(freeformId, 'createFreeform')) return null;
+    const parsed = flock._parseObjectId(freeformId, 'createFreeform');
+    if (!parsed) return null;
     alpha = toAlpha(alpha);
 
     let blockKey;
-    [freeformId, blockKey] = flock._splitBlockKey(freeformId);
+    [freeformId, blockKey] = parsed;
 
     let groupName = freeformId;
     freeformId = flock._reserveName(freeformId);
@@ -1339,10 +1338,11 @@ export const flockShapes = {
       hasDo = false,
     } = {}
   ) {
-    if (!validateShapeId(lineId, 'createLine')) return null;
+    const parsed = flock._parseObjectId(lineId, 'createLine');
+    if (!parsed) return null;
 
     let blockKey;
-    [lineId, blockKey] = flock._splitBlockKey(lineId);
+    [lineId, blockKey] = parsed;
 
     let groupName = lineId;
     lineId = flock._reserveName(lineId);
@@ -1532,7 +1532,8 @@ export const flockShapes = {
       hasDo = false,
     } = {}
   ) {
-    if (!validateShapeId(donutId, 'createDonut')) return null;
+    const parsed = flock._parseObjectId(donutId, 'createDonut');
+    if (!parsed) return null;
     const dimensions = flock.donutDimensions({
       diameter,
       innerDiameter,
@@ -1542,7 +1543,7 @@ export const flockShapes = {
     alpha = toAlpha(alpha);
 
     let blockKey;
-    [donutId, blockKey] = flock._splitBlockKey(donutId);
+    [donutId, blockKey] = parsed;
 
     let groupName = donutId;
     donutId = flock._reserveName(donutId);
@@ -1601,7 +1602,8 @@ export const flockShapes = {
       hasDo = false,
     } = {}
   ) {
-    if (!validateShapeId(ringId, 'createRing')) return null;
+    const parsed = flock._parseObjectId(ringId, 'createRing');
+    if (!parsed) return null;
     const dimensions = flock.ringDimensions({
       diameter,
       innerDiameter,
@@ -1612,7 +1614,7 @@ export const flockShapes = {
     alpha = toAlpha(alpha);
 
     let blockKey;
-    [ringId, blockKey] = flock._splitBlockKey(ringId);
+    [ringId, blockKey] = parsed;
 
     let groupName = ringId;
     ringId = flock._reserveName(ringId);
@@ -1659,11 +1661,12 @@ export const flockShapes = {
       hasDo = false,
     } = {}
   ) {
-    if (!validateShapeId(planeId, 'createPlane')) return null;
+    const parsed = flock._parseObjectId(planeId, 'createPlane');
+    if (!parsed) return null;
     width = toDim(width, 1);
     height = toDim(height, 1);
     let blockKey;
-    [planeId, blockKey] = flock._splitBlockKey(planeId);
+    [planeId, blockKey] = parsed;
 
     let groupName = planeId;
     planeId = flock._reserveName(planeId);
@@ -1749,7 +1752,8 @@ export const flockShapes = {
     then = null,
     useManifold = true,
   } = {}) {
-    if (!validateShapeId(modelId, 'create3DText')) return null;
+    const parsed = flock._parseObjectId(modelId, 'create3DText');
+    if (!parsed) return null;
     if (!text || typeof text !== 'string') {
       console.warn('create3DText: invalid text');
       return null;
@@ -1763,7 +1767,7 @@ export const flockShapes = {
     spacing = toSpacing(spacing);
     const { x, y, z } = position;
 
-    let [meshId, blockKey] = flock._splitBlockKey(modelId);
+    let [meshId, blockKey] = parsed;
 
     if (!flock._pendingMeshIds) flock._pendingMeshIds = new Set();
     meshId = flock._reserveName(meshId);
