@@ -197,18 +197,12 @@ export function runPhysicsTests(flock) {
       expect(count).to.equal(2);
     });
 
-    it('should canonicalize unsanitized RHS names for pending group registration', async function () {
+    it('should register pending groups under names with spaces as written', async function () {
       const source = await box('canonSource__b0');
       boxIds.push(source);
-      const unsanitizedAlias = 'canon target !@#';
-      const normalizedAlias = 'canontarget';
-
-      // Mirror whenModelReady alias support: unsanitized id resolves through
-      // the normalized key present in modelReadyPromises.
-      flock.modelReadyPromises.set(normalizedAlias, Promise.resolve(null));
 
       let count = 0;
-      await flock.onIntersect(source, unsanitizedAlias, {
+      await flock.onIntersect(source, 'canon target !@#', {
         trigger: 'OnIntersectionEnterTrigger',
         applyToGroupOther: true,
         callback: () => {
@@ -216,13 +210,15 @@ export function runPhysicsTests(flock) {
         },
       });
 
-      const createdTarget = await box('canontarget__b1');
-      boxIds.push(createdTarget);
+      const plainTarget = await box('canontarget__b2');
+      const createdTarget = await box('canon target !@#__b1');
+      boxIds.push(plainTarget, createdTarget);
 
+      enter(source, plainTarget);
+      expect(count).to.equal(0);
       enter(source, createdTarget);
 
       expect(count).to.equal(1);
-      flock.modelReadyPromises.delete(normalizedAlias);
     });
 
     it('should keep right-hand families with a shared underscore prefix apart', async function () {

@@ -85,8 +85,6 @@ export const flockReadiness = {
         const pendingPromise = flock.modelReadyPromises.get(id);
         pendingPromise
           .then((resolvedMesh) => {
-            // Re-locate for geometry; fall back to the resolved mesh for alias lookups where
-            // id is the pre-sanitization name ("dimnnd monkey" vs "dimnndmonkey").
             const meshWithGeometry = locate() ?? resolvedMesh ?? null;
             if (!signal?.aborted) void settle(meshWithGeometry);
           })
@@ -103,33 +101,6 @@ export const flockReadiness = {
         if (existing) {
           if (!signal?.aborted) void settle(existing);
           return true;
-        }
-      }
-
-      // createCharacter/createObject strip special characters but createBox etc. do not, so
-      // normalizing upfront would break box lookups ("centre platform" stays as typed). Only
-      // redirect to the normalized id when the exact one is absent.
-      if (id && !id.startsWith('__')) {
-        let norm = flock._userName(id);
-        norm = norm.replace(/[^a-zA-Z0-9._-]/g, '');
-        if (norm && norm !== id) {
-          if (flock.modelReadyPromises.has(norm)) {
-            const pendingPromise = flock.modelReadyPromises.get(norm);
-            pendingPromise
-              .then((resolvedMesh) => {
-                const meshWithGeometry = flock.scene?.getMeshByName(norm) ?? resolvedMesh ?? null;
-                if (!signal?.aborted) void settle(meshWithGeometry);
-              })
-              .catch(() => {
-                if (!signal?.aborted) void settle(null);
-              });
-            return true;
-          }
-          const existing = flock.scene?.getMeshByName(norm);
-          if (existing) {
-            if (!signal?.aborted) void settle(existing);
-            return true;
-          }
         }
       }
 
@@ -220,8 +191,8 @@ export const flockReadiness = {
             finish(mesh);
             return;
           }
-          // This observer may predate createCharacter registering id's pre-sanitization
-          // alias, so re-check modelReadyPromises and switch to that promise if it appeared.
+          // Model meshes arrive under their file's names and are renamed later, so switch
+          // to the model's ready promise once one is registered for id.
           if (flock.modelReadyPromises?.has(id)) {
             done = true;
             while (disposers.length) {

@@ -2241,27 +2241,10 @@ export const flockPhysics = {
     } = {}
   ) {
     callback = flock._bindToSection(callback);
-    const resolveCanonicalGroupName = (rawName) => {
-      const scene = flock.scene;
-      const exact = scene?.getMeshByName?.(rawName);
-      if (exact?.name) return flock._familyOf(exact.name);
-
-      let normalized = flock._userName(rawName);
-      normalized = normalized.replace(/[^a-zA-Z0-9._-]/g, '');
-
-      if (normalized && normalized !== rawName) {
-        if (scene?.getMeshByName?.(normalized) || flock.modelReadyPromises.has(normalized)) {
-          return flock._familyOf(normalized);
-        }
-      }
-
-      return flock._familyOf(rawName);
-    };
-
     if (flock._isTag(otherMeshName)) applyToGroupOther = true;
 
     if (applyToGroupSelf) {
-      const groupName = resolveCanonicalGroupName(meshName);
+      const groupName = flock._familyOf(meshName);
 
       if (!flock.pendingSelfIntersections.has(groupName)) {
         flock.pendingSelfIntersections.set(groupName, []);
@@ -2337,7 +2320,7 @@ export const flockPhysics = {
     }
 
     if (applyToGroupOther) {
-      const groupName = resolveCanonicalGroupName(otherMeshName);
+      const groupName = flock._familyOf(otherMeshName);
 
       if (!flock.pendingIntersections.has(groupName)) {
         flock.pendingIntersections.set(groupName, []);

@@ -93,35 +93,20 @@ export const flockModels = {
       return 'error_' + flock.scene.getUniqueId();
     }
 
-    // --- parse BEFORE sanitizing so blockKey remains RAW ---
     // e.g. "player__j9#WY5..."; without "__" the id is its own key.
-    let [desiredBase, blockKey] = flock._splitBlockKey(modelId);
+    const [desiredBase, blockKey] = flock._splitBlockKey(modelId);
 
-    // --- sanitize ONLY modelName + BASE (NOT the blockKey) ---
     modelName = modelName.replace(/[^a-zA-Z0-9._-]/g, '');
     if (!isAssetName(modelName)) {
       console.warn('createCharacter: invalid modelName');
       return 'error_' + flock.scene.getUniqueId();
     }
-    // Capture the original base name before sanitization so we can register it as
-    // an alias in modelReadyPromises. This lets whenModelReady("dimnnd monkey", ...)
-    // resolve correctly even though the actual mesh name is "dimnndmonkey".
-    const originalBase = desiredBase;
-    desiredBase = desiredBase.replace(/[^a-zA-Z0-9._-]/g, '');
-    // The sanitized base, captured before _reserveName may append a collision
-    // suffix. The bare-base alias must only bridge a genuine sanitization
-    // difference (originalBase !== sanitizedBase); it must NOT be registered for
-    // pure duplicates where the names differ only by a collision suffix, which
-    // would otherwise alias the bare model name onto the wrong instance.
-    const sanitizedBase = desiredBase;
 
     if (flock.maxMeshesReached()) return 'error_' + flock.scene.getUniqueId();
 
     flock._recycleOldestByKey(modelName);
 
-    // --- compose final runtime name using RAW key, and reserve it ---
-    const desiredFinalName = desiredBase;
-    const meshName = flock._reserveName(desiredFinalName); // may suffix on true collision
+    const meshName = flock._reserveName(desiredBase); // may suffix on true collision
     const groupName = desiredBase; // group by base for onTrigger applyToGroup
 
     const x = Number.isFinite(position?.x) ? position.x : 0;
@@ -148,15 +133,6 @@ export const flockModels = {
     // observe the rejection via their own .then/.catch registrations.
     readyPromise.catch(() => {});
     flock.modelReadyPromises.set(meshName, readyPromise);
-    // Also register the pre-sanitization name (e.g. "dimnnd monkey" → "dimnndmonkey").
-    // This lets event handlers declared before createCharacter (which still hold the
-    // original variable value) resolve correctly via whenModelReady.
-    // Guard A: only when there is a genuine sanitization difference, never for a
-    // pure collision-suffix duplicate. Guard B: non-clobbering — the first writer
-    // keeps the friendly alias rather than last-writer-wins.
-    if (originalBase !== sanitizedBase && !flock.modelReadyPromises.has(originalBase)) {
-      flock.modelReadyPromises.set(originalBase, readyPromise);
-    }
 
     const signal = flock.abortController?.signal;
     const onAbort = () => {
@@ -166,11 +142,6 @@ export const flockModels = {
         console.warn('Suppressed non-critical error:', error);
       }
       flock.modelReadyPromises.delete(meshName);
-      if (
-        originalBase !== sanitizedBase &&
-        flock.modelReadyPromises.get(originalBase) === readyPromise
-      )
-        flock.modelReadyPromises.delete(originalBase);
       flock._releaseName?.(meshName);
       signal?.removeEventListener('abort', onAbort);
     };
@@ -202,12 +173,6 @@ export const flockModels = {
           if (!signal?.aborted) {
             rejectReady(new Error('scene disposed'));
             flock.modelReadyPromises.delete(meshName);
-            if (
-              originalBase !== sanitizedBase &&
-              flock.modelReadyPromises.get(originalBase) === readyPromise
-            ) {
-              flock.modelReadyPromises.delete(originalBase);
-            }
             flock._releaseName?.(meshName);
           }
           cleanupAbort();
@@ -285,21 +250,6 @@ export const flockModels = {
 
         // Announce readiness as soon as mesh is configured
         flock.announceMeshReady(meshName, groupName);
-        // Mirror the modelReadyPromises aliasing above: the pre-sanitization
-        // name must keep resolving after the 5s TTL cleanup. setupMesh names
-        // the bounding box wrapper, so look the target up by meshName.
-        // Guard A: only for a genuine sanitization difference, never for a pure
-        // collision-suffix duplicate (which would alias the bare model name onto
-        // this instance even though another live mesh is genuinely named it).
-        // Guard B: non-clobbering — do not overwrite a live alias that still
-        // resolves to a different, non-disposed mesh.
-        if (originalBase !== sanitizedBase) {
-          const target = flock.scene?.getMeshByName(meshName);
-          const existing = flock._liveNameCache.get(originalBase);
-          if (!existing || existing.isDisposed?.() || existing === target) {
-            flock._registerLiveName(originalBase, target);
-          }
-        }
         flock._markNameCreated(meshName);
         resolveReady(mesh);
         cleanupAbort();
@@ -321,22 +271,12 @@ export const flockModels = {
         rejectReady(error);
         flock._releaseName(meshName);
         flock.modelReadyPromises.delete(meshName);
-        if (
-          originalBase !== sanitizedBase &&
-          flock.modelReadyPromises.get(originalBase) === readyPromise
-        )
-          flock.modelReadyPromises.delete(originalBase);
         cleanupAbort();
       })
       .finally(() => {
         // Optional: drop resolved entry after a short TTL to avoid map growth
         setTimeout(() => {
           flock.modelReadyPromises.delete(meshName);
-          if (
-            originalBase !== sanitizedBase &&
-            flock.modelReadyPromises.get(originalBase) === readyPromise
-          )
-            flock.modelReadyPromises.delete(originalBase);
         }, 5000);
       });
 
@@ -567,9 +507,8 @@ export const flockModels = {
       }
       if (flock.maxMeshesReached()) return 'error_' + flock.scene.getUniqueId();
 
-      let [desiredBase, bKey] = flock._splitBlockKey(modelId);
+      const [desiredBase, bKey] = flock._splitBlockKey(modelId);
       modelName = modelName.replace(/[^a-zA-Z0-9._-]/g, '');
-      desiredBase = desiredBase.replace(/[^a-zA-Z0-9._-]/g, '');
       if (!isAssetName(modelName)) {
         console.warn('createObject: invalid modelName');
         return 'error_' + flock.scene.getUniqueId();

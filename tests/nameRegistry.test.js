@@ -205,20 +205,14 @@ export function runNameRegistryTests(flock) {
       expect(resolvedMesh.name).to.equal(id);
     });
 
-    it('caches pre-sanitization aliases after fallback resolution', async function () {
-      const id = makeBox('registryaliasbox');
-      const alias = 'registry aliasbox'; // normalizes to "registryaliasbox"
+    it('finds a name with spaces only as written', async function () {
+      const plain = makeBox('registryspacedbox');
+      const spaced = makeBox('registry spaced box');
+      expect(spaced).to.equal('registry spaced box');
 
-      const resolved = await flock.whenModelReady(alias);
-      expect(resolved).to.exist;
-      expect(resolved.name).to.equal(id);
-      expect(flock._liveNameCache.get(alias)).to.equal(resolved);
-
-      let ran = false;
-      flock.whenModelReady(alias, () => {
-        ran = true;
-      });
-      expect(ran).to.be.true;
+      const resolved = await flock.whenModelReady('registry spaced box');
+      expect(resolved.name).to.equal(spaced);
+      expect(resolved.name).to.not.equal(plain);
     });
 
     it('does not run callbacks on the hit path when the run is aborted', function () {
@@ -292,44 +286,75 @@ export function runNameRegistryTests(flock) {
       });
     });
 
-    describe('character aliases @slow', function () {
+    describe('character names @slow', function () {
       this.timeout(20000);
 
-      it('registers the pre-sanitization character name as an alias', async function () {
+      it('keeps a character name as written, apart from the same name without spaces', async function () {
         configureDraco(flock.BABYLON);
 
-        const originalBase = 'registry alias liz';
+        const plain = makeBox('registryspacedliz');
+        const name = 'registry spaced liz';
+        let early = null;
+        const waiting = flock.whenModelReady(name, (m) => {
+          early = m;
+        });
+
         const meshId = flock.createCharacter({
           modelName: 'Liz3.glb',
-          modelId: `${originalBase}__regAliasBlock`,
+          modelId: `${name}__regSpacedBlock`,
           position: { x: 0, y: 0, z: 0 },
         });
         createdIds.push(meshId);
-        expect(meshId).to.equal('registryaliasliz');
+        expect(meshId).to.equal(name);
 
-        const mesh = await pumpAnimation(flock, waitForModel(flock, meshId)).then(() =>
-          flock.scene.getMeshByName(meshId)
-        );
+        await pumpAnimation(flock, waiting);
+        const mesh = flock.scene.getMeshByName(meshId);
         expect(mesh).to.exist;
-
-        // Eager alias registration in createCharacter: the raw, unsanitized
-        // name resolves via the registry even after the modelReadyPromises
-        // TTL cleanup would have removed its alias entry.
-        expect(flock._liveNameCache.get(originalBase)).to.equal(mesh);
-
-        let resolvedViaAlias = null;
-        flock.whenModelReady(originalBase, (m) => {
-          resolvedViaAlias = m;
-        });
-        expect(resolvedViaAlias).to.equal(mesh);
+        expect(early).to.equal(mesh);
+        expect(flock.scene.getMeshByName(plain)).to.not.equal(mesh);
       });
 
-      it('keeps same-model duplicate characters independent (no stale bare-name alias)', async function () {
+      it('finds objects named with punctuation after a fresh, shared and cached load', async function () {
+        configureDraco(flock.BABYLON);
+        const modelName = 'pumpkin.glb';
+        expect(flock.modelCache[modelName], 'already cached').to.equal(undefined);
+
+        const create = (name, key) => {
+          const id = flock.createObject({
+            modelName,
+            modelId: `${name}__${key}`,
+            position: { x: 0, y: 0, z: 0 },
+          });
+          createdIds.push(id);
+          return id;
+        };
+
+        const fresh = create('oak !', 'oakFresh');
+        const shared = create('oak ?', 'oakShared');
+        expect(flock.modelsBeingLoaded[modelName]).to.exist;
+        await pumpAnimation(
+          flock,
+          Promise.all([waitForModel(flock, fresh), waitForModel(flock, shared)])
+        );
+
+        expect(flock.modelCache[modelName]).to.exist;
+        const cached = create('oak #', 'oakCached');
+        await pumpAnimation(flock, waitForModel(flock, cached));
+
+        expect([fresh, shared, cached]).to.deep.equal(['oak !', 'oak ?', 'oak #']);
+        for (const [id, key] of [
+          [fresh, 'oakFresh'],
+          [shared, 'oakShared'],
+          [cached, 'oakCached'],
+        ]) {
+          expect(flock.scene.getMeshByName(id)?.metadata?.blockKey, id).to.equal(key);
+        }
+      });
+
+      it('keeps same-model duplicate characters independent', async function () {
         configureDraco(flock.BABYLON);
 
-        // Two "add character" blocks using the SAME model. The bare model base
-        // ("Liz3") needs no sanitization, so neither instance may register a
-        // bare-name alias — otherwise "Liz3" would point at the wrong instance.
+        // Two "add character" blocks using the SAME model.
         const meshAId = flock.createCharacter({
           modelName: 'Liz3.glb',
           modelId: 'Liz3__dupBlockA',
@@ -362,7 +387,6 @@ export function runNameRegistryTests(flock) {
         expect(meshB.metadata.blockKey).to.equal('dupBlockB');
         expect(meshA.metadata.blockKey).to.not.equal(meshB.metadata.blockKey);
 
-        // The bare base name must NOT have been aliased onto either instance.
         expect(flock._liveNameCache.has('Liz3')).to.be.true; // the real "Liz3" mesh
         expect(flock._liveNameCache.get('Liz3')).to.equal(meshA);
 
