@@ -235,6 +235,10 @@ export const flockAnimate = {
   ) {
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, async (mesh) => {
+        if (!flock.requireMesh(mesh, { api: 'switchAnimation', name: meshName })) {
+          resolve();
+          return;
+        }
         await Promise.all(
           flock._applyLinked(mesh, 'animation', (target) =>
             flock.switchToAnimation(
@@ -482,7 +486,7 @@ export const flockAnimate = {
     }
 
     await flock.whenModelReady(meshName, async (mesh) => {
-      if (!mesh) return;
+      if (!flock.requireObject(mesh, { api: 'glideTo', name: meshName })) return;
 
       mesh.metadata = mesh.metadata || {};
       const ticket = (mesh.metadata._glideTicket ?? 0) + 1;
@@ -646,10 +650,10 @@ export const flockAnimate = {
     } = {}
   ) {
     const mesh1 = await flock.whenModelReady(meshName1);
-    if (!mesh1) return;
+    if (!flock.requireObject(mesh1, { api: 'glideToObject', name: meshName1 })) return;
 
     const mesh2 = await flock.whenModelReady(meshName2);
-    if (!mesh2) return;
+    if (!flock.requireObject(mesh2, { api: 'glideToObject', name: meshName2 })) return;
 
     const offset = flock._targetOffset(mesh2, { x: offsetX, y: offsetY, z: offsetZ }, offsetSpace);
 
@@ -693,7 +697,7 @@ export const flockAnimate = {
     } = {}
   ) {
     const mesh = await flock.whenModelReady(meshName);
-    if (!mesh) return;
+    if (!flock.requireObject(mesh, { api: 'glideDirection', name: meshName })) return;
 
     const anchor = flock._getAnchor(mesh);
     mesh.computeWorldMatrix(true);
@@ -727,10 +731,10 @@ export const flockAnimate = {
     } = {}
   ) {
     const mesh1 = await flock.whenModelReady(meshName1);
-    if (!mesh1) return;
+    if (!flock.requireObject(mesh1, { api: 'rotateToObject', name: meshName1 })) return;
 
     const mesh2 = await flock.whenModelReady(meshName2);
-    if (!mesh2) return;
+    if (!flock.requireObject(mesh2, { api: 'rotateToObject', name: meshName2 })) return;
 
     let targetQuaternion;
     const normalizedMode = String(mode || 'towards').toLowerCase();
@@ -779,7 +783,8 @@ export const flockAnimate = {
   ) {
     if (!isAnimatableProperty(property, 'animateKeyFrames')) return;
     let mesh = await flock.whenModelReady(meshName);
-    if (!mesh || !canAnimate(mesh, property)) return;
+    if (!flock.requireObject(mesh, { api: 'animateKeyFrames', name: meshName })) return;
+    if (!canAnimate(mesh, property)) return;
 
     // Track active animations by property name to allow simultaneous
     // animations (e.g., moving and changing color at the same time)
@@ -1076,7 +1081,7 @@ export const flockAnimate = {
   ) {
     if (!isAnimatableProperty(property, 'animateProperty')) return;
     const named = await flock.whenModelReady(meshName);
-    if (!named) return;
+    if (!flock.requireObject(named, { api: 'animateProperty', name: meshName })) return;
     const mesh = animationTarget(named, property);
     if (!canAnimate(mesh, property)) return;
 
@@ -1470,7 +1475,11 @@ export const flockAnimate = {
   stopAnimations(modelName) {
     return new Promise((resolve) => {
       flock.whenModelReady(modelName, (mesh) => {
-        if (mesh && mesh.animations) {
+        if (!flock.requireObject(mesh, { api: 'stopAnimations', name: modelName })) {
+          resolve();
+          return;
+        }
+        if (mesh.animations) {
           flock.scene.stopAnimation(mesh);
         }
 

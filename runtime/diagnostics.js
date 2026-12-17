@@ -92,6 +92,11 @@ export const flockDiagnostics = {
     safe.stack = isPrimitive ? '' : read(() => error?.stack);
     return safe;
   },
+  requireObject(target, { api, name } = {}) {
+    if (target != null) return true;
+    flock.reportBlockError({ key: 'object_not_found', api, values: { object: name } });
+    return false;
+  },
   requireMesh(target, { api, name } = {}) {
     if (target instanceof flock.BABYLON.AbstractMesh) return true;
     flock.reportBlockError({

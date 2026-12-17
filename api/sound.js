@@ -635,7 +635,11 @@ export const flockSound = {
           resolve();
           return;
         }
-        if (!mesh?.position) {
+        if (!flock.requireObject(mesh, { api: 'playNotes', name: meshName })) {
+          resolve();
+          return;
+        }
+        if (!mesh.position) {
           console.error('Mesh does not have a position property:', mesh);
           resolve();
           return;
@@ -945,7 +949,9 @@ export const flockSound = {
 
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, async (mesh) => {
-        await playForMesh(mesh);
+        if (flock.requireObject(mesh, { api: 'playMusic', name: meshName })) {
+          await playForMesh(mesh);
+        }
         resolve();
       });
     });
@@ -963,6 +969,10 @@ export const flockSound = {
 
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, function (mesh) {
+        if (!flock.requireObject(mesh, { api: 'setMusicSpeed', name: meshName })) {
+          resolve();
+          return;
+        }
         if (!mesh.metadata || typeof mesh.metadata !== 'object') {
           mesh.metadata = {};
         }

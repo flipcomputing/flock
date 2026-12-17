@@ -1065,6 +1065,7 @@ export const flockTransform = {
         }
 
         const about = aboutMeshName ? await flock.whenModelReady(aboutMeshName) : null;
+        if (aboutMeshName) flock.requireObject(about, { api: 'mirror', name: aboutMeshName });
         if (clone.isDisposed()) return false;
         const plane = mirrorPlane(about, key);
 
@@ -1128,7 +1129,7 @@ export const flockTransform = {
   setPivot(meshName, { x = 'CENTER', y = 'CENTER', z = 'CENTER' } = {}) {
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, (mesh) => {
-        if (!mesh) {
+        if (!flock.requireObject(mesh, { api: 'setPivot', name: meshName })) {
           resolve();
           return;
         }
@@ -1195,7 +1196,7 @@ export const flockTransform = {
   setAnchor(meshName, { x = 'CENTER', y = 'MIN', z = 'CENTER' } = {}) {
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, (mesh) => {
-        if (!mesh) {
+        if (!flock.requireObject(mesh, { api: 'setAnchor', name: meshName })) {
           resolve();
           return;
         }

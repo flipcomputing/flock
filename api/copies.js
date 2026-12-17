@@ -833,6 +833,10 @@ export const flockCopies = {
     };
 
     flock.whenModelReady(sourceMeshName, async (template) => {
+      if (!flock.requireMesh(template, { api: 'createCopies', name: sourceMeshName })) {
+        collection.pending--;
+        return;
+      }
       let made;
       try {
         made = await makeCopies(template);

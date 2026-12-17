@@ -1140,11 +1140,10 @@ export const flockUI = {
     } else {
       return new Promise((resolve, reject) => {
         flock.whenModelReady(meshName, function (readyMesh) {
-          if (readyMesh) {
+          if (flock.requireObject(readyMesh, { api: 'say', name: meshName })) {
             handleMesh(readyMesh).then(resolve).catch(reject);
           } else {
-            console.error('Mesh is not defined.');
-            reject('Mesh is not defined.');
+            resolve();
           }
         });
       });

@@ -1267,10 +1267,8 @@ export const flockScene = {
     }
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, function (mesh) {
-        if (mesh) {
+        if (flock.requireObject(mesh, { api: 'show', name: meshName })) {
           flock._setShown(mesh, true);
-        } else {
-          console.log('Model not loaded:', meshName);
         }
         resolve();
       });
@@ -1286,10 +1284,8 @@ export const flockScene = {
     }
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, async function (mesh) {
-        if (mesh) {
+        if (flock.requireObject(mesh, { api: 'hide', name: meshName })) {
           flock._setShown(mesh, false);
-        } else {
-          console.log('Mesh not loaded:', meshName);
         }
         resolve();
       });
@@ -1414,7 +1410,7 @@ export const flockScene = {
     }
 
     flock.whenModelReady(meshName, (mesh) => {
-      if (mesh) flock.disposeMesh(mesh);
+      if (flock.requireObject(mesh, { api: 'dispose', name: meshName })) flock.disposeMesh(mesh);
     });
   },
   cloneMesh({
@@ -1465,7 +1461,11 @@ export const flockScene = {
     });
 
     flock.whenModelReady(sourceMeshName, async (sourceMesh) => {
-      if (!sourceMesh || sourceMesh.isDisposed?.()) {
+      if (!flock.requireObject(sourceMesh, { api: 'cloneMesh', name: sourceMeshName })) {
+        resolveReady(null);
+        return;
+      }
+      if (sourceMesh.isDisposed?.()) {
         resolveReady(null);
         return;
       }

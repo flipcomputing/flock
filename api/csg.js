@@ -667,25 +667,27 @@ function captureOriginalIdentities(meshNames) {
   ).then((entries) => new Map(entries.filter(Boolean)));
 }
 
-function resolveMeshes(meshNames) {
+function resolveMeshes(meshNames, api) {
   return Promise.all(
     (meshNames || []).map(
       (name) =>
         new Promise((resolve) =>
-          flock.whenModelReady(name, (mesh) => resolve(mesh && flock._standalone(mesh)))
+          flock.whenModelReady(name, (mesh) =>
+            resolve(flock.requireObject(mesh, { api, name }) && flock._standalone(mesh))
+          )
         )
     )
   ).then((meshes) => meshes.filter(Boolean));
 }
 
 // Embedding keeps the tool meshes, so they mustn't be renamed to the result.
-function prepareSubtractTools(modelId, meshNames, blockKey, keepTools) {
+function prepareSubtractTools(modelId, meshNames, blockKey, keepTools, api) {
   if (keepTools) {
-    return resolveMeshes(meshNames).then((validMeshes) => ({ validMeshes }));
+    return resolveMeshes(meshNames, api).then((validMeshes) => ({ validMeshes }));
   }
   return captureOriginalIdentities(meshNames).then((originalIdentities) =>
     flock
-      .prepareMeshes(modelId, meshNames, blockKey)
+      .prepareMeshes(modelId, meshNames, blockKey, api)
       .then((validMeshes) => ({ validMeshes, originalIdentities }))
   );
 }
@@ -821,7 +823,7 @@ export const flockCSG = {
     modelId = resolvedModelId;
 
     return captureOriginalIdentities(meshList).then((originalIdentities) =>
-      flock.prepareMeshes(modelId, meshList, blockKey).then((validMeshes) => {
+      flock.prepareMeshes(modelId, meshList, blockKey, 'mergeMeshes').then((validMeshes) => {
         if (validMeshes.length) {
           const meshesToMerge = [];
           const temporaries = [];
@@ -1054,10 +1056,11 @@ export const flockCSG = {
     const { modelId: resolvedModelId, blockKey } = identity;
     modelId = resolvedModelId;
     const keepTools = options.keepTools === true;
+    const api = 'subtractMeshesMerge';
 
     return new Promise((resolve) => {
       flock.whenModelReady(baseMeshName, (found) => {
-        if (!found) return resolve(null);
+        if (!flock.requireObject(found, { api, name: baseMeshName })) return resolve(null);
         const baseMesh = flock._standalone(found);
         let actualBase = baseMesh.metadata?.modelName
           ? flock._findFirstDescendantWithMaterial(baseMesh) || baseMesh
@@ -1070,7 +1073,7 @@ export const flockCSG = {
           return resolve(null);
         }
 
-        prepareSubtractTools(modelId, meshNames, blockKey, keepTools).then(
+        prepareSubtractTools(modelId, meshNames, blockKey, keepTools, api).then(
           ({ validMeshes, originalIdentities }) => {
             const inferredUvProjection =
               options.uvProjection === undefined && flock.toolMeshesUseTextures(validMeshes)
@@ -1199,10 +1202,11 @@ export const flockCSG = {
     modelId = resolvedModelId;
     const keepTools = options.keepTools === true;
     const keepAttributes = { stripAttributes: false };
+    const api = 'subtractMeshesIndividual';
 
     return new Promise((resolve) => {
       flock.whenModelReady(baseMeshName, (found) => {
-        if (!found) return resolve(null);
+        if (!flock.requireObject(found, { api, name: baseMeshName })) return resolve(null);
         const baseMesh = flock._standalone(found);
 
         // Ensure base mesh has valid geometry for CSG
@@ -1212,7 +1216,7 @@ export const flockCSG = {
           return resolve(null);
         }
 
-        prepareSubtractTools(modelId, meshNames, blockKey, keepTools).then(
+        prepareSubtractTools(modelId, meshNames, blockKey, keepTools, api).then(
           ({ validMeshes, originalIdentities }) => {
             const inferredUvProjection =
               options.uvProjection === undefined && flock.toolMeshesUseTextures(validMeshes)
@@ -1342,7 +1346,7 @@ export const flockCSG = {
     modelId = resolvedModelId;
 
     return captureOriginalIdentities(meshList).then((originalIdentities) =>
-      flock.prepareMeshes(modelId, meshList, blockKey).then((validMeshes) => {
+      flock.prepareMeshes(modelId, meshList, blockKey, 'intersectMeshes').then((validMeshes) => {
         if (validMeshes.length) {
           const temporaries = [];
           const disposeTemporaries = () => temporaries.forEach((mesh) => mesh.dispose());
@@ -1454,7 +1458,7 @@ export const flockCSG = {
     modelId = resolvedModelId;
 
     return captureOriginalIdentities(meshList).then((originalIdentities) =>
-      flock.prepareMeshes(modelId, meshList, blockKey).then((validMeshes) => {
+      flock.prepareMeshes(modelId, meshList, blockKey, 'createHull').then((validMeshes) => {
         if (validMeshes.length) {
           // Calculate the combined bounding box centre
           let min = validMeshes[0].getBoundingInfo().boundingBox.minimumWorld.clone();
@@ -1569,12 +1573,13 @@ export const flockCSG = {
     if (!combine || !parts.length) return null;
     return this[combine](modelId, parts);
   },
-  prepareMeshes(modelId, meshNames, blockId) {
+  prepareMeshes(modelId, meshNames, blockId, api) {
     return Promise.all(
       meshNames.map((meshName) => {
         return new Promise((resolve) => {
           flock.whenModelReady(meshName, (found) => {
-            const mesh = found && flock._standalone(found);
+            const mesh =
+              flock.requireObject(found, { api, name: meshName }) && flock._standalone(found);
             if (mesh) {
               mesh.name = modelId;
               mesh.metadata = mesh.metadata || {};
@@ -1582,7 +1587,6 @@ export const flockCSG = {
               mesh.metadata.sectionOwner = flock._currentSection;
               resolve(mesh);
             } else {
-              console.warn(`Could not resolve mesh for ${meshName}`);
               resolve(null);
             }
           });

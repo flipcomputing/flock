@@ -1639,7 +1639,7 @@ export const flockPhysics = {
     { side = null, gap = 0, speed = 3, wander = false } = {}
   ) {
     const mesh = await flock.whenModelReady(meshName);
-    if (!mesh) return;
+    if (!flock.requireObject(mesh, { api: 'moveToObject', name: meshName })) return;
     speed = Number(speed);
     if (targetName === '__random__') {
       if (!(speed > 0)) {
@@ -1652,7 +1652,7 @@ export const flockPhysics = {
         .finally(() => target.dispose());
     }
     const target = await flock.whenModelReady(targetName);
-    if (!target) return;
+    if (!flock.requireObject(target, { api: 'moveToObject', name: targetName })) return;
 
     endMoveToObject(mesh);
     if (!(speed > 0)) return;
@@ -1790,7 +1790,8 @@ export const flockPhysics = {
       ? flock.ensureModelReadyPromise(meshName)
       : new Promise((resolve) => flock.whenModelReady(meshName, resolve)));
 
-    if (flock.abortController?.signal?.aborted || !mesh) return;
+    if (flock.abortController?.signal?.aborted) return;
+    if (!flock.requireObject(mesh, { api: 'setPhysics', name: meshName })) return;
 
     mesh.computeWorldMatrix?.(true);
     mesh.refreshBoundingInfo?.();
@@ -1819,6 +1820,10 @@ export const flockPhysics = {
   setPhysicsShape(meshName, shapeType) {
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, (mesh) => {
+        if (!flock.requireMesh(mesh, { api: 'setPhysicsShape', name: meshName })) {
+          resolve();
+          return;
+        }
         flock.ensureBody(mesh);
         const capturePhysicsState = (targetMesh) => ({
           motionType: targetMesh.physics?.getMotionType?.(),

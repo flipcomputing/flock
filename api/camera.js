@@ -28,8 +28,7 @@ export const flockCamera = {
 
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, async function (mesh) {
-        if (!mesh) {
-          console.log('Model not loaded:', meshName);
+        if (!flock.requireObject(mesh, { api: 'attachCamera', name: meshName })) {
           resolve();
           return;
         }
@@ -555,7 +554,11 @@ export const flockCamera = {
       }
 
       flock.whenModelReady(target, (targetMesh) => {
-        if (!targetMesh || frame.isDisposed()) {
+        if (!flock.requireObject(targetMesh, { api: 'createCamera', name: target })) {
+          finish(null);
+          return;
+        }
+        if (frame.isDisposed()) {
           finish(null);
           return;
         }
@@ -816,10 +819,7 @@ export const flockCamera = {
 
   async switchCamera(name) {
     const camera = await flockCamera._resolveCamera(name);
-    if (!camera || camera.isDisposed()) {
-      console.warn('switchCamera: no camera called', name);
-      return;
-    }
+    if (!flock.requireObject(camera, { api: 'switchCamera', name }) || camera.isDisposed()) return;
     flockCamera._setProjectCamera(camera);
   },
   // The editor's fly/orbit/preview views own the screen while active; a project

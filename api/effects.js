@@ -189,6 +189,10 @@ export const flockEffects = {
   setShadow(meshName, { cast = true } = {}) {
     return new Promise((resolve) => {
       flock.whenModelReady(meshName, (mesh) => {
+        if (!flock.requireMesh(mesh, { api: 'setShadow', name: meshName })) {
+          resolve();
+          return;
+        }
         flock._realiseLinked(mesh);
         const nodes = [mesh, ...mesh.getDescendants()];
         const meshes = nodes.filter(

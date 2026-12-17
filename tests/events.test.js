@@ -107,6 +107,83 @@ export function runEventsTests(flock) {
     });
 
     // -------------------------------------------------------------------------
+    describe('APIs whose object is missing when it is ready', function () {
+      let originalWhenModelReady;
+      let originalReport;
+      let reported;
+
+      beforeEach(function () {
+        reported = [];
+        originalReport = flock.reportBlockError;
+        flock.reportBlockError = (problem) => reported.push(problem);
+        originalWhenModelReady = flock.whenModelReady;
+        flock.whenModelReady = (name, callback) =>
+          Promise.resolve(typeof callback === 'function' ? callback(null) : undefined).then(
+            () => null
+          );
+      });
+
+      afterEach(function () {
+        flock.whenModelReady = originalWhenModelReady;
+        flock.reportBlockError = originalReport;
+      });
+
+      const calls = {
+        setShadow: () => flock.setShadow('missing'),
+        setMusicSpeed: () => flock.setMusicSpeed('missing', 2),
+        playMusic: () => flock.playMusic('missing', { notes: [] }),
+        switchAnimation: () => flock.switchAnimation('missing', { animationName: 'Idle' }),
+        stopAnimations: () => flock.stopAnimations('missing'),
+        setPhysicsShape: () => flock.setPhysicsShape('missing', 'BOX'),
+        say: () => flock.say('missing', { text: 'hi' }),
+        createCopies: async () => {
+          flock.createCopies({ sourceMeshName: 'missing', copiesId: 'missingCopies', count: 2 });
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        },
+        glideTo: () => flock.glideTo('missing', { x: 1 }),
+        glideToObject: () => flock.glideToObject('missing', 'other'),
+        glideDirection: () => flock.glideDirection('missing'),
+        rotateToObject: () => flock.rotateToObject('missing', 'other'),
+        animateKeyFrames: () =>
+          flock.animateKeyFrames('missing', { keyframes: [], property: 'alpha' }),
+        animateProperty: () =>
+          flock.animateProperty('missing', { property: 'alpha', targetValue: 0.5 }),
+        moveToObject: () => flock.moveToObject('missing', 'other'),
+        setPhysics: () => flock.setPhysics('missing', 'STATIC'),
+        show: () => flock.show('missing'),
+        hide: () => flock.hide('missing'),
+        dispose: async () => {
+          flock.dispose('missing');
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        },
+        cloneMesh: async () => {
+          flock.cloneMesh({ sourceMeshName: 'missing', cloneId: 'missingClone' });
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        },
+        setPivot: () => flock.setPivot('missing'),
+        setAnchor: () => flock.setAnchor('missing'),
+        attachCamera: () => flock.attachCamera('missing'),
+        switchCamera: () => flock.switchCamera('missing'),
+        playNotes: () => flock.playNotes('missing', { notes: [] }),
+        mergeMeshes: () => flock.mergeMeshes('missingMerge', ['missing']),
+        intersectMeshes: () => flock.intersectMeshes('missingIntersect', ['missing']),
+        createHull: () => flock.createHull('missingHull', ['missing']),
+        subtractMeshesMerge: () => flock.subtractMeshesMerge('missingSubtract', 'missing', [], {}),
+        subtractMeshesIndividual: () =>
+          flock.subtractMeshesIndividual('missingSubtract', 'missing', [], {}),
+      };
+
+      for (const [api, call] of Object.entries(calls)) {
+        it(`${api} reports it and finishes`, async function () {
+          await call();
+          expect(reported.map((problem) => [problem.key, problem.api])).to.deep.equal([
+            ['object_not_found', api],
+          ]);
+        });
+      }
+    });
+
+    // -------------------------------------------------------------------------
     describe('event blocks', function () {
       this.timeout(20000);
       let workspace;
