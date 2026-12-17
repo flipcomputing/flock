@@ -24,7 +24,11 @@ import { showStatus, clearStatus } from '../ui/status.js';
 import { getNumberInput } from '../ui/blocklyutil.js';
 import { ensureOwnMove } from '../ui/initialTransform.js';
 import { meshMap } from '../generators/generators.js';
-import { blockHandlerRegistry, enableBlockHandlers } from '../blocks/blocks.js';
+import {
+  blockHandlerRegistry,
+  dispatchBlockEvent,
+  enableBlockHandlers,
+} from '../blocks/blocks.js';
 import {
   updateMeshFromBlock,
   updateBlockColorAndHighlight,
@@ -463,7 +467,7 @@ export function runGizmoTests(flock) {
         );
         createdMeshes.push(copy, template);
         try {
-          for (const tool of ['position', 'rotation', 'scale']) {
+          for (const tool of ['position', 'scale']) {
             mgr.attachToMesh(null);
             toggleGizmo(tool);
             mgr.attachToMesh(copy);
@@ -471,10 +475,72 @@ export function runGizmoTests(flock) {
             mgr.attachToMesh(template);
             expect(mgr.attachedMesh, tool).to.equal(template);
           }
+          mgr.attachToMesh(null);
+          toggleGizmo('rotation');
+          mgr.attachToMesh(copy);
+          expect(flock._isCollectionTurner(mgr.attachedMesh)).to.be.true;
           toggleGizmo('select');
           mgr.attachToMesh(copy);
           expect(mgr.attachedMesh).to.equal(copy);
         } finally {
+          flock.dispose(id);
+        }
+      });
+
+      it('turns a collection about its centre when its template is rotated', async function () {
+        const templateName = flock.createBox('gizmoTurnTemplate', {
+          color: '#cc3333',
+          position: [0, 0, 5],
+        });
+        const id = flock.createCopies({
+          sourceMeshName: templateName,
+          copiesId: 'gizmoTurnCopies',
+          count: 3,
+        });
+        const start = Date.now();
+        while (!flock.meshExists(id) && Date.now() - start < 3000) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        const template = flock.scene.getMeshByName(templateName);
+        const items = () =>
+          flock.scene.meshes.filter(
+            (m) =>
+              m === template || (m.metadata?.copiesId === 'gizmoTurnCopies' && !m.metadata.lookVisual)
+          );
+        const centre = () => {
+          const sum = new BABYLON.Vector3();
+          items().forEach((m) => sum.addInPlace(m.getAbsolutePosition()));
+          return sum.scaleInPlace(1 / items().length);
+        };
+        createdMeshes.push(template);
+        try {
+          flock.scene.render();
+          const before = centre();
+          mgr.attachToMesh(null);
+          toggleGizmo('rotation');
+          const [, copy] = items();
+          mgr.attachToMesh(copy);
+          const turner = mgr.attachedMesh;
+          expect(flock._isCollectionTurner(turner)).to.be.true;
+          expect(turner.position.subtract(before).length()).to.be.below(1e-4);
+          mgr.attachToMesh(template);
+          expect(mgr.attachedMesh).to.equal(turner);
+          const rg = mgr.gizmos.rotationGizmo;
+          rg.onDragStartObservable.notifyObservers({});
+          turner.rotationQuaternion = flock.eulerDegreesToQuat(0, 90, 0);
+          rg.onDragObservable.notifyObservers({});
+          rg.onDragEndObservable.notifyObservers({});
+          flock.scene.render();
+          expect(items()).to.have.length(3);
+          expect(centre().subtract(before).length()).to.be.below(1e-4);
+          const turned = flock.eulerDegreesToQuat(0, 90, 0);
+          items().forEach((m) =>
+            expect(Math.abs(BABYLON.Quaternion.Dot(m.absoluteRotationQuaternion, turned))).to.be.closeTo(1, 1e-4)
+          );
+          toggleGizmo('position');
+          expect(mgr.attachedMesh).to.equal(template);
+        } finally {
+          mgr.attachToMesh(null);
           flock.dispose(id);
         }
       });
@@ -1726,6 +1792,107 @@ export function runGizmoTests(flock) {
             if (!planeBlock.disposed) planeBlock.dispose(true);
           }
         });
+      });
+
+      it('turns a collection from its block and leaves the template’s block alone', async function () {
+        const ws = Blockly.getMainWorkspace();
+        const number = (n) => ({ shadow: { type: 'math_number', fields: { NUM: n } } });
+        let startBlock;
+        let boxBlock;
+        let copiesBlock;
+        Blockly.Events.disable();
+        try {
+          withHeadlessBlocks(() => {
+            const copies = { type: 'create_copies', inputs: { COUNT: number(3) } };
+            const box = {
+              type: 'create_box',
+              inputs: { X: number(0), Y: number(0), Z: number(0) },
+              next: { block: copies },
+            };
+            startBlock = Blockly.serialization.blocks.append(
+              { type: 'start', inputs: { DO: { block: box } } },
+              ws
+            );
+            boxBlock = startBlock.getInputTargetBlock('DO');
+            copiesBlock = boxBlock.getNextBlock();
+          });
+        } finally {
+          Blockly.Events.enable();
+        }
+        const boxId = flock.createBox(`gizmoTurnBlockBox__${boxBlock.id}`, { position: [0, 0, 0] });
+        const template = flock.scene.getMeshByName(boxId);
+        template.metadata.blockKey = boxBlock.id;
+        meshMap[boxBlock.id] = boxBlock;
+        meshMap[copiesBlock.id] = copiesBlock;
+        const id = flock.createCopies({
+          sourceMeshName: boxId,
+          copiesId: 'gizmoTurnBlockCopies',
+          count: 3,
+          blockKey: copiesBlock.id,
+        });
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
+        const start = Date.now();
+        while (!flock._collectionExists(id) && Date.now() - start < 3000) await settle();
+        const read = (block, name) => getNumberInput(block, name);
+        const dispatch = (event) => dispatchBlockEvent(ws, event);
+        ws.addChangeListener(dispatch);
+        const bottomOf = (mesh) => flock.getEffectiveWorldBounds(mesh).min.y;
+        const bottomBefore = bottomOf(template);
+        const stubSelect = !Blockly.Block.prototype.select;
+        if (stubSelect) Blockly.Block.prototype.select = function () {};
+        const hiddenCode = document.getElementById('codePanel')
+          ? null
+          : Object.assign(document.createElement('div'), { id: 'codePanel' });
+        if (hiddenCode) {
+          hiddenCode.style.display = 'none';
+          document.body.appendChild(hiddenCode);
+        }
+        try {
+          withHeadlessBlocks(() => {
+            mgr.attachToMesh(null);
+            toggleGizmo('rotation');
+            mgr.attachToMesh(template);
+            const turner = mgr.attachedMesh;
+            const rg = mgr.gizmos.rotationGizmo;
+            rg.onDragStartObservable.notifyObservers({});
+            turner.rotationQuaternion = flock.eulerDegreesToQuat(0, 90, 0);
+            rg.onDragObservable.notifyObservers({});
+            rg.onDragEndObservable.notifyObservers({});
+          });
+          await settle();
+          expect(copiesBlock.rotateShown_).to.be.true;
+          expect(read(copiesBlock, 'ROTATE_Y')).to.be.closeTo(90, 0.05);
+          expect(boxBlock.rotateShown_).to.not.be.true;
+          expect(read(boxBlock, 'X')).to.equal(0);
+          expect(read(boxBlock, 'Z')).to.equal(0);
+          const at = template.getAbsolutePosition();
+          expect(at.x).to.be.closeTo(1.2, 1e-3);
+          expect(at.z).to.be.closeTo(1.2, 1e-3);
+          expect(bottomOf(template)).to.be.closeTo(bottomBefore, 0.01);
+
+          withHeadlessBlocks(() => boxBlock.getInputTargetBlock('X').setFieldValue(2, 'NUM'));
+          await settle();
+          expect(read(boxBlock, 'X')).to.equal(2);
+          expect(boxBlock.rotateShown_).to.not.be.true;
+          expect(template.getAbsolutePosition().x).to.be.closeTo(3.2, 1e-3);
+          expect(template.getAbsolutePosition().z).to.be.closeTo(1.2, 1e-3);
+
+          withHeadlessBlocks(() => copiesBlock.getInputTargetBlock('ROTATE_Y').setFieldValue(0, 'NUM'));
+          await settle();
+          expect(boxBlock.rotateShown_).to.not.be.true;
+          expect(template.getAbsolutePosition().x).to.be.closeTo(2, 1e-3);
+          expect(template.getAbsolutePosition().z).to.be.closeTo(0, 1e-3);
+          expect(bottomOf(template)).to.be.closeTo(bottomBefore, 0.01);
+        } finally {
+          ws.removeChangeListener(dispatch);
+          mgr.attachToMesh(null);
+          if (stubSelect) delete Blockly.Block.prototype.select;
+          hiddenCode?.remove();
+          flock.dispose(id);
+          delete meshMap[boxBlock.id];
+          delete meshMap[copiesBlock.id];
+          if (!startBlock.disposed) startBlock.dispose(false);
+        }
       });
 
       it('writes the anchor of a tilted mesh into its position', function () {

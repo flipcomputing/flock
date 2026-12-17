@@ -801,10 +801,13 @@ export const flockTransform = {
           return;
         }
 
+        const turner = flock._collectionTurner?.(meshName);
+        const target = turner ?? mesh;
         const incrementalRotation = flock.eulerDegreesToQuat(x, y, z);
-        flock.ensureQuaternion(mesh).multiplyInPlace(incrementalRotation).normalize();
-        mesh.computeWorldMatrix(true);
-        teleportBodyToMesh(mesh);
+        flock.ensureQuaternion(target).multiplyInPlace(incrementalRotation).normalize();
+        target.computeWorldMatrix(true);
+        if (turner) flock._applyCollectionTurn(turner);
+        else teleportBodyToMesh(mesh);
         resolve();
       });
     });
@@ -850,6 +853,13 @@ export const flockTransform = {
           resolve();
           return;
         }
+        const turner = flock._collectionTurner?.(meshName);
+        if (turner) {
+          turner.rotationQuaternion = flock.eulerDegreesToQuat(x, y, z);
+          flock._applyCollectionTurn(turner);
+          resolve();
+          return;
+        }
         const applyRotation = () => {
           mesh.rotationQuaternion = flock.eulerDegreesToQuat(x, y, z);
         };
@@ -890,7 +900,12 @@ export const flockTransform = {
     if (meshName === '__active_camera__' && typeof mesh1.setTarget === 'function') {
       // Cameras expose globalPosition; meshes expose absolutePosition.
       const camPos = mesh1.globalPosition ?? mesh1.position;
-      const tgtPos = (mesh2.absolutePosition ?? mesh2.globalPosition ?? mesh2.position).clone();
+      const tgtPos = (
+        flock._collectionCentre?.(target) ??
+        mesh2.absolutePosition ??
+        mesh2.globalPosition ??
+        mesh2.position
+      ).clone();
       if (!useY) tgtPos.y = mesh1.target?.y ?? camPos.y;
       mesh1.setTarget(tgtPos);
       await new Promise((resolve) => {
@@ -912,8 +927,8 @@ export const flockTransform = {
       return;
     }
 
-    const p1 = mesh1.absolutePosition;
-    const p2 = mesh2.absolutePosition;
+    const p1 = flock._collectionCentre?.(meshName) ?? mesh1.absolutePosition;
+    const p2 = flock._collectionCentre?.(target) ?? mesh2.absolutePosition;
     const dir = p2.subtract(p1);
     if (!useY) dir.y = 0;
     if (dir.lengthSquared() === 0) return; // already at target horizontally

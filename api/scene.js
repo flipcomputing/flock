@@ -375,8 +375,7 @@ function syncLinkedVisibility(link, copy, source) {
 function layoutTarget(link, source, result) {
   const { Axis, Quaternion, Vector3 } = flock.BABYLON;
   const { halfAxes } = flock._worldHalfAxes(source);
-  const frame = absoluteRotation(source, new Quaternion());
-  if (link.frame?.inner) frame.multiplyInPlace(Quaternion.Inverse(link.frame.inner));
+  const frame = link.frame?.rotation?.clone() ?? absoluteRotation(source, new Quaternion());
   const axes = [Axis.X, Axis.Y, Axis.Z].map((unit) => unit.applyRotationQuaternion(frame));
   const [width, height, depth] = axes.map(
     (axis) => 2 * halfAxes.reduce((sum, v) => sum + Math.abs(Vector3.Dot(v, axis)), 0)
@@ -1690,7 +1689,7 @@ export const flockScene = {
       : null;
   },
   _snapLinked(name) {
-    const copy = flock.scene?.getMeshByName(name);
+    const copy = typeof name === 'string' ? flock.scene?.getMeshByName(name) : name;
     const link = copy && linkOf.get(copy);
     if (!link?.layout || positionFree(link) || link.source.isDisposed()) return;
     placeInLayout(link, copy, link.source);

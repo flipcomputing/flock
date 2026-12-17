@@ -15,7 +15,11 @@ import { isProjectLoading } from '../main/projectLoading.js';
 import { nextVariableName } from './variableNames.js';
 import { isInsideProcedureDefinition } from './variableScope.js';
 import { mapNames } from '../config.js';
-import { updateOrCreateMeshFromBlock, watchCloneSources } from '../ui/blockmesh.js';
+import {
+  handleCollectionRotationChange,
+  updateOrCreateMeshFromBlock,
+  watchCloneSources,
+} from '../ui/blockmesh.js';
 import { addInitialTransformRows, defineSameNumberBlock } from './initialTransformRows.js';
 import { translate, getTooltip, getOption } from '../main/translation.js';
 import { grabVariableOnDrag } from './procedureParams.js';
@@ -685,6 +689,7 @@ function initCopiesBlock(block, sourceArgs, linkArgs = [], rowArgs = []) {
         fillCopyColumnsOnTableChange(block, changeEvent);
         clearAxisLinksForVolume(block, changeEvent);
       }
+      if (handleCollectionRotationChange(block, changeEvent)) return;
       if (handleFieldOrChildChange(block, changeEvent)) return;
       if (changeEvent.type === Blockly.Events.BLOCK_CREATE && changeEvent.ids?.includes(block.id)) {
         updateOrCreateMeshFromBlock(block, changeEvent);
@@ -704,5 +709,14 @@ function initCopiesBlock(block, sourceArgs, linkArgs = [], rowArgs = []) {
   const toggle = block.getField('TOGGLE_BUTTON').getParentInput();
   block.inputList.splice(block.inputList.indexOf(toggle), 1);
   block.inputList.splice(block.inputList.indexOf(block.getInput('PER_ROW')) + 1, 0, toggle);
+  addInitialTransformRows(block);
+  const eachAt = block.inputList.indexOf(block.getInput('EACH'));
+  const eachRow = block.inputList.splice(eachAt - 1, 2);
+  block.inputList.push(...eachRow);
+  const syncRows = block.syncOptionsRow_;
+  block.syncOptionsRow_ = function () {
+    syncRows.call(this);
+    eachRow.forEach((input) => input.setVisible(Boolean(this.isDoOpen?.())));
+  };
   block.syncOptionsRow_();
 }

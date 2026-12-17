@@ -21,6 +21,7 @@ import {
   readLineFromBlock,
   readPictogramFromBlock,
   readPieFromBlock,
+  collectionRotation,
 } from './blockmesh.js';
 
 export function createMeshOnCanvas(block) {
@@ -1111,6 +1112,7 @@ function createCopiesInternal(block) {
       layout: block.getFieldValue('LAYOUT'),
       spacing: readNumberInput(block, 'SPACING', 1.2),
       perRow: readNumberInput(block, 'PER_ROW', 3),
+      rotation: collectionRotation(block),
       blockKey: block.id,
     });
   });

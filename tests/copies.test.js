@@ -325,7 +325,7 @@ export function runCopiesTests(flock) {
         );
       });
 
-      it('turns each item and the layout with an already turned template', async function () {
+      it('turns each item in place with an already turned template', async function () {
         const boxId = makeBox('copiesSrc__3');
         const template = flock.scene.getMeshByName(boxId);
         template.rotationQuaternion = flock.eulerDegreesToQuat(0, 90, 0);
@@ -334,6 +334,39 @@ export function runCopiesTests(flock) {
         expect(await pollUntil(() => copiesOf('copiesTest3').length === 2)).to.be.true;
         const start = flock._getAnchor(template);
         for (const copy of copiesOf('copiesTest3')) {
+          const at = flock._getAnchor(copy);
+          expect(at.z - start.z).to.be.closeTo(0, 1e-5);
+          expect(Math.abs(at.x - start.x)).to.be.greaterThan(1);
+          const same = flock.BABYLON.Quaternion.Dot(
+            copy.absoluteRotationQuaternion,
+            template.absoluteRotationQuaternion
+          );
+          expect(Math.abs(same)).to.be.closeTo(1, 1e-4);
+        }
+      });
+
+      it('builds a rotated collection turned about its centre', async function () {
+        const boxId = makeBox('copiesSrc__38');
+        const template = flock.scene.getMeshByName(boxId);
+        const id = flock.createCopies({
+          sourceMeshName: boxId,
+          copiesId: 'copiesTest38',
+          count: 3,
+          rotation: { x: 0, y: 90, z: 0 },
+        });
+        expect(await pollUntil(() => flock._collectionExists(id))).to.be.true;
+        const turned = flock.BABYLON.Quaternion.Dot(
+          template.absoluteRotationQuaternion,
+          flock.eulerDegreesToQuat(0, 90, 0)
+        );
+        expect(Math.abs(turned)).to.be.closeTo(1, 1e-6);
+        const centre = [template, ...copiesOf('copiesTest38')]
+          .reduce((sum, m) => sum.addInPlace(m.getAbsolutePosition()), new flock.BABYLON.Vector3())
+          .scaleInPlace(1 / 3);
+        expect(centre.x).to.be.closeTo(1.2, 1e-4);
+        expect(centre.z).to.be.closeTo(0, 1e-4);
+        const start = flock._getAnchor(template);
+        for (const copy of copiesOf('copiesTest38')) {
           const at = flock._getAnchor(copy);
           expect(at.x - start.x).to.be.closeTo(0, 1e-5);
           expect(Math.abs(at.z - start.z)).to.be.greaterThan(1);
@@ -638,6 +671,92 @@ export function runCopiesTests(flock) {
           expect(v.length()).to.be.closeTo(before[i].length(), 1e-3);
           expect(Math.abs(v.x), 'turned off the x axis').to.be.below(1e-3);
         });
+      });
+
+      function centreOf(meshes) {
+        const sum = new flock.BABYLON.Vector3();
+        meshes.forEach((m) => sum.addInPlace(m.getAbsolutePosition()));
+        return sum.scaleInPlace(1 / meshes.length);
+      }
+
+      it('turns the collection about its centre', async function () {
+        const { id, items } = await makeCollection('copiesSrc__36', 'copiesTest36');
+        const before = centreOf(items());
+        await flock.rotateTo(id, { x: 0, y: 90, z: 0 });
+        await flock.rotate(id, { x: 30, y: 0, z: 0 });
+        await frames();
+        expect(centreOf(items()).subtract(before).length()).to.be.below(1e-4);
+      });
+
+      it('turns the template’s own rotation in place, not the layout', async function () {
+        const { template } = await makeCollection('copiesSrc__39', 'copiesTest39');
+        const before = offsetsFrom(template, copiesOf('copiesTest39'));
+        await flock.rotateTo(template.name, { x: 0, y: 90, z: 0 });
+        await frames();
+        const after = offsetsFrom(template, copiesOf('copiesTest39'));
+        after.forEach((v, i) => expect(v.subtract(before[i]).length()).to.be.below(1e-4));
+      });
+
+      it('turns the collection block’s templates about their centre', async function () {
+        const { items } = await makeCollection('copiesSrc__40', 'copiesTest40', {
+          blockKey: 'copiesTest40Key',
+        });
+        const template = items()[0];
+        const before = centreOf(items());
+        flock._turnCollectionTo('copiesTest40Key', { x: 0, y: 90, z: 0 });
+        await frames();
+        expect(centreOf(items()).subtract(before).length()).to.be.below(1e-4);
+        const [first] = offsetsFrom(template, copiesOf('copiesTest40'));
+        expect(Math.abs(first.x)).to.be.below(1e-4);
+      });
+
+      it('shows edits the template as its own block places it', async function () {
+        const { template } = await makeCollection('copiesSrc__41', 'copiesTest41', {
+          blockKey: 'copiesTest41Key',
+        });
+        template.metadata.blockKey = 'copiesTest41Box';
+        const home = template.getAbsolutePosition().clone();
+        flock._turnCollectionTo('copiesTest41Key', { x: 0, y: 90, z: 0 });
+        const turned = template.getAbsolutePosition().clone();
+        expect(turned.subtract(home).length()).to.be.greaterThan(1);
+        const seen = flock._whileUnturned('copiesTest41Box', () => ({
+          at: template.getAbsolutePosition().clone(),
+          rotation: template.absoluteRotationQuaternion.clone(),
+        }));
+        expect(seen.at.subtract(home).length()).to.be.below(1e-4);
+        expect(Math.abs(seen.rotation.w)).to.be.closeTo(1, 1e-6);
+        expect(template.getAbsolutePosition().subtract(turned).length()).to.be.below(1e-4);
+      });
+
+      it('recounts a turned collection as a fresh build would place it', async function () {
+        const rotation = { x: 0, y: 90, z: 0 };
+        const { template } = await makeCollection('copiesSrc__42', 'copiesTest42', {
+          blockKey: 'copiesTest42Key',
+          rotation,
+        });
+        expect(flock._recountCollection('copiesTest42Key', 4)).to.be.true;
+        expect(await pollUntil(() => copiesOf('copiesTest42').length === 3)).to.be.true;
+        await frames(5);
+        const fresh = await makeCollection('copiesSrc__43', 'copiesTest43', {
+          count: 4,
+          rotation,
+        });
+        await frames();
+        const recounted = offsetsFrom(template, copiesOf('copiesTest42'));
+        const built = offsetsFrom(fresh.template, copiesOf('copiesTest43'));
+        recounted.forEach((v, i) => expect(v.subtract(built[i]).length()).to.be.below(1e-4));
+        const shift = template.getAbsolutePosition().subtract(fresh.template.getAbsolutePosition());
+        expect(shift.length()).to.be.below(1e-4);
+      });
+
+      it('keeps the centre through an animated turn', async function () {
+        const { id, items } = await makeCollection('copiesSrc__37', 'copiesTest37', {
+          layout: 'CIRCLE',
+        });
+        const before = centreOf(items());
+        await flock.rotateAnim(id, { x: 0, y: 120, z: 0, duration: 0.2 });
+        await frames();
+        expect(centreOf(items()).subtract(before).length()).to.be.below(1e-4);
       });
 
       it('keeps every item turning with the template through a gradual turn', async function () {

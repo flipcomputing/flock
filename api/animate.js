@@ -293,6 +293,8 @@ export const flockAnimate = {
           resolve();
           return;
         }
+        const turner = flock._collectionTurner?.(meshName);
+        if (turner) mesh = turner;
 
         const key = instant ? null : motionKey({ x, y, z, duration, reverse, loop, easing });
         const joined = joinIfSame(mesh, '_activeRotate', key);
@@ -303,11 +305,13 @@ export const flockAnimate = {
 
         const targetQuat = flock.eulerDegreesToQuat(x, y, z);
         const prior = interruptMotion(mesh, '_activeRotate');
+        const followTurn = () => turner && flock._applyCollectionTurn(turner);
 
         if (instant) {
           if (!reverse) mesh.rotationQuaternion = targetQuat;
           mesh.computeWorldMatrix(true);
           teleportBodyToMesh(mesh);
+          followTurn();
           resolve();
           return;
         }
@@ -422,6 +426,7 @@ export const flockAnimate = {
 
         const syncObserver = flock.scene.onAfterAnimationsObservable.add(() => {
           mesh.computeWorldMatrix(true);
+          followTurn();
           children.forEach((c) => c.computeWorldMatrix(true));
         });
 
@@ -453,6 +458,7 @@ export const flockAnimate = {
           if (mesh.metadata?._activeRotate === motion) mesh.metadata._activeRotate = null;
           if (!motion.interrupted) {
             mesh.rotationQuaternion = (reverse ? homeQuat : targetQuat).clone();
+            followTurn();
           }
           drive.release();
           resolve();
@@ -744,8 +750,14 @@ export const flockAnimate = {
       targetQuaternion = new flock.BABYLON.Quaternion();
       mesh2.getWorldMatrix().decompose(undefined, targetQuaternion);
     } else {
-      const p1 = mesh1.getAbsolutePosition?.() ?? mesh1.absolutePosition;
-      const p2 = mesh2.getAbsolutePosition?.() ?? mesh2.absolutePosition;
+      const p1 =
+        flock._collectionCentre?.(meshName1) ??
+        mesh1.getAbsolutePosition?.() ??
+        mesh1.absolutePosition;
+      const p2 =
+        flock._collectionCentre?.(meshName2) ??
+        mesh2.getAbsolutePosition?.() ??
+        mesh2.absolutePosition;
       const dir = p2.subtract(p1);
 
       if (dir.lengthSquared() === 0) return;
@@ -754,7 +766,7 @@ export const flockAnimate = {
       targetQuaternion = flock.BABYLON.Quaternion.FromLookDirectionLH(dir, flock.BABYLON.Axis.Y);
     }
 
-    if (mesh1.parent?.getWorldMatrix) {
+    if (mesh1.parent?.getWorldMatrix && !flock._collectionTurner?.(meshName1)) {
       mesh1.parent.computeWorldMatrix(true);
       const parentRotation = new flock.BABYLON.Quaternion();
       mesh1.parent.getWorldMatrix().decompose(undefined, parentRotation);

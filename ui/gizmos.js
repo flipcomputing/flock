@@ -926,8 +926,17 @@ function blockedToolActive() {
 // If the currently attached mesh is locked, detach it (so a transform gizmo
 // can't operate on it) and flag the no-entry cursor. The caller then falls
 // through to its pick path so another mesh can still be chosen.
-function detachIfAttachedMeshLocked() {
+function detachIfAttachedMeshLocked({ rotating = false } = {}) {
   const mesh = gizmoManager?.attachedMesh;
+  if (rotating && mesh && !isMeshLocked(mesh)) {
+    const turner = flock._turnerFor?.(mesh);
+    if (turner) gizmoManager.attachToMesh(turner);
+    return false;
+  }
+  if (flock._isCollectionTurner?.(mesh)) {
+    gizmoManager.attachToMesh(flock._turnerTemplate?.(mesh) ?? null);
+    return false;
+  }
   if (mesh && (isMeshLocked(mesh) || isCollectionCopy(mesh))) {
     showNotAllowedCursor();
     gizmoManager.attachToMesh(null);
@@ -2520,12 +2529,17 @@ function startRotateKeyboardHandler(mesh, savedHudAxis = null, onHudAxisSaved = 
       flock.BABYLON.Tools.ToRadians(working.x),
       flock.BABYLON.Tools.ToRadians(working.z)
     );
+    flock._applyCollectionTurn?.(mesh);
     // Groups keep orientation in their members, never on the group node.
     if (mesh?.metadata?.shapeType === 'Group') updateChildBlockRotations(mesh, { snap: false });
     if (isCombine(mesh)) syncCombineParts(mesh);
     if (isBodyAlive(mesh.physics)) {
       mesh.physics.disablePreStep = false;
       mesh.physics.setTargetTransform(mesh.absolutePosition, mesh.rotationQuaternion);
+    }
+    if (flock._isCollectionTurner?.(mesh)) {
+      finishCollectionTurn(mesh);
+      return;
     }
     setInitialRotationValues(rotateBlock, working, { axes: changedAxes });
     writeAnchorAfterRotation(mesh, rotateBlock);
@@ -2805,6 +2819,36 @@ function trackGizmoCreated(ownerBlock, result) {
   return result?.block ?? null;
 }
 
+// While the gizmo turns a collection, its block's live updates wait: the
+// block holds stale values until the turn is written.
+function holdCollectionBlock(turner) {
+  suppressBlockLiveUpdates(turner.metadata?.blockKey);
+}
+
+// Writes a turned collection's rotation and its template's new place as one
+// undo step, then lets the collection block update live again once the
+// events of these writes have gone by.
+function finishCollectionTurn(turner) {
+  const blockKey = turner.metadata?.blockKey;
+  const block = meshMap[blockKey];
+  if (!block || block.disposed) {
+    unsuppressBlockLiveUpdates(blockKey);
+    return;
+  }
+  suppressBlockLiveUpdates(blockKey);
+  const degrees = getMeshRotationInDegrees(turner);
+  const rotateBlock = findOrCreateRotateBlock(turner);
+  Blockly.Events.setGroup(Blockly.utils.idGenerator.genUid());
+  try {
+    if (rotateBlock) setInitialRotationValues(rotateBlock, degrees);
+    const rotation = getInitialRotationValues(block);
+    flock._turnCollectionTo(blockKey, rotation);
+  } finally {
+    Blockly.Events.setGroup(false);
+  }
+  setTimeout(() => unsuppressBlockLiveUpdates(blockKey));
+}
+
 function findOrCreateRotateBlock(mesh) {
   const block = meshMap[mesh?.metadata?.blockKey];
   if (!block) return null;
@@ -2852,6 +2896,7 @@ function blockPositionOf(mesh) {
 
 // Rotating can move the anchor, so a block placed by its anchor gets the new one.
 function writeAnchorAfterRotation(mesh, rotateBlock) {
+  if (flock._isCollectionTurner?.(mesh)) return;
   const block = meshMap[mesh?.metadata?.blockKey];
   if (rotateBlock !== block || !usesAnchorPosition(block)) return;
   const anchor = flock._getAnchor(mesh);
@@ -2861,7 +2906,22 @@ function writeAnchorAfterRotation(mesh, rotateBlock) {
 
 // Update the blockly block after a rotation.
 // axisFilter: optional { x, y, z } booleans — only those axes are written.
+// A turned collection's template writes the pose its own block gives it.
+function whileUnturned(mesh, fn) {
+  const blockKey = mesh?.metadata?.blockKey;
+  if (!blockKey || !flock._whileUnturned || flock._isCollectionTurner?.(mesh)) return fn();
+  return flock._whileUnturned(blockKey, fn);
+}
+
 export function updateRotationBlock(mesh, axisFilter = null) {
+  whileUnturned(mesh, () => writeRotationBlock(mesh, axisFilter));
+}
+
+function writeRotationBlock(mesh, axisFilter) {
+  if (flock._isCollectionTurner?.(mesh)) {
+    finishCollectionTurn(mesh);
+    return;
+  }
   const mirrorSource = mirrorSourceOf(mesh);
   if (mirrorSource) {
     flock.placeReflected(mirrorSource, mesh, mesh.metadata.mirror);
@@ -3467,6 +3527,10 @@ function commitLineScale(mesh, block, originalBottomY, ensureFreshBounds) {
 }
 
 export function updateScaleBlock(mesh, originalBottomY = null) {
+  whileUnturned(mesh, () => writeScaleBlock(mesh, originalBottomY));
+}
+
+function writeScaleBlock(mesh, originalBottomY) {
   const block = meshMap[mesh?.metadata?.blockKey];
   if (!block || isPrefab(mesh)) return;
 
@@ -3712,6 +3776,13 @@ function syncMemberBodies(mesh) {
 }
 
 function commitMoveToBlocks(mesh, startPosition) {
+  const moved = startPosition && mesh.getAbsolutePosition().subtract(startPosition);
+  whileUnturned(mesh, () =>
+    writeMoveToBlocks(mesh, moved && mesh.getAbsolutePosition().subtract(moved))
+  );
+}
+
+function writeMoveToBlocks(mesh, startPosition) {
   const mirrorSource = mirrorSourceOf(mesh);
   if (mirrorSource) {
     flock.placeReflected(mirrorSource, mesh, mesh.metadata.mirror);
@@ -4526,11 +4597,23 @@ function observeDragAxis(gizmo) {
 }
 
 // Rotation: Allow the user to rotate the mesh by dragging it
+// With the rotate tool, a click anywhere inside a collection's bounds turns
+// the collection, unless something nearer was hit.
+function collectionUnderPointer(pickedPoint = null, x = flock.scene.pointerX, y = flock.scene.pointerY) {
+  const camera = flock.scene.activeCamera;
+  if (!camera) return null;
+  const ray = flock.scene.createPickingRay(x, y, null, camera);
+  const reach = pickedPoint
+    ? flock.BABYLON.Vector3.Distance(ray.origin, pickedPoint)
+    : Infinity;
+  return flock._collectionAtRay?.(ray, reach) ?? null;
+}
+
 function handleRotationGizmo() {
   watchClickAwayFromCanvas();
   // A locked mesh may already be attached from Select; don't let rotation use it.
-  detachIfAttachedMeshLocked();
   configureRotationGizmo(gizmoManager);
+  detachIfAttachedMeshLocked({ rotating: true });
   observeDragAxis(gizmoManager.gizmos.rotationGizmo);
 
   // Show that rotation is active
@@ -4555,7 +4638,9 @@ function handleRotationGizmo() {
     }
   } else {
     pickMeshFromScene(
-      (pickedMesh) => {
+      (pickedMesh, pickedPoint, x, y) => {
+        const turner = collectionUnderPointer(pickedPoint, x, y);
+        if (turner && !flock._turnerFor?.(pickedMesh)) pickedMesh = turner;
         if (!pickedMesh || pickedMesh.name === 'ground') {
           exitTransformState();
           return;
@@ -4612,6 +4697,7 @@ function handleRotationGizmo() {
     linkedEdit = flock._beginLinkedEdit?.(mesh, 'rotation') ?? null;
     const blockMesh = linkedEdit?.owner ?? mirrorSourceOf(mesh) ?? mesh;
     markCombineFrames(blockMesh);
+    if (flock._isCollectionTurner?.(blockMesh)) holdCollectionBlock(blockMesh);
 
     if (keepsTransformInParts(blockMesh) || isTargetCameraFrame(blockMesh)) {
       const ownerBlock = meshMap[blockMesh.metadata?.blockKey];
@@ -4637,6 +4723,7 @@ function handleRotationGizmo() {
   onExit(() => gizmoManager.gizmos.rotationGizmo.onDragStartObservable.remove(rotDragStart));
 
   const rotDrag = gizmoManager.gizmos.rotationGizmo.onDragObservable.add(() => {
+    flock._applyCollectionTurn?.(layoutGizmoTarget('rotation'));
     linkedEdit?.update();
     syncMirrorsDuringDrag(linkedEdit?.owner ?? layoutGizmoTarget('rotation'));
   });
@@ -5566,6 +5653,7 @@ export function setGizmoManager(value) {
 
   setCloneInUseCheck((mesh) => !!gizmoManager && gizmoManager.attachedMesh === mesh);
 
+
   setGroupActiveToggleListener((affectedMeshes) => {
     const attached = gizmoManager?.attachedMesh;
     if (!attached || !affectedMeshes.includes(attached)) return;
@@ -5594,6 +5682,11 @@ export function setGizmoManager(value) {
     if (mesh?.parent) {
       mesh = getRootMesh(mesh.parent);
     }
+
+    // The rotate tool turns a whole collection about its centre; other tools
+    // work on the template.
+    if (gizmoManager.rotationGizmoEnabled) mesh = flock._turnerFor?.(mesh) ?? mesh;
+    else if (flock._isCollectionTurner?.(mesh)) mesh = flock._turnerTemplate?.(mesh) ?? null;
 
     // Refuse to attach a transform gizmo to a locked mesh (select / duplicate /
     // view still attach so those tools keep working). Show a "no entry" cursor
@@ -5657,7 +5750,10 @@ export function setGizmoManager(value) {
           gizmoManager?.positionGizmoEnabled ||
           gizmoManager?.rotationGizmoEnabled ||
           gizmoManager?.scaleGizmoEnabled;
-        locked = !!(blk && isBlockLocked(blk)) || !!(transformActive && isCollectionCopy(root));
+        const turning = gizmoManager?.rotationGizmoEnabled;
+        locked =
+          !!(blk && isBlockLocked(blk)) ||
+          !!(transformActive && !turning && isCollectionCopy(root));
       }
 
       if (locked && !saved) {
@@ -5706,6 +5802,9 @@ export function setGizmoManager(value) {
         flock.scene.pointerX,
         flock.scene.pointerY
       );
+      if (gizmoManager.rotationGizmoEnabled && !flock._turnerFor?.(pickedMesh)) {
+        pickedMesh = collectionUnderPointer(event.pickInfo?.pickedPoint) ?? pickedMesh;
+      }
       if (!pickedMesh || pickedMesh.name === 'ground') return;
       if (pickedMesh.parent) pickedMesh = getRootMesh(pickedMesh.parent);
       pickedMesh = preferNewestCoincident(pickedMesh, flock.scene.pointerX, flock.scene.pointerY);

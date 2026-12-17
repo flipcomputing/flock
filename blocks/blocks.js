@@ -325,7 +325,9 @@ export function dispatchBlockEvent(workspace, event) {
   for (const [id, handler] of entries) {
     if (!related || related.has(id) || blockHandlerRegistry.wantsAllEvents(id)) {
       try {
-        handler(event);
+        // A turned collection's template is updated from its block unturned.
+        if (flock._whileUnturned) flock._whileUnturned(id, () => handler(event));
+        else handler(event);
       } catch (error) {
         handleError(error, { source: 'block-handler' });
       }

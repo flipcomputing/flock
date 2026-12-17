@@ -20,6 +20,7 @@ import {
   whenLabelFontReady,
   worldPerPixel,
 } from './dataLabels.js';
+import { teleportBodyToMesh } from './physics.js';
 
 let flock;
 
@@ -613,7 +614,7 @@ function startTableSync({
       for (let number = Math.max(before, 1) + 1; number <= count; number++) addCopy(number - 1);
     },
     schedule() {
-      if (!sync.stopped) timer ??= setTimeout(sync.resync, RESYNC_DELAY);
+      if (!sync.stopped) timer ??= setTimeout(resyncUnturned, RESYNC_DELAY);
     },
     stop() {
       sync.stopped = true;
@@ -639,6 +640,18 @@ function startTableSync({
       sync.applyAll();
     },
   };
+  const resyncUnturned = () => {
+    const before = new Set(sync.names.values());
+    const release = holdUnturned(turnGroups(blockKey, true));
+    try {
+      sync.resync();
+    } finally {
+      releaseWhenBuilt(
+        release,
+        [...sync.names.values()].filter((name) => !before.has(name))
+      );
+    }
+  };
   const stopTables = observeTables((name) => {
     if (name === null || name === sync.table) sync.schedule();
   });
@@ -661,6 +674,267 @@ function startTableSync({
 // repeatedly reuses its id, so every run under one id shares the record.
 const collections = new Map();
 
+function layoutCopies(template) {
+  if (!template || template.isDisposed?.()) return [];
+  return (flock.scene?.meshes ?? []).filter(
+    (mesh) => mesh !== template && flock._layoutSource(mesh) === template
+  );
+}
+
+function worldRotation(mesh, result) {
+  mesh.computeWorldMatrix(true);
+  mesh.getWorldMatrix().decompose(undefined, result);
+  return result;
+}
+
+function setWorldRotation(mesh, rotation) {
+  const { Quaternion } = flock.BABYLON;
+  mesh.rotationQuaternion = mesh.parent
+    ? Quaternion.Inverse(worldRotation(mesh.parent, new Quaternion())).multiply(rotation)
+    : rotation;
+  mesh.computeWorldMatrix(true);
+}
+
+function sameRotation(a, b) {
+  return Math.abs(flock.BABYLON.Quaternion.Dot(a, b)) > 1 - 1e-10;
+}
+
+// Average of the template and the copies still in its layout.
+function centreOf(template, copies) {
+  const centre = template.getAbsolutePosition().clone();
+  for (const copy of copies) {
+    flock._snapLinked(copy);
+    centre.addInPlace(copy.getAbsolutePosition());
+  }
+  return centre.scaleInPlace(1 / (copies.length + 1));
+}
+
+function liveTemplate(source) {
+  return source?.template && !source.template.isDisposed() ? source.template : null;
+}
+
+function sourceOf(mesh) {
+  const template = flock._layoutSource(mesh) ?? mesh;
+  let found = null;
+  for (const collection of collections.values()) {
+    if (collection.disposed) continue;
+    for (const source of collection.sources) if (source.template === template) found = source;
+  }
+  return found;
+}
+
+function latestSource(copiesId) {
+  const collection = collections.get(copiesId);
+  if (!collection || collection.disposed) return null;
+  return [...collection.sources].reverse().find(liveTemplate) ?? null;
+}
+
+// Turns the whole layout, template included, about its centre so the
+// layout's own rotation becomes `rotation`.
+function turnSource(source, rotation) {
+  const template = liveTemplate(source);
+  if (!template) return;
+  const { Quaternion } = flock.BABYLON;
+  const delta = rotation.multiply(Quaternion.Inverse(source.frame.rotation)).normalize();
+  const copies = layoutCopies(template);
+  const centre = centreOf(template, copies);
+  source.frame.rotation.copyFrom(rotation);
+  if (sameRotation(delta, Quaternion.Identity())) return;
+  setWorldRotation(template, delta.multiply(worldRotation(template, new Quaternion())));
+  const arm = template.getAbsolutePosition().subtract(centre).applyRotationQuaternion(delta);
+  template.setAbsolutePosition(centre.add(arm));
+  template.computeWorldMatrix(true);
+  teleportBodyToMesh(template);
+  for (const copy of copies) flock._snapLinked(copy);
+  fitTurner(source, centre);
+}
+
+// The runs of one collection block that share a template turn together.
+function runsOf(template, blockKey) {
+  const runs = [];
+  for (const collection of collections.values()) {
+    if (collection.disposed) continue;
+    for (const source of collection.sources) {
+      if (source.ready && source.template === template && source.blockKey === blockKey) {
+        runs.push(source);
+      }
+    }
+  }
+  return runs;
+}
+
+function turnRuns(runs, rotation) {
+  const driver = runs.at(-1);
+  if (!liveTemplate(driver)) return;
+  for (const run of runs) if (run !== driver) run.frame.rotation.copyFrom(rotation);
+  turnSource(driver, rotation.clone());
+  for (const run of runs) if (run.turner && !run.turner.isDisposed()) fitTurner(run);
+}
+
+// Template and collection block of every turnable collection that blockKey
+// builds, or whose template blockKey builds.
+function turnGroups(blockKey, own = false) {
+  const groups = new Map();
+  for (const collection of collections.values()) {
+    if (collection.disposed) continue;
+    for (const source of collection.sources) {
+      const template = source.ready && liveTemplate(source);
+      if (!template) continue;
+      const mine = source.blockKey === blockKey;
+      if (!mine && (own || template.metadata?.blockKey !== blockKey)) continue;
+      groups.set(`${template.uniqueId}:${source.blockKey}`, { template, blockKey: source.blockKey });
+    }
+  }
+  return groups;
+}
+
+const unturnedHolds = new Map();
+
+const isHeld = (template, blockKey) => unturnedHolds.has(`${template.uniqueId}:${blockKey}`);
+
+// Turns the groups back to their block's pose until the returned release is
+// called, so edits read and write the template as its own block places it.
+function holdUnturned(groups) {
+  const { Quaternion } = flock.BABYLON;
+  for (const [key, { template, blockKey }] of groups) {
+    const depth = unturnedHolds.get(key) ?? 0;
+    unturnedHolds.set(key, depth + 1);
+    if (depth === 0) turnRuns(runsOf(template, blockKey), Quaternion.Identity());
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    for (const [key, { template, blockKey }] of groups) {
+      const depth = (unturnedHolds.get(key) ?? 1) - 1;
+      if (depth > 0) {
+        unturnedHolds.set(key, depth);
+        continue;
+      }
+      unturnedHolds.delete(key);
+      if (template.isDisposed()) continue;
+      const runs = runsOf(template, blockKey);
+      if (runs.length) turnRuns(runs, runs.at(-1).turn);
+    }
+  };
+}
+
+function whileUnturned(groups, fn) {
+  if (!groups.size) return fn();
+  const release = holdUnturned(groups);
+  try {
+    return fn();
+  } finally {
+    release();
+  }
+}
+
+// Releases once the named copies are built, so a turn is about their centre.
+function releaseWhenBuilt(release, names) {
+  const built = Promise.all(names.map(whenReady));
+  const late = new Promise((resolve) => setTimeout(resolve, 5000));
+  Promise.race([built, late]).finally(release);
+}
+
+// The turner stands at the layout's centre with the layout's rotation;
+// turning it turns the layout.
+const turnerSources = new WeakMap();
+
+// The layout's bounds in its own frame, about its centre.
+function layoutBox(source, centre = null) {
+  const template = liveTemplate(source);
+  if (!template) return null;
+  const { Quaternion, Vector3 } = flock.BABYLON;
+  const copies = layoutCopies(template);
+  const middle = centre ?? centreOf(template, copies);
+  const toLocal = Quaternion.Inverse(source.frame.rotation);
+  const min = new Vector3(Infinity, Infinity, Infinity);
+  const max = new Vector3(-Infinity, -Infinity, -Infinity);
+  for (const mesh of [template, ...copies]) {
+    const bounds = flock.getEffectiveWorldBounds(mesh);
+    for (const x of [bounds.min.x, bounds.max.x]) {
+      for (const y of [bounds.min.y, bounds.max.y]) {
+        for (const z of [bounds.min.z, bounds.max.z]) {
+          const local = new Vector3(x, y, z).subtractInPlace(middle).applyRotationQuaternion(toLocal);
+          min.minimizeInPlace(local);
+          max.maximizeInPlace(local);
+        }
+      }
+    }
+  }
+  return Number.isFinite(min.x) ? { centre: middle, min, max, toLocal } : null;
+}
+
+// Distance along the ray to the box, or Infinity when it misses.
+function rayToBox(origin, direction, min, max) {
+  let near = 0;
+  let far = Infinity;
+  for (const axis of ['x', 'y', 'z']) {
+    const d = direction[axis];
+    if (Math.abs(d) < 1e-12) {
+      if (origin[axis] < min[axis] || origin[axis] > max[axis]) return Infinity;
+      continue;
+    }
+    const a = (min[axis] - origin[axis]) / d;
+    const b = (max[axis] - origin[axis]) / d;
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+    if (near > far) return Infinity;
+  }
+  return near;
+}
+
+function fitTurner(source, centre = null) {
+  const turner = source.turner;
+  if (!turner || turner.isDisposed()) return;
+  const box = layoutBox(source, centre);
+  if (!box) return;
+  turner.position.copyFrom(box.centre);
+  if (turner.rotationQuaternion) turner.rotationQuaternion.copyFrom(source.frame.rotation);
+  else turner.rotationQuaternion = source.frame.rotation.clone();
+  turner.setBoundingInfo(new flock.BABYLON.BoundingInfo(box.min, box.max));
+  turner.computeWorldMatrix(true);
+}
+
+function followTurner(source) {
+  const turner = source.turner;
+  if (!turner || turner.isDisposed() || !turner.rotationQuaternion) return;
+  const template = liveTemplate(source);
+  if (!template || isHeld(template, source.blockKey)) return;
+  if (sameRotation(turner.rotationQuaternion, source.frame.rotation)) return;
+  const turn = turner.rotationQuaternion.clone().normalize();
+  const runs = runsOf(template, source.blockKey);
+  for (const run of runs) run.turn = turn.clone();
+  turnRuns(runs, turn);
+}
+
+function turnerOf(source) {
+  const template = liveTemplate(source);
+  if (!template) return null;
+  if (source.turner && !source.turner.isDisposed()) {
+    fitTurner(source);
+    return source.turner;
+  }
+  const scene = flock.scene;
+  const turner = new flock.BABYLON.Mesh(`${source.copiesId}__turn`, scene);
+  turner.isPickable = false;
+  turner.metadata = { blockKey: source.blockKey, collectionTurner: true };
+  source.turner = turner;
+  turnerSources.set(turner, source);
+  const follow = scene.onAfterAnimationsObservable.add(() => followTurner(source));
+  const dropTurner = () => {
+    if (!turner.isDisposed()) turner.dispose();
+  };
+  const templateGone = template.onDisposeObservable.addOnce(dropTurner);
+  turner.onDisposeObservable.addOnce(() => {
+    scene.onAfterAnimationsObservable.remove(follow);
+    template.onDisposeObservable.remove(templateGone);
+    if (source.turner === turner) source.turner = null;
+  });
+  fitTurner(source);
+  return turner;
+}
+
 function layoutParams({ layout, spacing, perRow }) {
   return { shape: COPY_LAYOUTS.includes(layout) ? layout : 'ROW', spacing, perRow };
 }
@@ -680,6 +954,7 @@ export const flockCopies = {
     spacing = 1.2,
     perRow = 3,
     blockKey = copiesId,
+    rotation = null,
     callback = null,
     then = null,
   } = {}) {
@@ -715,14 +990,30 @@ export const flockCopies = {
       });
       record.stopWatching = () => scene?.onDisposeObservable.remove(gone);
     }
+    const turn = rotation
+      ? flock.eulerDegreesToQuat(
+          Number(rotation.x) || 0,
+          Number(rotation.y) || 0,
+          Number(rotation.z) || 0
+        )
+      : flock.BABYLON.Quaternion.Identity();
     const source = {
       sourceMeshName,
+      copiesId,
       template: null,
+      frame: { rotation: flock.BABYLON.Quaternion.Identity() },
+      turn,
+      ready: false,
+      turner: null,
       blockKey,
       params: layoutParams({ layout, spacing, perRow }),
       names: new Map(),
       recount: () => false,
     };
+    let markTurned;
+    const turned = new Promise((resolve) => {
+      markTurned = resolve;
+    });
     collection.sources.push(source);
     collection.pending++;
     let sync = null;
@@ -755,11 +1046,12 @@ export const flockCopies = {
             );
             if (sync) offset[1] += sync.lift(clone);
             return offset;
-          });
+          }, source.frame);
         },
-        callback: (copyName) => {
+        callback: async (copyName) => {
           sync?.applyCopy(copyName, number);
           flock._snapLinked(copyName);
+          await turned;
           return callback?.(copyName, number, ...rowArgs(number));
         },
         then: then ? (copyName) => then(copyName, number, ...rowArgs(number)) : null,
@@ -781,8 +1073,10 @@ export const flockCopies = {
       }
       const before = n;
       n = wanted;
-      for (let i = Math.max(before, 1); i < n; i++) makeCopy(i);
+      const added = [];
+      for (let i = Math.max(before, 1); i < n; i++) added.push(makeCopy(i));
       for (const name of source.names.values()) flock._snapLinked(name);
+      source.added = added.filter(Boolean);
       if (n > 0 && !templateStarted) startTemplate();
       return true;
     };
@@ -799,6 +1093,8 @@ export const flockCopies = {
     const makeCopies = async (template) => {
       if (!template || template.isDisposed?.() || stopped()) return false;
       source.template = template;
+      const turnedAlready = runsOf(template, blockKey).at(-1);
+      if (turnedAlready) source.frame.rotation.copyFrom(turnedAlready.frame.rotation);
       template.onDisposeObservable.addOnce(() => {
         const at = collection.sources.indexOf(source);
         if (at !== -1) collection.sources.splice(at, 1);
@@ -840,8 +1136,13 @@ export const flockCopies = {
       let made;
       try {
         made = await makeCopies(template);
+        if (source.template && !stopped() && !template.isDisposed()) {
+          source.ready = true;
+          if (!isHeld(template, blockKey)) turnRuns(runsOf(template, blockKey), source.turn);
+        }
       } finally {
         collection.pending--;
+        markTurned();
       }
       if (!made || stopped() || template.isDisposed()) return;
       await startTemplate();
@@ -849,23 +1150,38 @@ export const flockCopies = {
 
     return copiesId;
   },
+  // The collection's block is going: its template goes back to its own block's pose.
   _releaseCollection(blockKey) {
+    const groups = turnGroups(blockKey, true);
+    holdUnturned(groups);
     for (const sync of [...tableSyncs]) if (sync.blockKey === blockKey) sync.release();
+    for (const key of groups.keys()) unturnedHolds.delete(key);
+    for (const collection of collections.values()) {
+      for (const source of [...collection.sources]) {
+        if (source.blockKey !== blockKey || !source.ready) continue;
+        if (source.turner && !source.turner.isDisposed()) source.turner.dispose();
+        collection.sources.splice(collection.sources.indexOf(source), 1);
+      }
+    }
   },
   _collectionTemplate(copiesId) {
     const sources = collections.get(copiesId)?.sources;
     return sources?.[sources.length - 1]?.sourceMeshName;
   },
   _refreshCollection(blockKey) {
-    for (const sync of [...tableSyncs]) {
-      if (sync.blockKey !== blockKey) continue;
-      sync.capture();
-      sync.applyAll();
-    }
+    whileUnturned(turnGroups(blockKey, true), () => {
+      for (const sync of [...tableSyncs]) {
+        if (sync.blockKey !== blockKey) continue;
+        sync.capture();
+        sync.applyAll();
+      }
+    });
   },
   _relinkCollection(blockKey, links) {
     const syncs = [...tableSyncs].filter((sync) => sync.blockKey === blockKey);
-    for (const sync of syncs) sync.relink(copyLinks(links));
+    whileUnturned(turnGroups(blockKey, true), () => {
+      for (const sync of syncs) sync.relink(copyLinks(links));
+    });
     return syncs.length > 0;
   },
   _recountCollection(blockKey, count) {
@@ -873,26 +1189,97 @@ export const flockCopies = {
       collection.sources.some((source) => source.blockKey === blockKey)
     );
     if (!found.length || found.some((collection) => collection.pending > 0)) return false;
-    const own = found.flatMap((collection) => collection.sources);
-    return own
-      .filter((source) => source.blockKey === blockKey)
-      .every((source) => source.recount(count));
+    const own = found
+      .flatMap((collection) => collection.sources)
+      .filter((source) => source.blockKey === blockKey);
+    const release = holdUnturned(turnGroups(blockKey, true));
+    try {
+      return own.every((source) => source.recount(count));
+    } finally {
+      const added = own.flatMap((source) => source.added ?? []);
+      for (const source of own) source.added = null;
+      releaseWhenBuilt(release, added);
+    }
   },
   _relayoutCollection(blockKey, params) {
     const found = [...collections].filter(([, collection]) =>
       collection.sources.some((source) => source.blockKey === blockKey)
     );
     if (!found.length || found.some(([, collection]) => collection.pending > 0)) return false;
-    for (const [copiesId, collection] of found) {
-      for (const source of collection.sources) {
-        if (source.blockKey === blockKey) source.params = layoutParams(params);
+    whileUnturned(turnGroups(blockKey, true), () => {
+      for (const [copiesId, collection] of found) {
+        for (const source of collection.sources) {
+          if (source.blockKey === blockKey) source.params = layoutParams(params);
+        }
+        for (const mesh of [...(flock.scene?.meshes ?? [])]) {
+          if (mesh.metadata?.copiesId !== copiesId || mesh.isDisposed()) continue;
+          flock._snapLinked(mesh.name);
+        }
       }
-      for (const mesh of [...(flock.scene?.meshes ?? [])]) {
-        if (mesh.metadata?.copiesId !== copiesId || mesh.isDisposed()) continue;
-        flock._snapLinked(mesh.name);
+    });
+    return true;
+  },
+  _collectionCentre(copiesId) {
+    const template = liveTemplate(latestSource(copiesId));
+    return template ? centreOf(template, layoutCopies(template)) : null;
+  },
+  _collectionTurner(copiesId) {
+    const source = latestSource(copiesId);
+    return source ? turnerOf(source) : null;
+  },
+  _turnerFor(mesh) {
+    const source = mesh && sourceOf(mesh);
+    return source ? turnerOf(source) : null;
+  },
+  // The turner of the nearest collection whose bounds the ray enters before maxDistance.
+  _collectionAtRay(ray, maxDistance = Infinity) {
+    let best = null;
+    let bestDistance = maxDistance;
+    for (const copiesId of collections.keys()) {
+      const source = latestSource(copiesId);
+      const box = source && layoutBox(source);
+      if (!box) continue;
+      const origin = ray.origin.subtract(box.centre).applyRotationQuaternion(box.toLocal);
+      const direction = ray.direction.applyRotationQuaternion(box.toLocal);
+      const distance = rayToBox(origin, direction, box.min, box.max);
+      if (distance < bestDistance) {
+        best = source;
+        bestDistance = distance;
       }
     }
-    return true;
+    return best ? turnerOf(best) : null;
+  },
+  // Runs fn with the collections that blockKey builds, or builds the template
+  // of, turned back to their blocks' poses.
+  _whileUnturned(blockKey, fn) {
+    return whileUnturned(turnGroups(blockKey), fn);
+  },
+  _isCollectionTurner(mesh) {
+    return Boolean(mesh && turnerSources.has(mesh));
+  },
+  _turnerTemplate(turner) {
+    return liveTemplate(turnerSources.get(turner));
+  },
+  _applyCollectionTurn(turner) {
+    const source = turnerSources.get(turner);
+    if (source) followTurner(source);
+  },
+  // Turns every run of the block's collection about its centre.
+  _turnCollectionTo(blockKey, rotation) {
+    const turn = flock.eulerDegreesToQuat(
+      Number(rotation?.x) || 0,
+      Number(rotation?.y) || 0,
+      Number(rotation?.z) || 0
+    );
+    for (const collection of collections.values()) {
+      if (collection.disposed) continue;
+      for (const source of collection.sources) {
+        if (source.blockKey === blockKey) source.turn = turn.clone();
+      }
+    }
+    for (const { template } of turnGroups(blockKey, true).values()) {
+      if (!isHeld(template, blockKey)) turnRuns(runsOf(template, blockKey), turn);
+    }
   },
   _collectionExists(copiesId) {
     const collection = collections.get(copiesId);
@@ -909,7 +1296,8 @@ export const flockCopies = {
     for (const mesh of [...(flock.scene?.meshes ?? [])]) {
       if (mesh.metadata?.copiesId === copiesId && !mesh.isDisposed()) flock.disposeMesh(mesh);
     }
-    for (const { sourceMeshName, template } of [...collection.sources]) {
+    for (const { sourceMeshName, template, turner } of [...collection.sources]) {
+      if (turner && !turner.isDisposed()) turner.dispose();
       if (!template) flock.dispose(sourceMeshName);
       else if (!template.isDisposed()) flock.disposeMesh(template);
     }

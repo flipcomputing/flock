@@ -1121,6 +1121,19 @@ function isBlockIdDescendantOf(rootBlock, id) {
   return descendants.some((d) => d.id === id);
 }
 
+// Like isBlockIdDescendantOf, but the blocks stacked after rootBlock are not
+// part of it.
+function isBlockIdWithin(rootBlock, id) {
+  if (!rootBlock || !id) return false;
+  if (rootBlock.id === id) return true;
+  for (let child = rootBlock.workspace.getBlockById(id); child; ) {
+    const parent = child.getParent();
+    if (parent === rootBlock) return rootBlock.getNextBlock() !== child;
+    child = parent;
+  }
+  return false;
+}
+
 function safeGetFieldValue(block, fieldName) {
   if (!block || !fieldName) return null;
   const fld = block.getField(fieldName);
@@ -1925,6 +1938,14 @@ export function watchCloneSources(block, changeEvent) {
     if (getMeshFromBlock(block)) scheduleCloneRebuild(block);
     return;
   }
+  // A layout move (fireLayoutMove) reflows a stack; nothing moved.
+  if (
+    changeEvent.type === Blockly.Events.BLOCK_MOVE &&
+    changeEvent.newParentId === undefined &&
+    changeEvent.newCoordinate === undefined
+  ) {
+    return;
+  }
 
   const touched = [
     changeEvent.blockId,
@@ -1936,12 +1957,16 @@ export function watchCloneSources(block, changeEvent) {
     ...ownerBlocksOfVariable(block, 'SOURCE_MESH'),
     ...ownerBlocksOfVariable(block, 'ABOUT'),
   ];
-  const changed = roots.filter((root) => touched.some((id) => isBlockIdDescendantOf(root, id)));
+  const changed = roots.filter((root) => touched.some((id) => isBlockIdWithin(root, id)));
   if (!changed.length) return;
   const changedBlock = block.workspace.getBlockById(changeEvent.blockId);
+  // A new shadow is a template's row being shown: its own block updates it.
+  const editsTemplate =
+    changeEvent.type === Blockly.Events.BLOCK_CHANGE ||
+    (changeEvent.type === Blockly.Events.BLOCK_CREATE && changedBlock?.isShadow());
   if (
     COPIES_TYPES.has(block.type) &&
-    changeEvent.type === Blockly.Events.BLOCK_CHANGE &&
+    editsTemplate &&
     changed.every((root) => !isInsideSection(changedBlock, root))
   ) {
     setTimeout(() => flock._refreshCollection(block.id));
@@ -2233,6 +2258,38 @@ function rowsToggled(block, changeEvent) {
   const before = rowState(changeEvent.oldValue);
   const after = rowState(changeEvent.newValue);
   return before.some((shown, i) => shown !== after[i]) ? { before, after } : null;
+}
+
+export function collectionRotation(block) {
+  return block.rotateShown_ ? getInitialRotationValues(block) : null;
+}
+
+// A collection's rotation turns it about its centre, which moves and turns its
+// template too, so the template's block is written to match. Undo restores
+// the template's block itself, so it only sets the layout's rotation.
+export function handleCollectionRotationChange(block, changeEvent) {
+  if (changeEvent.type !== Blockly.Events.BLOCK_CHANGE) return false;
+  // Row and section buttons only change their icon; rebuilding for them
+  // would undo a turn in progress.
+  if (
+    changeEvent.element === 'field' &&
+    changeEvent.blockId === block.id &&
+    block.getField(changeEvent.name) instanceof Blockly.FieldImage
+  ) {
+    return true;
+  }
+  if (isProjectLoading() && !changeEvent.recordUndo) return false;
+  const edited = rowInputEdited(block, changeEvent);
+  const toggled = rowsToggled(block, changeEvent);
+  if (!edited?.startsWith('ROTATE_') && !(toggled && toggled.before[1] !== toggled.after[1])) {
+    return false;
+  }
+  if (isBlockLiveUpdateSuppressed(block.id)) {
+    noteSuppressedHit();
+    return true;
+  }
+  flock._turnCollectionTo(block.id, collectionRotation(block));
+  return true;
 }
 
 export function handleInitialTransformRowsChange(block, changeEvent) {

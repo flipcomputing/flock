@@ -600,7 +600,7 @@ ${source}
 layout: ${JSON.stringify(block.getFieldValue('LAYOUT'))},
 spacing: ${value('SPACING', '1.2')},
 perRow: ${value('PER_ROW', '3')},
-blockKey: ${JSON.stringify(block.id)}${fn('callback', doCode)}${fn('then', thenCode)}
+blockKey: ${JSON.stringify(block.id)}${initialTransform(block)}${fn('callback', doCode)}${fn('then', thenCode)}
 });\n`;
   };
   javascriptGenerator.forBlock['create_copies'] = copiesGenerator;

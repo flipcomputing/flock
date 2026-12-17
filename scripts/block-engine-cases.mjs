@@ -579,6 +579,34 @@ export const cases = {
       }),
     ]
   ),
+  copies_rotated: project(
+    ['cube', 'cubes', 'item', 'n'],
+    [
+      start(box('cube', 0), {
+        type: 'create_copies',
+        fields: {
+          ID_VAR: varRef('cubes'),
+          SOURCE_MESH: varRef('cube'),
+          ITEM_VAR: varRef('item'),
+          INDEX: varRef('n'),
+          LAYOUT: 'ROW',
+        },
+        extraState: '<mutation has_do="true" rotate="true"></mutation>',
+        inputs: {
+          COUNT: num(3),
+          SPACING: num(1.5),
+          ROTATE_X: num(0),
+          ROTATE_Y: num(90),
+          ROTATE_Z: num(0),
+          DO: {
+            block: print(
+              textOp('math_round', { OP: 'ROUND', PLACES: '1' }, { NUM: prop('item', 'POSITION_Z') })
+            ),
+          },
+        },
+      }),
+    ]
+  ),
   copies_dispose: project(
     ['cube', 'cubes', 'item', 'n'],
     [
