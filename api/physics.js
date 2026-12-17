@@ -141,6 +141,13 @@ const redriveRebuiltBody = (mesh) => {
 const withPhysicsDescendants = (mesh) =>
   mesh ? [mesh, ...mesh.getChildMeshes(false)].filter(isPhysicsEnabled) : [];
 
+const isObjectName = (api, ...names) => {
+  const bad = names.find((name) => typeof name !== 'string' || name === '');
+  if (bad === undefined) return true;
+  flock.reportBlockError({ key: 'object_not_found', api, values: { object: String(bad) } });
+  return false;
+};
+
 const removePending = (list, entry) => {
   const index = list?.indexOf(entry) ?? -1;
   if (index !== -1) list.splice(index, 1);
@@ -2003,6 +2010,7 @@ export const flockPhysics = {
       flock.reportBlockError({ key: 'invalid_callback', api: 'onTrigger', values: { trigger } });
       return;
     }
+    if (!isObjectName('onTrigger', meshName)) return;
     callback = Array.isArray(callback)
       ? callback.map((fn) => flock._bindToSection(fn))
       : flock._bindToSection(callback);
@@ -2240,6 +2248,7 @@ export const flockPhysics = {
       __owningSignal = flock.sectionSignal(),
     } = {}
   ) {
+    if (!isObjectName('onIntersect', meshName, otherMeshName)) return;
     callback = flock._bindToSection(callback);
     if (flock._isTag(otherMeshName)) applyToGroupOther = true;
 

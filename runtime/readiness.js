@@ -14,6 +14,17 @@ export const flockReadiness = {
     // run replaces the controller, so a late promise would see the new run's unaborted signal.
     const signal = flock.abortController?.signal;
 
+    if (typeof id !== 'string' || id === '') {
+      if (!signal?.aborted) {
+        flock.reportBlockError({
+          key: 'object_not_found',
+          api: 'whenModelReady',
+          values: { object: String(id) },
+        });
+      }
+      return new Promise(() => {});
+    }
+
     // Fast path: _liveNameCache. A miss, or a stale entry whose mesh was disposed, falls
     // through to the full lookup. Sentinel ids are never cached, so they take the normal path.
     const cached = flock._ambiguousLiveNames?.has(id) ? null : flock._liveNameCache.get(id);

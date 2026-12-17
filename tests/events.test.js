@@ -4,6 +4,9 @@ import { javascriptGenerator } from 'blockly/javascript';
 import { defineGenerators } from '../generators/generators.js';
 import { defineEventsBlocks } from '../blocks/events.js';
 import { defineTextBlocks } from '../blocks/text.js';
+import { defineShapeBlocks } from '../blocks/shapes.js';
+import { defineTransformBlocks } from '../blocks/transform.js';
+import { compileBlocks } from '../runtime/engine/run.js';
 
 export function runEventsTests(flock) {
   describe('Events API @events', function () {
@@ -114,6 +117,8 @@ export function runEventsTests(flock) {
         await flock.disposeOldScene();
         if (!Blockly.Blocks['on_event']) defineEventsBlocks();
         if (!Blockly.Blocks['print_text']) defineTextBlocks();
+        if (!Blockly.Blocks['create_box']) defineShapeBlocks();
+        if (!Blockly.Blocks['move_to_xyz']) defineTransformBlocks();
         if (!javascriptGenerator.forBlock['on_event']) defineGenerators();
       });
 
@@ -199,6 +204,84 @@ export function runEventsTests(flock) {
         });
         await runUntilPrinted();
         expect(printed).to.deep.equal(['heard']);
+      });
+
+      describe('a local variable used as an object before it holds one', function () {
+        let originalReport;
+        let reported;
+
+        beforeEach(function () {
+          reported = [];
+          originalReport = flock.reportBlockError;
+          flock.reportBlockError = (problem) => reported.push(problem);
+        });
+
+        afterEach(function () {
+          flock.reportBlockError = originalReport;
+        });
+
+        const runtimes = {
+          'generated code': () => flock.runCode(generate(), { focusCanvas: false }),
+          'block engine': () => flock.runBlocks(compileBlocks(workspace), { focusCanvas: false }),
+        };
+
+        for (const [runtime, run] of Object.entries(runtimes)) {
+          it(`reports the missing object and carries on (${runtime})`, async function () {
+            append({
+              type: 'start',
+              inputs: {
+                DO: {
+                  block: {
+                    type: 'local_variable',
+                    fields: { VAR: { name: 'box' } },
+                    inputs: { VALUE: { block: { type: 'math_number', fields: { NUM: 0 } } } },
+                    next: {
+                      block: {
+                        type: 'when_clicked',
+                        extraState: '<mutation inline="true"></mutation>',
+                        fields: { MODEL_VAR: { name: 'box' }, TRIGGER: 'OnPickTrigger' },
+                        next: {
+                          block: { type: 'create_box', fields: { ID_VAR: { name: 'box' } } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            });
+            await run();
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            expect(reported.map((problem) => problem.key)).to.deep.equal(['object_not_found']);
+            expect(flock.scene.getMeshByName('box'), 'box made after the click block').to.exist;
+          });
+
+          it(`stops at an action on it and reports it once (${runtime})`, async function () {
+            const number = (value) => ({ block: { type: 'math_number', fields: { NUM: value } } });
+            append({
+              type: 'start',
+              inputs: {
+                DO: {
+                  block: {
+                    type: 'local_variable',
+                    fields: { VAR: { name: 'box' } },
+                    inputs: { VALUE: number(0) },
+                    next: {
+                      block: {
+                        type: 'move_to_xyz',
+                        fields: { MODEL: { name: 'box' } },
+                        inputs: { X: number(1), Y: number(0), Z: number(0) },
+                        next: { block: { type: 'print_text', inputs: { TEXT: text('after') } } },
+                      },
+                    },
+                  },
+                },
+              },
+            });
+            await runUntilPrinted();
+            expect(printed).to.deep.equal([]);
+            expect(reported.map((problem) => problem.key)).to.deep.equal(['object_not_found']);
+          });
+        }
       });
 
       describe('when clicked then sections', function () {
