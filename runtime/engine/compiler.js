@@ -268,10 +268,6 @@ export class Compiler {
     return this.workspace.getVariableMap().getVariableById(id)?.name ?? id;
   }
 
-  generatedName(id) {
-    return javascriptGenerator.nameDB_.getName(id, Blockly.Names.NameType.VARIABLE);
-  }
-
   withGroupParent(groupId, compile) {
     const previous = this.groupParentId;
     this.groupParentId = groupId;

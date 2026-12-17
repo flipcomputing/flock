@@ -1029,4 +1029,50 @@ export const cases = {
     [],
     [defNoReturn('score', [print(txt('scored'))]), start(callStatement('score'))]
   ),
+  object_names: project(
+    ['my box', 'other', 'thing', 'joined thing', 'sparks', 'pájaro'],
+    [
+      start(
+        box('my box', 0),
+        box('other', 3),
+        box('pájaro', 6),
+        print(get('pájaro')),
+        set('thing', get('other')),
+        { type: 'stop_follow', fields: { FOLLOWER_MESH: varRef('thing') } },
+        {
+          type: 'create_particle_effect',
+          fields: {
+            ID_VAR: varRef('sparks'),
+            EMITTER_MESH: varRef('thing'),
+            SHAPE: 'circle_texture.png',
+            GRAVITY: 'FALSE',
+          },
+        },
+        print(get('sparks')),
+        {
+          type: 'merge_meshes',
+          fields: { RESULT_VAR: varRef('joined thing') },
+          inputs: { MESH_LIST: list(get('my box'), get('other')) },
+        },
+        print(get('joined thing'))
+      ),
+    ]
+  ),
+  odd_names: (() => {
+    const names = ['class', '1up', 'say "hi" \\ now', '🎉 party', '__proto__'];
+    return project(
+      [...names, 'party merge'],
+      [
+        start(
+          ...names.flatMap((name, i) => [box(name, i * 2), print(get(name)), moveBy(name, 1)]),
+          {
+            type: 'merge_meshes',
+            fields: { RESULT_VAR: varRef('party merge') },
+            inputs: { MESH_LIST: list(get('🎉 party'), get('class')) },
+          },
+          print(get('party merge'))
+        ),
+      ]
+    );
+  })(),
 };

@@ -445,7 +445,7 @@ export function registerTransformGenerators(javascriptGenerator) {
     );
 
     // Generate code to call the stopFollow helper function
-    const code = `stopFollow(${JSON.stringify(followerModelName)});\n`;
+    const code = `stopFollow(${followerModelName});\n`;
     return code;
   };
 
@@ -497,7 +497,7 @@ export function registerTransformGenerators(javascriptGenerator) {
     const meshList =
       javascriptGenerator.valueToCode(block, 'MESH_LIST', javascriptGenerator.ORDER_ATOMIC) || '[]';
 
-    const meshId = `${resultVar}__${block.id}`;
+    const meshId = `${getVariableInfo(block, 'RESULT_VAR').userVariableName}__${block.id}`;
     meshMap[meshId] = block;
     meshBlockIdMap[meshId] = block.id;
 
@@ -519,7 +519,7 @@ export function registerTransformGenerators(javascriptGenerator) {
     const meshList =
       javascriptGenerator.valueToCode(block, 'MESH_LIST', javascriptGenerator.ORDER_ATOMIC) || '[]';
 
-    const meshId = `${resultVar}__${block.id}`;
+    const meshId = `${getVariableInfo(block, 'RESULT_VAR').userVariableName}__${block.id}`;
     meshMap[meshId] = block;
     meshBlockIdMap[meshId] = block.id;
 
@@ -540,7 +540,7 @@ export function registerTransformGenerators(javascriptGenerator) {
     const meshList =
       javascriptGenerator.valueToCode(block, 'MESH_LIST', javascriptGenerator.ORDER_ATOMIC) || '[]';
 
-    const meshId = `${resultVar}__${block.id}`;
+    const meshId = `${getVariableInfo(block, 'RESULT_VAR').userVariableName}__${block.id}`;
     meshMap[meshId] = block;
     meshBlockIdMap[meshId] = block.id;
 
@@ -557,7 +557,7 @@ export function registerTransformGenerators(javascriptGenerator) {
     const meshList =
       javascriptGenerator.valueToCode(block, 'MESH_LIST', javascriptGenerator.ORDER_ATOMIC) || '[]';
 
-    const meshId = `${resultVar}__${block.id}`;
+    const meshId = `${getVariableInfo(block, 'RESULT_VAR').userVariableName}__${block.id}`;
     meshMap[meshId] = block;
     meshBlockIdMap[meshId] = block.id;
 
@@ -575,7 +575,7 @@ export function registerTransformGenerators(javascriptGenerator) {
     const meshList =
       javascriptGenerator.valueToCode(block, 'MESH_LIST', javascriptGenerator.ORDER_ATOMIC) || '[]';
 
-    const meshId = `${resultVar}__${block.id}`;
+    const meshId = `${getVariableInfo(block, 'RESULT_VAR').userVariableName}__${block.id}`;
     meshMap[meshId] = block;
     meshBlockIdMap[meshId] = block.id;
 

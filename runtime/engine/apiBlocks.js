@@ -323,11 +323,7 @@ export function registerApiExecutors(map) {
     constant(block.getFieldValue('DIRECTION') || 'forward'),
     input('SPEED', 0),
   ]);
-  define('stop_follow', (block, c) =>
-    callApi(block, c, 'stopFollow', [
-      constant(c.generatedName(block.getFieldValue('FOLLOWER_MESH'))),
-    ])
-  );
+  define('stop_follow', (block, c) => callApi(block, c, 'stopFollow', [variable('FOLLOWER_MESH')]));
 
   // Parenting
   api('parent', 'setParent', () => [variable('PARENT_MESH'), variable('CHILD_MESH')], awaited);
@@ -807,7 +803,7 @@ export function registerApiExecutors(map) {
   define('clone_mesh', (block, c) => {
     const cloneVar = block.getFieldValue('CLONE_VAR');
     const target = c.variable(cloneVar);
-    const cloneId = `${c.generatedName(block.getFieldValue('SOURCE_MESH'))}_${generateUniqueId()}`;
+    const cloneId = `${c.variableName(block.getFieldValue('SOURCE_MESH'))}_${generateUniqueId()}`;
     registerMesh(block);
     const group = groupParent(c);
     const source = c.variable(block.getFieldValue('SOURCE_MESH'));
@@ -933,7 +929,7 @@ export function registerApiExecutors(map) {
     define(type, (block, c) => {
       const resultId = block.getFieldValue('RESULT_VAR');
       const target = c.variable(resultId);
-      const meshId = `${c.generatedName(resultId)}__${block.id}`;
+      const meshId = `${c.variableName(resultId)}__${block.id}`;
       meshMap[meshId] = block;
       meshBlockIdMap[meshId] = block.id;
       const group = groupParent(c);
@@ -1107,7 +1103,7 @@ export function registerApiExecutors(map) {
     const target = c.variable(sliderVar);
     const start = c.value(block, 'VALUE', 50);
     const options = compileOptions(block, c, [
-      opt.constant('id', `${c.generatedName(sliderVar)}_slider`),
+      opt.constant('id', `${c.variableName(sliderVar)}_slider`),
       opt.input('min', 'MIN', 0),
       opt.input('max', 'MAX', 100),
       opt.input('value', 'VALUE', 50),

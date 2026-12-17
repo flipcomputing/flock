@@ -531,7 +531,8 @@ export function registerSceneGenerators(javascriptGenerator) {
     );
 
     // Generate a unique ID for the clone
-    const cloneId = sourceMeshName + '_' + generateUniqueId();
+    const { userVariableName: sourceName } = getVariableInfo(block, 'SOURCE_MESH');
+    const cloneId = `${sourceName}_${generateUniqueId()}`;
     meshMap[block.id] = block;
     meshBlockIdMap[block.id] = block.id;
 
@@ -711,14 +712,18 @@ blockKey: ${JSON.stringify(block.id)}${fn('callback', doCode)}${fn('then', thenC
       Blockly.Names.NameType.VARIABLE
     );
 
-    const { userVariableName: emitterMeshName } = getVariableInfo(block, 'EMITTER_MESH');
+    const emitterMesh = javascriptGenerator.nameDB_.getName(
+      block.getFieldValue('EMITTER_MESH'),
+      Blockly.Names.NameType.VARIABLE
+    );
+    const { userVariableName: effectName } = getVariableInfo(block, 'ID_VAR');
 
     const shape = block.getFieldValue('SHAPE');
     const gravity = block.getFieldValue('GRAVITY') === 'TRUE';
 
     const options = `
             {
-                  emitterMesh: ${JSON.stringify(emitterMeshName)},
+                  emitterMesh: ${emitterMesh},
                   emitRate: ${emitRate},
                   colors: {
                     start: ${startColor},
@@ -752,7 +757,7 @@ blockKey: ${JSON.stringify(block.id)}${fn('callback', doCode)}${fn('then', thenC
                   blockKey: ${JSON.stringify(block.id)}
             }`;
 
-    return `${variableName} = createParticleEffect(${JSON.stringify(variableName)}, ${options.trim()});\n`;
+    return `${variableName} = createParticleEffect(${JSON.stringify(effectName)}, ${options.trim()});\n`;
   };
 
   // Particle system ------------------------------------------------

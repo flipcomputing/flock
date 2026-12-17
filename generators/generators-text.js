@@ -226,7 +226,7 @@ export function registerTextGenerators(javascriptGenerator) {
       '"#ffffff"';
     const size = JSON.stringify(block.getFieldValue('SIZE') || 'MEDIUM');
 
-    const id = JSON.stringify(`${varName}_slider`);
+    const id = JSON.stringify(`${getVariableInfo(block, 'SLIDER_VAR').userVariableName}_slider`);
     const code = `
                   ${varName} = ${value};
                   UISlider({

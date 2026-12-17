@@ -491,9 +491,10 @@ export function registerFlockExecutors(map) {
   define('create_particle_effect', (block, c) => {
     const id = block.getFieldValue('ID_VAR');
     const target = c.variable(id);
-    const name = c.generatedName(id);
+    const name = c.variableName(id);
+    const emitter = c.variable(block.getFieldValue('EMITTER_MESH'));
     const options = compileOptions(block, c, [
-      opt.constant('emitterMesh', c.variableName(block.getFieldValue('EMITTER_MESH'))),
+      opt.node('emitterMesh', node.sync(emitter.get)),
       opt.input('emitRate', 'RATE', 10),
       opt.object('colors', [
         ['start', 'START_COLOR', '#FFFFFF'],
