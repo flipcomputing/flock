@@ -1089,6 +1089,43 @@ export function runCopiesTests(flock) {
           expect(template.scaling.y).to.equal(3);
         });
 
+        for (const pivot of ['MIN', 'MAX', 'CENTER']) {
+          it(`sizes in world units with the template pivot at ${pivot}`, async function () {
+            const id = `copiesTestPivot${pivot}`;
+            const boxId = makeBox(`copiesSrc__${id}`);
+            await flock.setPivot(boxId, { x: 'CENTER', y: pivot, z: 'CENTER' });
+            const template = flock.scene.getMeshByName(boxId);
+            const bottomBefore = bottomOf(template);
+            const table = makeTable(`copiesTable${id}`, [
+              ['a', 4, 'x'],
+              ['b', 2, 'x'],
+            ]);
+            flock.createCopies({
+              sourceMeshName: boxId,
+              copiesId: id,
+              table,
+              links: { height: 'Height' },
+              scale: 1,
+              blockKey: `${id}Key`,
+            });
+            expect(await pollUntil(() => copiesOf(id).length === 1)).to.be.true;
+            const [copy] = copiesOf(id);
+            const tall = (mesh) => {
+              mesh.computeWorldMatrix(true);
+              const { min, max } = flock.getEffectiveWorldBounds(mesh);
+              return max.y - min.y;
+            };
+            await pollUntil(() => Math.abs(tall(copy) - 2) < 1e-3, 1500);
+            expect([tall(template), tall(copy)].map((h) => +h.toFixed(4))).to.deep.equal([4, 2]);
+            expect(bottomOf(template)).to.be.closeTo(bottomBefore, 1e-3);
+            expect(bottomOf(copy)).to.be.closeTo(bottomBefore, 1e-3);
+            flock._relinkCollection(`${id}Key`, { height: 'Height' }, 4);
+            expect([tall(template), tall(copy)].map((h) => +h.toFixed(4))).to.deep.equal([1, 0.5]);
+            expect(bottomOf(template)).to.be.closeTo(bottomBefore, 1e-3);
+            expect(bottomOf(copy)).to.be.closeTo(bottomBefore, 1e-3);
+          });
+        }
+
         it('sizes in world units inside a scaled parent', async function () {
           const parentId = makeBox('copiesSrc__unitsParent');
           const boxId = makeBox('copiesSrc__unitsChild');
@@ -1307,7 +1344,7 @@ export function runCopiesTests(flock) {
           startBlock?.dispose(false);
           otherTable?.dispose(false);
           otherTable = null;
-          for (const id of ['v_scaleBox', 'v_scaleForest', 'v_scaleTrees', 'v_scaleTrees2']) {
+          for (const id of ['v_scaleBox', 'v_scaleForest', 'v_scaleTrees', 'v_scaleTrees2', 'v_scaleAmount']) {
             if (ws.getVariableById(id)) ws.deleteVariableById(id);
           }
         } finally {
@@ -1432,6 +1469,63 @@ export function runCopiesTests(flock) {
         withHeadlessBlocks(() => copiesBlock.setFieldValue('AUTO', 'SCALE_MODE'));
         expect(await pollUntil(() => Math.abs(tallest(template) - 3) < 1e-3, 1500)).to.be.true;
         expect(tall(template)).to.be.closeTo(3, 1e-3);
+      });
+
+      const plugVariable = (block, inputName) =>
+        withHeadlessBlocks(() => {
+          if (!ws.getVariableById('v_scaleAmount')) {
+            ws.createVariable('scaleAmount', '', 'v_scaleAmount');
+          }
+          const amount = ws.newBlock('variables_get');
+          amount.setFieldValue('v_scaleAmount', 'VAR');
+          block.getInput(inputName).connection.connect(amount.outputConnection);
+          return amount;
+        });
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 600));
+
+      for (const removal of ['unplug', 'delete']) {
+        it(`keeps the preview while a variable is plugged in and removed (${removal})`, async function () {
+          const { copiesBlock, template } = await buildInEditor('UNIT', 2);
+          expect(await pollUntil(() => Math.abs(tall(template) - 2) < 1e-3, 1500)).to.be.true;
+          const amount = plugVariable(copiesBlock, 'SCALE');
+          await settle();
+          expect(await pollUntil(() => copiesOf(copiesId).length === 1, 3000)).to.be.true;
+          expect(await pollUntil(() => Math.abs(tall(template) - 2) < 1e-3, 1500)).to.be.true;
+          withHeadlessBlocks(() => (removal === 'unplug' ? amount.unplug() : amount.dispose(false)));
+          await settle();
+          expect(await pollUntil(() => copiesOf(copiesId).length === 1, 3000)).to.be.true;
+          expect(await pollUntil(() => Math.abs(tall(template) - 2) < 1e-3, 1500)).to.be.true;
+          const copyTall = () => tall(copiesOf(copiesId)[0]);
+          await pollUntil(() => Math.abs(copyTall() - 1) < 1e-3, 1500);
+          expect(copyTall()).to.be.closeTo(1, 1e-3);
+          if (removal === 'unplug') withHeadlessBlocks(() => amount.dispose(false));
+        });
+      }
+
+      it('uses the number under a variable when the layout changes', async function () {
+        const { copiesBlock, template } = await buildInEditor('UNIT', 2);
+        expect(await pollUntil(() => copiesOf(copiesId).length === 1, 3000)).to.be.true;
+        const copyAt = () => copiesOf(copiesId)[0]?.getAbsolutePosition();
+        const stacked = () =>
+          copyAt() && Math.abs(copyAt().x - template.getAbsolutePosition().x) < 1e-3;
+        const rise = () => copyAt().y - template.getAbsolutePosition().y;
+        withHeadlessBlocks(() => {
+          copiesBlock.getInputTargetBlock('SPACING').setFieldValue(3, 'NUM');
+          copiesBlock.setFieldValue('STACK', 'LAYOUT');
+        });
+        expect(await pollUntil(stacked, 3000)).to.be.true;
+        await settle();
+        const literalRise = rise();
+        withHeadlessBlocks(() => copiesBlock.setFieldValue('ROW', 'LAYOUT'));
+        expect(await pollUntil(() => !stacked(), 3000)).to.be.true;
+        const amount = plugVariable(copiesBlock, 'SPACING');
+        await settle();
+        withHeadlessBlocks(() => copiesBlock.setFieldValue('STACK', 'LAYOUT'));
+        expect(await pollUntil(stacked, 3000)).to.be.true;
+        await settle();
+        expect(rise()).to.be.closeTo(literalRise, 1e-3);
+        expect(rise()).to.not.be.closeTo((literalRise * 1.2) / 3, 1e-3);
+        withHeadlessBlocks(() => amount.dispose(false));
       });
 
       it('keeps the scale when changing the table rebuilds the collection', async function () {

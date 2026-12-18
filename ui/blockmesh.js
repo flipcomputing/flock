@@ -669,6 +669,17 @@ export function readLiveColour(block, inputName, empty, current) {
   return block.getInputTargetBlock(inputName) ? current : empty;
 }
 
+// The number an input shows, or the number under a variable plugged into it.
+export function readPreviewNumber(block, inputName, fallback) {
+  const connection = block?.getInput(inputName)?.connection;
+  const target = connection?.targetBlock();
+  const value = target?.getField?.('NUM')
+    ? target.getFieldValue('NUM')
+    : connection?.getShadowState?.()?.fields?.NUM;
+  const n = typeof value === 'string' ? parseFloat(value) : value;
+  return Number.isFinite(n) ? n : fallback;
+}
+
 export function readLiveNumber(block, inputName, empty, current) {
   return block.getInputTargetBlock(inputName) ? readNumberInput(block, inputName, current) : empty;
 }
@@ -965,7 +976,7 @@ export function updateOrCreateMeshFromBlock(block, changeEvent) {
 
   const alreadyCreatingMesh = meshMap[block.id] !== undefined;
   if (!alreadyCreatingMesh && (isEnabledEvent || isImmediateEnabledCreate || isConnectedMove)) {
-    if (hasComputedValue(block)) return;
+    if (!COPIES_TYPES.has(block.type) && hasComputedValue(block)) return;
     if (sceneControllerTypes.includes(block.type)) {
       updateMeshFromBlock(meshes, block, changeEvent);
     } else {
@@ -1023,7 +1034,6 @@ function relayoutCopies(block, changeEvent) {
   if (relink) {
     if (cloneRebuildTimers.has(block.id)) return false;
     const fixed = block.getFieldValue('SCALE_MODE') === 'UNIT';
-    if (fixed && !scaleBlock?.getField('NUM')) return false;
     const links = {};
     for (const [field, key] of Object.entries(COPIES_LINK_FIELDS)) {
       links[key] = block.getFieldValue(field);
@@ -1031,13 +1041,13 @@ function relayoutCopies(block, changeEvent) {
     return flock._relinkCollection(
       block.id,
       links,
-      fixed ? readNumberInput(block, 'SCALE', 1) : null
+      fixed ? readPreviewNumber(block, 'SCALE', 1) : null
     );
   }
   const countBlock = block.getInputTargetBlock('COUNT');
   if (changed && changed === countBlock && changeEvent.name === 'NUM') {
     if (cloneRebuildTimers.has(block.id)) return false;
-    return flock._recountCollection(block.id, readNumberInput(block, 'COUNT', 1));
+    return flock._recountCollection(block.id, readPreviewNumber(block, 'COUNT', 1));
   }
   const layoutEdit =
     changed === block
@@ -1045,13 +1055,10 @@ function relayoutCopies(block, changeEvent) {
       : changeEvent.name === 'NUM' &&
         COPIES_LAYOUT_INPUTS.some((name) => block.getInputTargetBlock(name) === changed);
   if (!layoutEdit || cloneRebuildTimers.has(block.id)) return false;
-  if (COPIES_LAYOUT_INPUTS.some((name) => !block.getInputTargetBlock(name)?.getField('NUM'))) {
-    return false;
-  }
   return flock._relayoutCollection(block.id, {
     layout: block.getFieldValue('LAYOUT'),
-    spacing: readNumberInput(block, 'SPACING', 1.2),
-    perRow: readNumberInput(block, 'PER_ROW', 3),
+    spacing: readPreviewNumber(block, 'SPACING', 1.2),
+    perRow: readPreviewNumber(block, 'PER_ROW', 3),
   });
 }
 
@@ -2272,7 +2279,14 @@ function rowsToggled(block, changeEvent) {
 }
 
 export function collectionRotation(block) {
-  return block.rotateShown_ ? getInitialRotationValues(block) : null;
+  if (!block.rotateShown_) return null;
+  const rotation = getInitialRotationValues(block);
+  for (const axis of ['x', 'y', 'z']) {
+    if (!Number.isFinite(rotation[axis])) {
+      rotation[axis] = readPreviewNumber(block, `ROTATE_${axis.toUpperCase()}`, 0);
+    }
+  }
+  return rotation;
 }
 
 // A collection's rotation turns it about its centre, which moves and turns its

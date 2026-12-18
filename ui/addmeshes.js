@@ -14,7 +14,7 @@ import {
   applyCloneDoBlocks,
   rebuildDependentClones,
   readNumberOrList,
-  readNumberInput,
+  readPreviewNumber,
   deleteMeshFromBlock,
   hasComputedValue,
   mapSourceFromBlock,
@@ -25,7 +25,10 @@ import {
 } from './blockmesh.js';
 
 export function createMeshOnCanvas(block) {
-  if (!isEligibleForMeshCreation(block) || hasComputedValue(block)) {
+  if (
+    !isEligibleForMeshCreation(block) ||
+    (!COPIES_TYPES.has(block.type) && hasComputedValue(block))
+  ) {
     return;
   }
   if (adoptCloneTemplate(block)) return;
@@ -1109,13 +1112,13 @@ function createCopiesInternal(block) {
             },
             scale:
               block.getFieldValue('SCALE_MODE') === 'UNIT'
-                ? readNumberInput(block, 'SCALE', 1)
+                ? readPreviewNumber(block, 'SCALE', 1)
                 : null,
           }
-        : { count: readNumberInput(block, 'COUNT', 1) }),
+        : { count: readPreviewNumber(block, 'COUNT', 1) }),
       layout: block.getFieldValue('LAYOUT'),
-      spacing: readNumberInput(block, 'SPACING', 1.2),
-      perRow: readNumberInput(block, 'PER_ROW', 3),
+      spacing: readPreviewNumber(block, 'SPACING', 1.2),
+      perRow: readPreviewNumber(block, 'PER_ROW', 3),
       rotation: collectionRotation(block),
       blockKey: block.id,
     });
