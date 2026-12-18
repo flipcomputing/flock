@@ -369,10 +369,8 @@ export function runBoardsTests(flock) {
     it('runs the hut builder example with a board on its table', async function () {
       const res = await fetch('/examples/hut_builder.flock');
       const code = compileFlockProject(await res.json());
-      expect(code).to.match(/createBoard\("board__[^"]+", \{ table: "Inventory"/);
-      expect(code).to.include(
-        `createTable("Inventory", ['Icon', 'Item', 'Count'], [["🌲","Logs",0]`
-      );
+      expect(code).to.match(/createBoard\("board__[^"]+", \{ table: Inventory/);
+      expect(code).to.match(/Inventory = useTable\("Inventory", "Inventory__[^"]{20}"\);/);
       expect(code).to.match(/onIntersect\(player, log,/);
       expect(code).to.match(/onTrigger\(hut_site, \{\s+trigger: "OnPickTrigger"/);
       expect(() => flock.prepareUserCode(code)).not.to.throw();
@@ -381,9 +379,11 @@ export function runBoardsTests(flock) {
 
     it('runs the tally counting example with a tally board', async function () {
       const res = await fetch('/examples/tally_counting.flock');
-      const code = compileFlockProject(await res.json());
-      expect(code).to.match(/createBoard\("board__[^"]+", \{ table: "My count"/);
-      expect(code).to.include('"format":"tally"');
+      const json = await res.json();
+      const code = compileFlockProject(json);
+      expect(code).to.match(/createBoard\("board__[^"]+", \{ table: \w+/);
+      expect(code).to.match(/useTable\("My count", "My count__[^"]{20}"\);/);
+      expect(JSON.stringify(json)).to.include('"format":"tally"');
       expect(() => flock.prepareUserCode(code)).not.to.throw();
       expect(EXAMPLES.map((ex) => ex.i18nKey)).to.include('tally_counting');
     });
@@ -410,7 +410,7 @@ export function runBoardsTests(flock) {
           })
         );
         expect(code).to.match(
-          /scoreboard = createBoard\("scoreboard__[^"]+", \{ table: "Scores", color: "#1f2937", width: 5, height: 2, rows: 6, size: 0, position: \[1, 2, 3\]/
+          /scoreboard = createBoard\("scoreboard__[^"]+", \{ table: Scores, color: "#1f2937", width: 5, height: 2, rows: 6, size: 0, position: \[1, 2, 3\]/
         );
         expect(() => flock.prepareUserCode(code)).not.to.throw();
       });
@@ -437,7 +437,7 @@ export function runBoardsTests(flock) {
           })
         );
         expect(code).to.match(
-          /scoreboard = createBoard\("scoreboard__[^"]+", \{ table: "Scores", color: "#1f2937", width: 5, height: 3, rows: 6, size: 8, placement: "screen", x: 30, y: -10, hAlign: "LEFT", vAlign: "BOTTOM", blockKey: "[^"]+" \}\);/
+          /scoreboard = createBoard\("scoreboard__[^"]+", \{ table: Scores, color: "#1f2937", width: 5, height: 3, rows: 6, size: 8, placement: "screen", x: 30, y: -10, hAlign: "LEFT", vAlign: "BOTTOM", blockKey: "[^"]+" \}\);/
         );
         expect(code).not.to.include('position');
         expect(() => flock.prepareUserCode(code)).not.to.throw();

@@ -14,6 +14,7 @@ import {
   tableLine,
 } from './linegeometry.js';
 import { releaseShape } from './physics.js';
+import { liveTable } from './tables.js';
 import { clampToRange } from '../config.js';
 import { isAssetName } from './assets.js';
 
@@ -1404,7 +1405,7 @@ export const flockShapes = {
     let list = points;
     let tableColours = null;
     if (typeof points === 'string') {
-      const fromTable = tableLine(flock.tables?.get(points));
+      const fromTable = tableLine(liveTable(points));
       list = fromTable?.points;
       tableColours = fromTable?.colours ?? null;
     }

@@ -8,6 +8,7 @@ import {
   cellNumber,
   numberText,
   liveTable,
+  tableKey,
   normaliseCheckbox,
   normaliseDate,
   normaliseDateTime,
@@ -497,7 +498,7 @@ class TableEditor {
   data() {
     const block = this.liveBlock();
     if (this.view) {
-      const table = liveTable(this.tableName());
+      const table = liveTable(tableKey(this.tableName(), block.id));
       return {
         columns: table ? [...table.columns] : null,
         specs: table?.specs ?? [],

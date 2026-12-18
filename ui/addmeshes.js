@@ -23,6 +23,7 @@ import {
   readPieFromBlock,
   collectionRotation,
 } from './blockmesh.js';
+import { tableRefOf } from './tableLiveSync.js';
 
 export function createMeshOnCanvas(block) {
   if (
@@ -1098,7 +1099,7 @@ function createCopiesInternal(block) {
       copiesId: (block.getField('ID_VAR')?.getText() || 'collection').slice(0, 40),
       ...(block.type === TABLE_COPIES_TYPE
         ? {
-            table: block.getField('TABLE')?.getText() ?? '',
+            table: tableRefOf(block),
             links: {
               width: block.getFieldValue('WIDTH'),
               height: block.getFieldValue('HEIGHT'),

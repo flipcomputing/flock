@@ -14,31 +14,68 @@ function allTables() {
   return flock.tables;
 }
 
+const movedKeys = new Map();
+
+function resolveTable(ref) {
+  const tables = flock?.tables;
+  if (!tables || typeof ref !== 'string') return null;
+  return tables.get(ref) ?? tables.get(movedKeys.get(ref)) ?? null;
+}
+
+const BLOCK_KEY = /^(.+)__[!#$%()*+,\-./:;=?@[\]^`{|}~\w]{20}$/;
+
+export function tableKey(name, blockId) {
+  return `${name}__${blockId}`;
+}
+
+export function tableLabel(ref) {
+  const table = resolveTable(ref);
+  if (table?.name) return table.name;
+  return BLOCK_KEY.exec(String(ref))?.[1] ?? String(ref);
+}
+
 const tableObservers = new Set();
+const editObservers = new Set();
 let pendingChanges = null;
+let pendingEdits = null;
 
 export function observeTables(callback) {
   tableObservers.add(callback);
   return () => tableObservers.delete(callback);
 }
 
-export function liveTable(name) {
-  return flock?.tables?.get(name) ?? null;
+export function observeTableEdits(callback) {
+  editObservers.add(callback);
+  return () => editObservers.delete(callback);
 }
 
-let tableLoader = null;
+export function liveTable(ref) {
+  return resolveTable(ref);
+}
+
+const tableLoaders = new Set();
 
 export function setTableLoader(loader) {
-  tableLoader = loader;
-  return () => {
-    if (tableLoader === loader) tableLoader = null;
-  };
+  tableLoaders.add(loader);
+  return () => tableLoaders.delete(loader);
 }
 
 export function resetTables() {
   flock.tables = new Map();
-  tableLoader?.();
+  movedKeys.clear();
+  for (const loader of [...tableLoaders]) loader();
   changed(null);
+}
+
+export function registerTable(key, table) {
+  const tables = allTables();
+  if (tables.get(key) === table) return;
+  tables.set(key, table);
+  changed(key);
+}
+
+export function tableChanged(table) {
+  for (const [key, entry] of allTables()) if (entry === table) changed(key);
 }
 
 const renameObservers = new Set();
@@ -48,32 +85,68 @@ export function observeTableRenames(callback) {
   return () => renameObservers.delete(callback);
 }
 
-export function removeTable(name) {
-  if (allTables().delete(name)) changed(name);
+export function removeTable(key) {
+  const tables = allTables();
+  const table = tables.get(key);
+  if (!table) return;
+  tables.delete(key);
+  changed(key);
+}
+
+function renamedKey(key, from, to) {
+  if (key === from) return to;
+  return key.startsWith(`${from}__`) && BLOCK_KEY.test(key)
+    ? `${to}${key.slice(from.length)}`
+    : key;
 }
 
 export function renameTable(from, to) {
+  if (from === to || typeof to !== 'string' || to === '') return false;
   const tables = allTables();
-  const table = tables.get(from);
-  if (!table || from === to || typeof to !== 'string' || to === '') return false;
-  if (tables.has(to)) return false;
-  tables.delete(from);
-  tables.set(to, table);
-  for (const callback of [...renameObservers]) {
-    try {
-      callback(from, to);
-    } catch (error) {
-      console.error(error);
-    }
+  const moves = [...tables]
+    .filter(([key, table]) => key === from || table.name === from)
+    .map(([key, table]) => [key, renamedKey(key, from, to), table]);
+  if (!moves.length || moves.some(([key, moved]) => moved !== key && tables.has(moved))) {
+    return false;
   }
-  changed(from);
-  changed(to);
+  const renames = [];
+  for (const [key, moved, table] of moves) {
+    table.name = to;
+    if (moved === key) continue;
+    tables.delete(key);
+    tables.set(moved, table);
+    for (const [old, target] of movedKeys) if (target === key) movedKeys.set(old, moved);
+    movedKeys.set(key, moved);
+    renames.push([key, moved]);
+  }
+  for (const [old, moved] of renames) {
+    for (const callback of [...renameObservers]) {
+      try {
+        callback(old, moved);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+    changed(old);
+    changed(moved);
+  }
   return true;
 }
 
 function flushChanges() {
-  const names = pendingChanges;
+  const names = pendingChanges ?? new Set();
+  const edited = pendingEdits ?? new Set();
   pendingChanges = null;
+  pendingEdits = null;
+  for (const callback of [...editObservers]) {
+    for (const table of edited) {
+      try {
+        callback(table);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
   for (const callback of [...tableObservers]) {
     for (const name of names) {
       try {
@@ -85,13 +158,25 @@ function flushChanges() {
   }
 }
 
+function schedule() {
+  if (!pendingChanges && !pendingEdits) queueMicrotask(flushChanges);
+}
+
 function changed(name) {
   if (tableObservers.size === 0) return;
-  if (!pendingChanges) {
-    pendingChanges = new Set();
-    queueMicrotask(flushChanges);
-  }
+  schedule();
+  pendingChanges ??= new Set();
   pendingChanges.add(name);
+  const table = name === null ? null : resolveTable(name);
+  if (table?.name && table.name !== name) pendingChanges.add(table.name);
+}
+
+function edited(name) {
+  const table = resolveTable(name);
+  if (!table || editObservers.size === 0) return;
+  schedule();
+  pendingEdits ??= new Set();
+  pendingEdits.add(table);
 }
 
 export const CSV_LIMITS = { bytes: TABLE_CSV_MAX_BYTES, columns: 20, cell: 1000 };
@@ -103,7 +188,9 @@ export function cellValue(value) {
 }
 
 function report(api, key, values) {
-  flock.reportBlockError({ api, key, values });
+  const shown =
+    values?.table === undefined ? values : { ...values, table: tableLabel(values.table) };
+  flock.reportBlockError({ api, key, values: shown });
 }
 
 function findTable(api, name) {
@@ -111,7 +198,7 @@ function findTable(api, name) {
     report(api, 'table_not_made');
     return null;
   }
-  const table = allTables().get(name);
+  const table = resolveTable(name);
   if (!table) report(api, 'table_not_found', { table: name });
   return table ?? null;
 }
@@ -545,22 +632,32 @@ export const flockTables = {
     const specs = names.map((column, i) =>
       columnSpec({ ...(typeOf(column) ?? columnSpec(given[i])), name: column })
     );
-    const table = { columns: names, specs, rows: [] };
+    const table = { name, columns: names, specs, rows: [] };
     allTables().set(name, table);
     if (Array.isArray(rows)) {
       for (const values of rows) table.rows.push(rowFrom('createTable', name, table, values));
     }
     return name;
   },
-  copyTable(name, source) {
-    if (typeof name !== 'string' || name === '') return '';
+  useTable(name, key) {
+    if (typeof name !== 'string' || name === '' || typeof key !== 'string') return '';
+    const current = allTables().has(key) ? key : movedKeys.get(key);
+    if (!allTables().has(current)) {
+      report('useTable', 'table_not_found', { table: name });
+      return key;
+    }
+    return current;
+  },
+  copyTable(name, source, key = name) {
+    if (typeof name !== 'string' || name === '' || typeof key !== 'string') return '';
     const from = findTable('copyTable', source);
-    allTables().set(name, {
+    allTables().set(key, {
+      name,
       columns: [...(from?.columns ?? [])],
       specs: structuredClone(from?.specs ?? []),
       rows: (from?.rows ?? []).map((row) => [...row]),
     });
-    return name;
+    return key;
   },
   addTableRow(name, values) {
     const table = findTable('addTableRow', name);
@@ -715,6 +812,20 @@ export const flockTables = {
   },
 };
 
+const EDITS = new Set([
+  'addTableRow',
+  'insertTableRow',
+  'setTableRow',
+  'addTableColumn',
+  'deleteTableColumn',
+  'deleteTableRow',
+  'deleteAllTableRows',
+  'setTableValue',
+  'setTableColumn',
+  'sortTable',
+  'shuffleTable',
+]);
+
 for (const key of [
   'createTable',
   'copyTable',
@@ -733,7 +844,8 @@ for (const key of [
   const method = flockTables[key];
   flockTables[key] = function (name, ...rest) {
     const result = method.call(this, name, ...rest);
-    changed(name);
+    changed(typeof result === 'string' && result !== '' && !EDITS.has(key) ? result : name);
+    if (EDITS.has(key)) edited(name);
     return result;
   };
 }

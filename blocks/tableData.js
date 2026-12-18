@@ -9,6 +9,7 @@ import {
   cellValue,
   columnSpec,
   sortRows,
+  tableChanged,
   typedCell,
   uniqueColumnNames,
 } from '../api/tables.js';
@@ -129,7 +130,10 @@ export function typeProblem(table, spec, value) {
   });
 }
 
-const emptyData = () => ({ columns: [], rows: [], types: {} });
+export function blockTable(block) {
+  block.table_ ??= { name: '', columns: [], specs: [], rows: [] };
+  return block.table_;
+}
 
 function setOwn(object, key, value) {
   Object.defineProperty(object, key, {
@@ -152,21 +156,26 @@ export function cellFromText(text, spec = null) {
 
 let startDataWrites = 0;
 
-function setStartData(block, data) {
-  block.tableData_ = data;
+const specsFor = (columns, types) =>
+  columns.map((name) => columnSpec({ ...typeOf(types, name), name }));
+
+function setStartData(block, { columns, rows, types }) {
+  const table = blockTable(block);
+  table.columns = columns;
+  table.specs = specsFor(columns, types);
+  table.rows = rows;
   block.tableDataVersion_ = ++startDataWrites;
+  tableChanged(table);
 }
 
 export function startDataVersion(block) {
-  startData(block);
   block.tableDataVersion_ ??= ++startDataWrites;
   return block.tableDataVersion_;
 }
 
 export function startData(block) {
-  block.tableData_ ??= emptyData();
-  block.tableData_.types ??= {};
-  return block.tableData_;
+  const table = blockTable(block);
+  return { columns: table.columns, rows: table.rows, types: typesFromSpecs(table.specs) };
 }
 
 function typeState(spec) {
@@ -224,7 +233,9 @@ export function loadStartData(block, state) {
     const kept = typeState(spec);
     if (kept) setOwn(types, String(name), kept);
   }
-  setStartData(block, { columns, rows, types });
+  const specs = specsFor(columns, types);
+  const typedRows = rows.map((row) => specs.map((spec, c) => typedCell(spec, row[c] ?? '').value));
+  setStartData(block, { columns, rows: typedRows, types });
 }
 
 export function startColumns(block) {
@@ -362,16 +373,8 @@ function typesFromSpecs(specs) {
   return types;
 }
 
-export function storeTableData(block, columns, rows, specs = null) {
-  const data = startData(block);
-  const types = specs ? typesFromSpecs(specs) : data.types;
-  const same =
-    sameList(data.columns, columns) &&
-    typesText(data.types) === typesText(types) &&
-    data.rows.length === rows.length &&
-    data.rows.every((row, i) => sameRow(row, rows[i]));
-  if (same) return false;
-  block.tableData_ = { columns: [...columns], rows: copyRows(rows), types };
+export function tableDataStored(block) {
+  block.tableDataVersion_ = ++startDataWrites;
   Blockly.Events.disable();
   try {
     block.updateSummary_?.();
@@ -385,16 +388,12 @@ export function storeTableData(block, columns, rows, specs = null) {
       console.error(error);
     }
   }
-  return true;
 }
 
 function writeStartData(block, columns, rows, types = startData(block).types, renames = null) {
-  const after = { columns: [...columns], rows, types };
+  const after = { columns: [...columns], rows, types: typesFromSpecs(specsFor(columns, types)) };
   const diff = startDataDiff(startData(block), { ...after, renames });
-  if (!diff) {
-    block.tableData_ = after;
-    return;
-  }
+  if (!diff) return;
   setStartData(block, after);
   Blockly.Events.fire(new StartDataChange(block, diff));
   block.updateSummary_?.();

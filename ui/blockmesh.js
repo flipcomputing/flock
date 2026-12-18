@@ -53,6 +53,7 @@ import {
   setInitialSizeValues,
   measureInitialSize,
 } from './initialTransform.js';
+import { tableRefOf } from './tableLiveSync.js';
 
 const colorFields = {
   HAIR_COLOR: true,
@@ -731,7 +732,7 @@ export function readLineFromBlock(block, current = null) {
 
 function readBoardFromBlock(block) {
   const board = {
-    table: block.getField('TABLE')?.getVariable?.()?.name ?? '',
+    table: tableRefOf(block),
     width: literalNumber(block, 'WIDTH'),
     height: literalNumber(block, 'HEIGHT'),
     rows: literalNumber(block, 'ROWS'),
@@ -745,7 +746,7 @@ function readBoardFromBlock(block) {
 
 export function readPictogramFromBlock(block) {
   return {
-    table: block.getField('TABLE')?.getText() ?? '',
+    table: tableRefOf(block),
     labels: block.getFieldValue('LABELS'),
     sizes: block.getFieldValue('SIZES'),
     each: readNumberInput(block, 'EACH', 1),
@@ -761,7 +762,7 @@ export function readPictogramFromBlock(block) {
 
 export function readPieFromBlock(block) {
   return {
-    table: block.getField('TABLE')?.getText() ?? '',
+    table: tableRefOf(block),
     labels: block.getFieldValue('LABELS'),
     sizes: block.getFieldValue('SIZES'),
     colours: block.getFieldValue('COLOURS'),

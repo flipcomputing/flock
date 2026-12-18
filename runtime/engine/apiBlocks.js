@@ -853,7 +853,7 @@ export function registerApiExecutors(map) {
       opt.constant('copiesId', `${c.variableName(collectionId).slice(0, 40)}_${generateUniqueId()}`),
       ...(fromTable
         ? [
-            opt.constant('table', c.variableName(block.getFieldValue('TABLE'))),
+            opt.node('table', node.sync(c.variable(block.getFieldValue('TABLE')).get)),
             opt.constant('links', {
               width: block.getFieldValue('WIDTH'),
               height: block.getFieldValue('HEIGHT'),
@@ -1183,7 +1183,7 @@ export function registerApiExecutors(map) {
   const table = variable('TABLE');
   define('create_board', (block, c) => {
     const board = [
-      opt.constant('table', c.variableName(block.getFieldValue('TABLE'))),
+      opt.node('table', node.sync(c.variable(block.getFieldValue('TABLE')).get)),
       opt.input('color', 'COLOR', '#1f2937'),
       opt.input('width', 'WIDTH', 4),
       opt.input('height', 'HEIGHT', 3),
@@ -1211,7 +1211,7 @@ export function registerApiExecutors(map) {
   });
   define('create_pie_chart', (block, c) =>
     createMesh('createPieChart', [
-      opt.constant('table', c.variableName(block.getFieldValue('TABLE'))),
+      opt.node('table', node.sync(c.variable(block.getFieldValue('TABLE')).get)),
       opt.constant('labels', block.getFieldValue('LABELS') ?? ''),
       opt.constant('sizes', block.getFieldValue('SIZES') ?? PIE_COUNT_ROWS),
       opt.constant('colours', block.getFieldValue('COLOURS') ?? PIE_DEFAULT_COLOURS),
@@ -1222,7 +1222,7 @@ export function registerApiExecutors(map) {
   );
   define('create_pictogram', (block, c) =>
     createMesh('createPictogram', [
-      opt.constant('table', c.variableName(block.getFieldValue('TABLE'))),
+      opt.node('table', node.sync(c.variable(block.getFieldValue('TABLE')).get)),
       opt.constant('labels', block.getFieldValue('LABELS') ?? ''),
       opt.constant('sizes', block.getFieldValue('SIZES') ?? PIE_COUNT_ROWS),
       opt.input('each', 'EACH', PICTOGRAM_EACH),

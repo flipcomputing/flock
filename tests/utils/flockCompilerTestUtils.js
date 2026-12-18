@@ -30,6 +30,8 @@ import { defineUnknownBlock, replaceUnrecognisedBlocks } from '../../blocks/unkn
 import { defineGenerators } from '../../generators/generators.js';
 import { validateBlocklyJson } from '../../main/projectJson.js';
 import { syncWallInputs } from '../../blocks/shapes.js';
+import { blockTable } from '../../blocks/tableData.js';
+import { registerTable, setTableLoader, tableKey } from '../../api/tables.js';
 
 let registered = false;
 
@@ -77,6 +79,25 @@ function registerBlocksAndGenerators() {
   }
 }
 
+let stopCompiledTables = null;
+
+function keepCompiledTables(workspace) {
+  const tables = workspace
+    .getBlocksByType('table_create', false)
+    .filter((block) => block.isEnabled())
+    .map((block) => {
+      const name = block.getField('VAR')?.getText() ?? '';
+      const table = blockTable(block);
+      table.name = name;
+      return { name, key: tableKey(name, block.id), table };
+    })
+    .filter(({ name }) => name);
+  stopCompiledTables?.();
+  stopCompiledTables = setTableLoader(() => {
+    for (const { key, table } of tables) registerTable(key, table);
+  });
+}
+
 export function compileFlockProject(projectJson) {
   registerBlocksAndGenerators();
 
@@ -86,6 +107,7 @@ export function compileFlockProject(projectJson) {
     replaceUnrecognisedBlocks(project);
     Blockly.serialization.workspaces.load(project, workspace);
     syncWallInputs(workspace);
+    keepCompiledTables(workspace);
     return generateWorkspaceCode(workspace, javascriptGenerator);
   } finally {
     workspace.dispose();

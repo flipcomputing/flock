@@ -1,4 +1,4 @@
-import { liveTable, observeTableRenames, observeTables } from './tables.js';
+import { liveTable, observeTableRenames, observeTables, tableLabel } from './tables.js';
 import { followTable } from './tableViews.js';
 import { meshRect } from './boards.js';
 import {
@@ -159,7 +159,7 @@ function updateTwin(pie, slices) {
   registerUITable(
     pie.twinId,
     {
-      caption: pie.table,
+      caption: tableLabel(pie.table),
       columns: [pie.labelColumn, columnHeading(pie), translate('pie_percent_heading')],
       rows: slices.map((slice) => [
         sliceName(slice),
@@ -440,7 +440,7 @@ function updatePictogramTwin(pic, rows) {
   registerUITable(
     pic.twinId,
     {
-      caption: pic.table,
+      caption: tableLabel(pic.table),
       columns: [pic.labelColumn, columnHeading(pic)],
       rows: rows.map((row) => [rowName(row), amountText(row.value)]),
       footer: rows.length ? '' : translate('board_no_table'),

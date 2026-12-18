@@ -6,6 +6,7 @@ import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, PIE_PALETTE } from '../api/piegeom
 import { PICTOGRAM_NONE } from '../api/pictogramgeometry.js';
 import { clusterParts, createLabel, disposeLabel } from '../api/dataLabels.js';
 import {
+  blockTable,
   columnTypeFor,
   insertStartColumn,
   renameStartColumn,
@@ -15,8 +16,8 @@ import {
   startData,
   startRows,
 } from '../blocks/tableData.js';
-import { installTableLiveSync, mirrorStartRows } from '../ui/tableLiveSync.js';
-import { resetTables } from '../api/tables.js';
+import { installTableLiveSync } from '../ui/tableLiveSync.js';
+import { liveTable, resetTables, tableKey } from '../api/tables.js';
 
 const number = (NUM) => ({ shadow: { type: 'math_number', fields: { NUM } } });
 
@@ -388,44 +389,13 @@ export function runChartsTests(flock) {
     });
 
     describe('grid edits', function () {
-      const rows = () => flock.tables.get('Votes').rows;
+      let grid;
+      const rows = () => liveTable(grid).rows;
       const columns = ['Pet', 'Count', 'Colour'];
-
-      it('sets changed rows in the live table', function () {
-        mirrorStartRows(flock, 'Votes', columns, {
-          start: 1,
-          removed: [['Dog', 1, '#0000ff']],
-          added: [['Dog', 4, '#0000ff']],
-        });
-        expect(rows()).to.deep.equal([
-          ['Cat', 3, '#ff0000'],
-          ['Dog', 4, '#0000ff'],
-        ]);
-      });
-
-      it('inserts and deletes rows, matching columns by name', function () {
-        mirrorStartRows(flock, 'Votes', ['Count', 'Pet'], {
-          start: 1,
-          removed: [],
-          added: [[2, 'Fish']],
-        });
-        expect(rows()[1]).to.deep.equal(['Fish', 2, '']);
-        mirrorStartRows(flock, 'Votes', columns, { start: 0, removed: [['Cat']], added: [] });
-        expect(rows().map((row) => row[0])).to.deep.equal(['Fish', 'Dog']);
-      });
-
-      it('leaves the live table alone when the row is beyond it', function () {
-        expect(
-          mirrorStartRows(flock, 'Votes', columns, { start: 5, removed: [], added: [['X']] })
-        ).to.equal(false);
-        expect(
-          mirrorStartRows(flock, 'Missing', columns, { start: 0, removed: [], added: [] })
-        ).to.equal(false);
-        expect(rows()).to.have.length(2);
-      });
 
       const withGrid = async (test) => {
         if (!Blockly.Blocks.table_create) defineTableBlocks();
+        flock.tables = new Map();
         const workspace = new Blockly.Workspace();
         const stop = installTableLiveSync(workspace);
         try {
@@ -443,6 +413,7 @@ export function runChartsTests(flock) {
             },
             workspace
           );
+          grid = tableKey('Votes', creator.id);
           await settle();
           workspace.clearUndo();
           await test(workspace, creator);
@@ -456,7 +427,7 @@ export function runChartsTests(flock) {
 
       it('updates a pie when a cell is edited in the grid', async function () {
         await withGrid(async (workspace, creator) => {
-          const mesh = pie();
+          const mesh = pie({ table: grid });
           setStartCell(creator, 1, 0, 'Fish');
           await settle();
           expect(rows()[1][0]).to.equal('Fish');
@@ -466,7 +437,7 @@ export function runChartsTests(flock) {
 
       it('restores the live table and pie when a grid edit is undone and redone', async function () {
         await withGrid(async (workspace, creator) => {
-          const mesh = pie();
+          const mesh = pie({ table: grid });
           setStartCell(creator, 1, 0, 'Fish');
           await settle();
           workspace.undo(false);
@@ -492,7 +463,7 @@ export function runChartsTests(flock) {
 
       it('stores rows added by code in the block without an undo step', async function () {
         await withGrid(async (workspace, creator) => {
-          flock.addTableRow('Votes', ['Fish', 2, '#00ff00']);
+          flock.addTableRow(grid, ['Fish', 2, '#00ff00']);
           await settle();
           expect(startData(creator).rows).to.deep.equal([
             ['Cat', 3, '#ff0000'],
@@ -506,8 +477,8 @@ export function runChartsTests(flock) {
 
       it('stores values set and columns added by code', async function () {
         await withGrid(async (workspace, creator) => {
-          flock.setTableValue('Votes', 1, 'Count', 7);
-          flock.addTableColumn('Votes', 'Note', ['purrs', 'barks']);
+          flock.setTableValue(grid, 1, 'Count', 7);
+          flock.addTableColumn(grid, 'Note', ['purrs', 'barks']);
           await settle();
           const data = startData(creator);
           expect(data.columns).to.deep.equal(['Pet', 'Count', 'Colour', 'Note']);
@@ -518,15 +489,15 @@ export function runChartsTests(flock) {
       it('stores the type of a column added by code, so the next run keeps it', async function () {
         await withGrid(async (workspace, creator) => {
           const percent = { type: 'number', format: 'percent' };
-          flock.addTableColumn('Votes', 'Share', [75, 25], percent);
+          flock.addTableColumn(grid, 'Share', [75, 25], percent);
           await settle();
           expect(columnTypeFor(creator, 'Share')).to.deep.equal({ name: 'Share', ...percent });
           resetTables();
           await settle();
-          const share = () => flock.tables.get('Votes').specs.at(-1);
+          const share = () => liveTable(grid).specs.at(-1);
           expect(share()).to.deep.equal({ name: 'Share', ...percent });
           expect(columnTypeFor(creator, 'Share')).to.deep.equal({ name: 'Share', ...percent });
-          flock.addTableColumn('Votes', 'Share', undefined, percent);
+          flock.addTableColumn(grid, 'Share', undefined, percent);
           expect(share()).to.deep.equal({ name: 'Share', ...percent });
         });
       });
@@ -536,7 +507,7 @@ export function runChartsTests(flock) {
           setStartColumnType(creator, 2, 'color');
           await settle();
           expect(Object.keys(startData(creator).types)).to.include('Colour');
-          flock.deleteTableColumn('Votes', 'Colour');
+          flock.deleteTableColumn(grid, 'Colour');
           await settle();
           expect(startColumns(creator)).to.not.include('Colour');
           expect(Object.keys(startData(creator).types)).to.not.include('Colour');
@@ -545,10 +516,9 @@ export function runChartsTests(flock) {
 
       it('keeps stored data when the tables are reset for a new run', async function () {
         await withGrid(async (workspace, creator) => {
-          flock.addTableRow('Votes', ['Fish', 2, '#00ff00']);
+          flock.addTableRow(grid, ['Fish', 2, '#00ff00']);
           await settle();
-          flock.tables = new Map();
-          flock.createTable('Votes', columns, startRows(creator));
+          resetTables();
           await settle();
           expect(rows()).to.have.length(3);
           expect(startData(creator).rows).to.have.length(3);
@@ -567,14 +537,14 @@ export function runChartsTests(flock) {
 
       it('removes the table and hides its views when the block is deleted, until undo', async function () {
         await withGrid(async (workspace, creator) => {
-          const mesh = pie();
+          const mesh = pie({ table: grid });
           const board = flock.scene.getMeshByName(
-            flock.createBoard('votesBoard', { table: 'Votes', position: [0, 0, 0] })
+            flock.createBoard('votesBoard', { table: grid, position: [0, 0, 0] })
           );
           made.push(board);
           creator.dispose();
           await settle();
-          expect(flock.tables.has('Votes')).to.equal(false);
+          expect(liveTable(grid)).to.equal(null);
           expect(flock._isShown(mesh)).to.equal(false);
           expect(flock._isShown(board)).to.equal(false);
           workspace.undo(false);
@@ -611,15 +581,15 @@ export function runChartsTests(flock) {
             workspace
           );
           await settle();
-          flock.copyTable('Prepared', 'Votes');
-          flock.addTableRow('Prepared', ['Fish', 2, '#00ff00']);
+          const prepared = flock.copyTable('Prepared', grid, tableKey('Prepared', copy.id));
+          flock.addTableRow(prepared, ['Fish', 2, '#00ff00']);
           await settle();
-          expect(flock.tables.get('Prepared').rows).to.have.length(3);
+          expect(liveTable(prepared).rows).to.have.length(3);
           expect(rows()).to.have.length(2);
           expect(startData(creator).rows).to.have.length(2);
           copy.dispose();
           await settle();
-          expect(flock.tables.has('Prepared')).to.equal(false);
+          expect(liveTable(prepared)).to.equal(null);
           expect(rows()).to.have.length(2);
         });
       });
@@ -628,20 +598,21 @@ export function runChartsTests(flock) {
         await withGrid(async (workspace, creator) => {
           creator.setDisabledReason(true, 'test');
           await settle();
-          expect(flock.tables.has('Votes')).to.equal(false);
+          expect(liveTable(grid)).to.equal(null);
           expect(startData(creator).rows).to.have.length(2);
         });
       });
 
       it('moves the table and its views when the variable is renamed', async function () {
         await withGrid(async (workspace, creator) => {
-          const mesh = pie();
+          const mesh = pie({ table: grid });
           workspace.renameVariableById(creator.getFieldValue('VAR'), 'Pets');
           await settle();
-          expect(flock.tables.has('Votes')).to.equal(false);
-          expect(flock.tables.get('Pets').rows).to.have.length(2);
+          const renamed = tableKey('Pets', creator.id);
+          expect(liveTable(renamed).rows).to.have.length(2);
+          expect(liveTable(renamed).name).to.equal('Pets');
           expect(flock._isShown(mesh)).to.equal(true);
-          flock.addTableRow('Pets', ['Fish', 2, '#00ff00']);
+          flock.addTableRow(renamed, ['Fish', 2, '#00ff00']);
           await settle();
           expect(labels(mesh)).to.have.length(3);
         });
@@ -652,7 +623,7 @@ export function runChartsTests(flock) {
           insertStartColumn(creator, 3);
           renameStartColumn(creator, 0, 'Animal');
           await settle();
-          const table = flock.tables.get('Votes');
+          const table = liveTable(grid);
           expect(table.columns).to.deep.equal(['Animal', 'Count', 'Colour', 'Column 4']);
           expect(table.rows[0]).to.deep.equal(['Cat', 3, '#ff0000', '']);
         });
@@ -660,13 +631,130 @@ export function runChartsTests(flock) {
 
       it('keeps columns added by code in the block', async function () {
         await withGrid(async (workspace, creator) => {
-          flock.addTableColumn('Votes', 'Note', ['purrs', 'barks']);
+          flock.addTableColumn(grid, 'Note', ['purrs', 'barks']);
           await settle();
           expect(startColumns(creator)).to.deep.equal(['Pet', 'Count', 'Colour', 'Note']);
           flock.tables = new Map();
           creator.moveBy(10, 0);
           await settle();
           expect(rows()[1]).to.deep.equal(['Dog', 1, '#0000ff', 'barks']);
+        });
+      });
+
+      it('keeps the old key working after the variable is renamed', async function () {
+        await withGrid(async (workspace, creator) => {
+          const key = tableKey('Votes', creator.id);
+          workspace.renameVariableById(creator.getFieldValue('VAR'), 'Pets');
+          await settle();
+          flock.addTableRow(key, ['Fish', 2, '#00ff00']);
+          expect(liveTable(key)).to.equal(blockTable(creator));
+          expect(liveTable(tableKey('Pets', creator.id)).rows).to.have.length(3);
+        });
+      });
+
+      it('keeps a prepared copy when its variable is renamed', async function () {
+        await withGrid(async (workspace) => {
+          const copy = Blockly.serialization.blocks.append(
+            {
+              type: 'table_from',
+              fields: { VAR: { name: 'Prepared', type: 'Table' }, SOURCE: { name: 'Votes' } },
+            },
+            workspace
+          );
+          await settle();
+          const prepared = flock.copyTable('Prepared', grid, tableKey('Prepared', copy.id));
+          flock.addTableRow(prepared, ['Fish', 2, '#00ff00']);
+          workspace.renameVariableById(copy.getFieldValue('VAR'), 'Ready');
+          await settle();
+          const ready = liveTable(tableKey('Ready', copy.id));
+          expect(ready.rows).to.have.length(3);
+          expect(ready.name).to.equal('Ready');
+          expect(liveTable(prepared)).to.equal(ready);
+        });
+      });
+
+      it('shares one table between the block and the running project', async function () {
+        await withGrid(async (workspace, creator) => {
+          expect(liveTable(grid)).to.equal(blockTable(creator));
+        });
+      });
+
+      it('drops the grid undo steps for a table when code changes it', async function () {
+        await withGrid(async (workspace, creator) => {
+          setStartCell(creator, 1, 0, 'Fish');
+          await settle();
+          expect(workspace.getUndoStack()).to.not.have.length(0);
+          flock.addTableRow(grid, ['Cow', 2, '#00ff00']);
+          await settle();
+          expect(workspace.getUndoStack()).to.have.length(0);
+          workspace.undo(false);
+          await settle();
+          expect(rows().map((row) => row[0])).to.deep.equal(['Cat', 'Fish', 'Cow']);
+        });
+      });
+
+      it('drops the whole undo step a grid edit was part of when code changes the table', async function () {
+        await withGrid(async (workspace, creator) => {
+          Blockly.Events.setGroup(true);
+          setStartCell(creator, 1, 0, 'Fish');
+          creator.moveBy(5, 0);
+          Blockly.Events.setGroup(false);
+          await settle();
+          flock.addTableRow(grid, ['Cow', 2, '#00ff00']);
+          await settle();
+          expect(workspace.getUndoStack()).to.have.length(0);
+        });
+      });
+
+      it('finds the table when a block that ran before a rename runs again', async function () {
+        await withGrid(async (workspace, creator) => {
+          const key = tableKey('Votes', creator.id);
+          workspace.renameVariableById(creator.getFieldValue('VAR'), 'Pets');
+          await settle();
+          const reported = [];
+          const report = flock.reportBlockError;
+          flock.reportBlockError = (error) => reported.push(error.key);
+          try {
+            expect(flock.useTable('Votes', key)).to.equal(tableKey('Pets', creator.id));
+          } finally {
+            flock.reportBlockError = report;
+          }
+          expect(reported).to.deep.equal([]);
+          expect(liveTable(tableKey('Pets', creator.id))).to.equal(blockTable(creator));
+        });
+      });
+
+      it('keeps the changed data when the table block runs again', async function () {
+        await withGrid(async (workspace, creator) => {
+          flock.addTableRow(grid, ['Fish', 2, '#00ff00']);
+          const key = tableKey('Votes', creator.id);
+          expect(flock.useTable('Votes', key)).to.equal(key);
+          expect(rows()).to.have.length(3);
+        });
+      });
+
+      it('keeps views on the table they were made with when the variable switches', async function () {
+        await withGrid(async (workspace, creator) => {
+          const other = Blockly.serialization.blocks.append(
+            {
+              type: 'table_create',
+              fields: { VAR: { name: 'Votes', type: 'Table' } },
+              extraState: { columns, rows: [['Owl', 5, '#ffffff']] },
+            },
+            workspace
+          );
+          await settle();
+          const first = pie({ table: grid });
+          const switched = flock.useTable('Votes', tableKey('Votes', other.id));
+          const second = pie({ table: switched });
+          await settle();
+          expect(labels(first)).to.have.length(2);
+          expect(labels(second)).to.have.length(1);
+          flock.addTableRow(switched, ['Bat', 1, '#000000']);
+          await settle();
+          expect(labels(first)).to.have.length(2);
+          expect(labels(second)).to.have.length(2);
+          expect(startData(creator).rows).to.have.length(2);
         });
       });
     });
@@ -697,7 +785,7 @@ export function runChartsTests(flock) {
           })
         );
         expect(code).to.match(
-          /pie = createPieChart\("pie__[^"]+", \{ table: "Votes", labels: "Pet", sizes: "__count_rows__", colours: "Colour", radius: 3, thickness: 0\.5, position: \[1, 2, 3\]/
+          /pie = createPieChart\("pie__[^"]+", \{ table: Votes, labels: "Pet", sizes: "__count_rows__", colours: "Colour", radius: 3, thickness: 0\.5, position: \[1, 2, 3\]/
         );
         expect(() => flock.prepareUserCode(code)).not.to.throw();
       });
@@ -900,7 +988,7 @@ export function runChartsTests(flock) {
         })
       );
       expect(code).to.match(
-        /pictogram = createPictogram\("pictogram__[^"]+", \{ table: "Travel", labels: "Way", sizes: "Children", each: 2, shape: "disc", layout: "STACK", numbers: false, emoji: "Icon", colours: "__none__", material: "__none__", size: 1\.5, position: \[1, 2, 3\]/
+        /pictogram = createPictogram\("pictogram__[^"]+", \{ table: Travel, labels: "Way", sizes: "Children", each: 2, shape: "disc", layout: "STACK", numbers: false, emoji: "Icon", colours: "__none__", material: "__none__", size: 1\.5, position: \[1, 2, 3\]/
       );
       expect(() => flock.prepareUserCode(code)).not.to.throw();
     });

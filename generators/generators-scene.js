@@ -579,7 +579,7 @@ export function registerSceneGenerators(javascriptGenerator) {
     const fn = (key, code) =>
       code ? `,\n${key}: async function(${params.join(', ')}) {\n${code}}` : '';
     const source = fromTable
-      ? `table: ${JSON.stringify(getVariableInfo(block, 'TABLE').userVariableName)},
+      ? `table: ${javascriptGenerator.getVariableName(block.getFieldValue('TABLE'))},
 links: ${JSON.stringify({
           width: block.getFieldValue('WIDTH'),
           height: block.getFieldValue('HEIGHT'),

@@ -1,4 +1,4 @@
-import { liveTable, observeTableRenames, observeTables } from './tables.js';
+import { liveTable, observeTableRenames, observeTables, tableLabel } from './tables.js';
 import { followTable } from './tableViews.js';
 import { cellText } from '../ui/tableCellText.js';
 import { uiColour } from '../blocks/colourvalidation.js';
@@ -86,7 +86,7 @@ function boardData(board, shownRows) {
   const rows = table ? table.rows : [];
   const hidden = Math.max(0, rows.length - shownRows);
   return {
-    caption: board.table,
+    caption: tableLabel(board.table),
     columns,
     specs,
     rows,

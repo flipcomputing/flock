@@ -14,6 +14,8 @@ import {
   NO_LINK,
 } from '../api/copies.js';
 import { PIE_PALETTE } from '../api/piegeometry.js';
+import { registerTable, tableKey } from '../api/tables.js';
+import { blockTable } from '../blocks/tableData.js';
 
 const box = { width: 1, height: 2, depth: 3 };
 
@@ -1531,19 +1533,24 @@ export function runCopiesTests(flock) {
       it('keeps the scale when changing the table rebuilds the collection', async function () {
         const { copiesBlock, template } = await buildInEditor('UNIT', 2);
         expect(await pollUntil(() => Math.abs(tall(template) - 2) < 1e-3, 1500)).to.be.true;
-        flock.createTable('scaleTrees2', ['Name', 'Height'], [['a', 8], ['b', 6]], {
-          Height: { type: 'number' },
-        });
         withHeadlessBlocks(() => {
           ws.createVariable('scaleTrees2', 'Table', 'v_scaleTrees2');
           otherTable = Blockly.serialization.blocks.append(
             {
               type: 'table_create',
               fields: { VAR: { id: 'v_scaleTrees2' } },
-              extraState: { columns: ['Name', 'Height'] },
+              extraState: {
+                columns: ['Name', 'Height'],
+                rows: [
+                  ['a', 8],
+                  ['b', 6],
+                ],
+                types: [['Height', { type: 'number' }]],
+              },
             },
             ws
           );
+          registerTable(tableKey('scaleTrees2', otherTable.id), blockTable(otherTable));
           copiesBlock.setFieldValue('v_scaleTrees2', 'TABLE');
         });
         expect(await pollUntil(() => Math.abs(tall(template) - 4) < 1e-3, 3000)).to.be.true;

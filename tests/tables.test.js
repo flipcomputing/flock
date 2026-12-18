@@ -10,14 +10,17 @@ import {
   liveTable,
   numberText,
   observeTables,
+  registerTable,
   renameTable,
   resetTables,
+  tableKey,
   tableRowText,
   typedCell,
 } from '../api/tables.js';
 import { cellText } from '../ui/tableCellText.js';
 import { installTableLiveSync } from '../ui/tableLiveSync.js';
 import { loadWorkspaceAndExecute } from '../main/files.js';
+import { validateBlocklyJson } from '../main/projectJson.js';
 import {
   defineTableBlocks,
   installTableColumnRenames,
@@ -49,7 +52,6 @@ import {
   startDataVersion,
   startRows,
   saveStartData,
-  storeTableData,
   withSavedRowLimit,
 } from '../blocks/tableData.js';
 import { openTableEditor, openTableView } from '../ui/tableEditor.js';
@@ -107,6 +109,18 @@ const tableCreate = (VAR, columns, state = {}) => {
   };
 };
 const chain = (...blocks) => blocks.reduceRight((next, b) => ({ ...b, next: { block: next } }));
+const savedTable = (json, name) => {
+  const workspace = new Blockly.Workspace();
+  try {
+    Blockly.serialization.workspaces.load(validateBlocklyJson(structuredClone(json)), workspace);
+    const creator = workspace
+      .getBlocksByType('table_create', false)
+      .find((each) => each.getField('VAR')?.getText() === name);
+    return structuredClone(startData(creator));
+  } finally {
+    workspace.dispose();
+  }
+};
 const value = (b) => ({ block: b });
 const table = (name) => ({ name });
 const countVar = () => ({ type: 'variables_get', fields: { VAR: { name: 'count' } } });
@@ -150,6 +164,8 @@ const createBuildings = () => [
 ];
 
 export function runTablesTests(flock) {
+  const tableNamed = (name) =>
+    [...(flock.tables?.values() ?? [])].find((each) => each.name === name) ?? null;
   describe('Tables @tables', function () {
     this.timeout(20000);
     let reported;
@@ -828,7 +844,7 @@ export function runTablesTests(flock) {
             )
           )
         );
-        expect(code, code).to.include(`Buildings = createTable("Buildings", ['Name', 'Height']);`);
+        expect(code, code).to.match(/Buildings = useTable\("Buildings", "Buildings__[^"]{20}"\);/);
         expect(code, code).to.include("addTableRow(Buildings, ['Burj Khalifa', 828]);");
         expect(code, code).to.include("setTableValue(Buildings, 0, 'Height', 830);");
         expect(code, code).to.include('deleteTableRow(Buildings, 1);');
@@ -1184,7 +1200,7 @@ export function runTablesTests(flock) {
         await run(project(chain(...createBuildings(), copy, loop, last)));
         await waitForPrints(1);
         expect(printed).to.deep.equal(['Merdeka 118']);
-        expect(flock.getTableColumn('Copy', 'Height')).to.deep.equal([828, 679]);
+        expect(tableNamed('Copy').rows.map((row) => row[1])).to.deep.equal([828, 679]);
       });
 
       it('still visits every row when one variable is picked for both', async function () {
@@ -1200,13 +1216,13 @@ export function runTablesTests(flock) {
       it('starts each run with no tables', async function () {
         await run(project(chain(...createBuildings())));
         await new Promise((resolve) => setTimeout(resolve, 300));
-        expect(flock.tables.has('Buildings')).to.equal(true);
+        expect(tableNamed('Buildings')).to.not.equal(null);
         reported = [];
         await run(
           project(print(value(block('table_row_count', { fields: { TABLE: table('Buildings') } }))))
         );
         await waitForPrints(1);
-        expect(flock.tables.has('Buildings')).to.equal(false);
+        expect(tableNamed('Buildings')).to.equal(null);
         expect(printed).to.deep.equal([0]);
         expect(keys()).to.include('table_not_found');
       });
@@ -1216,7 +1232,7 @@ export function runTablesTests(flock) {
       it('compiles to code that passes the code check and uses the table', async function () {
         const res = await fetch('/examples/tallest_buildings_tables.flock');
         const code = compileFlockProject(await res.json());
-        expect(code).to.include('createTable("Buildings"');
+        expect(code).to.include('useTable("Buildings"');
         expect(code).to.include("getTableColumn(Buildings, 'Height')");
         expect(code).not.to.match(/lists_split|\bcompleted\b|\bstarted\b/);
         expect(() => flock.prepareUserCode(code)).not.to.throw();
@@ -1300,19 +1316,19 @@ export function runTablesTests(flock) {
     describe('letter frequency example', function () {
       it('prepares Letters from the 26 saved rows of English letters', async function () {
         const res = await fetch('/examples/letter_frequency.flock');
-        const code = compileFlockProject(await res.json());
-        const line = code.split('\n').find((each) => each.includes('createTable("English letters"'));
-        const types = ', [["Frequency"';
-        const rows = JSON.parse(line.slice(line.indexOf('], [') + 3, line.indexOf(types)));
+        const json = await res.json();
+        const code = compileFlockProject(json);
+        const data = savedTable(json, 'English letters');
+        const { rows } = data;
         expect(rows).to.have.length(26);
         expect(rows[0]).to.deep.equal(['A', 8.2, 'vowel']);
-        expect(line).to.include('[["Frequency",{"type":"number","format":"percent"}]]');
+        expect(data.types).to.deep.equal({ Frequency: { type: 'number', format: 'percent' } });
         expect(rows.every(([, frequency]) => typeof frequency === 'number')).to.equal(true);
         expect(
           rows.every(([letter, , type]) => type === ('AEIOU'.includes(letter) ? 'vowel' : 'consonant')),
         ).to.equal(true);
-        expect(line.slice(0, line.indexOf('], ['))).to.include('Type');
-        expect(code).to.include('Letters = copyTable("Letters", "English letters");');
+        expect(data.columns).to.include('Type');
+        expect(code).to.match(/Letters = copyTable\("Letters", \w+, "Letters__[^"]{20}"\);/);
         expect(code).to.match(/addTableColumn\(Letters, ['"]Colour['"]\)/);
         expect(code).to.match(/getRowText\(\w+, 'Frequency'\)/);
         expect(code).not.to.include("'%'");
@@ -1323,10 +1339,18 @@ export function runTablesTests(flock) {
     describe('reaction time example', function () {
       it('works out seconds, rating and colour before adding each row', async function () {
         const res = await fetch('/examples/reaction_time.flock');
-        const code = compileFlockProject(await res.json());
-        expect(code).to.include(
-          `Reactions = createTable("Reactions", ['Try', 'Milliseconds', 'Seconds', 'Rating', 'Colour'], [], [["Milliseconds",{"type":"number","unit":"ms"}],["Seconds",{"type":"number","unit":"s"}],["Colour",{"type":"color"}]]);`
-        );
+        const json = await res.json();
+        const code = compileFlockProject(json);
+        expect(code).to.match(/Reactions = useTable\("Reactions", "Reactions__[^"]{20}"\);/);
+        expect(savedTable(json, 'Reactions')).to.deep.equal({
+          columns: ['Try', 'Milliseconds', 'Seconds', 'Rating', 'Colour'],
+          rows: [],
+          types: {
+            Milliseconds: { type: 'number', unit: 'ms' },
+            Seconds: { type: 'number', unit: 's' },
+            Colour: { type: 'color' },
+          },
+        });
         expect(code).to.match(/addTableRow\(Reactions, \[\w+, \w+, \w+, \w+, \w+\]\)/);
         expect(code).to.match(/addTableRow\(Reactions, \['Average', \w+, \w+, \w+, \w+\]\)/);
         expect(code).not.to.match(/insertTableRow\(Reactions/);
@@ -1342,10 +1366,9 @@ export function runTablesTests(flock) {
     describe('periodic discovery example', function () {
       it('prepares Elements from the 118 saved PubChem elements, leaving gaps to code', async function () {
         const res = await fetch('/examples/periodic_discovery.flock');
-        const code = compileFlockProject(await res.json());
-        const line = code.split('\n').find((each) => each.includes('createTable("PubChem elements"'));
-        const data = JSON.parse(`[${line.slice(line.indexOf('], [') + 3, line.lastIndexOf(')'))}]`);
-        const [rows] = data;
+        const json = await res.json();
+        const code = compileFlockProject(json);
+        const { rows } = savedTable(json, 'PubChem elements');
         expect(rows.map(([number]) => number)).to.deep.equal(
           Array.from({ length: 118 }, (_, i) => i + 1)
         );
@@ -1353,11 +1376,11 @@ export function runTablesTests(flock) {
         expect(rows.filter((row) => row[3] === '')).to.have.length(13);
         expect(code).to.match(/setTableValue\(Elements, findTableRow\(Elements, ['"]Symbol['"], ['"]Al['"]/);
         expect(rows.filter((row) => row[7] === '')).to.have.length(10);
-        expect(rows[45][7]).to.equal('6985');
+        expect(rows[45][7]).to.equal('#66998855');
         expect(code).to.match(/findTableRow\(Elements, ['"]Symbol['"], ['"]Pd['"]/);
         expect(rows.every((row) => row[3] === '' || typeof row[3] === 'number')).to.equal(true);
         expect(code).to.match(/setTableValue\(Elements, [^,]+, ['"]Year['"]/);
-        expect(code).to.include('Elements = copyTable("Elements", "PubChem elements");');
+        expect(code).to.match(/Elements = copyTable\("Elements", \w+, "Elements__[^"]{20}"\);/);
         expect(code).to.match(/addTableColumn\(Elements, ['"]Description['"]\)/);
         expect(code).to.match(/setTableValue\(Elements, [^,]+, ['"]Description['"]/);
         expect(() => flock.prepareUserCode(code)).not.to.throw();
@@ -1526,9 +1549,8 @@ export function runTablesTests(flock) {
       });
 
       it('saves every row but autosaves only the first rows', function () {
-        const creator = loadCreator({ columns: ['n'], rows: [] });
         const rows = Array.from({ length: AUTOSAVE_TABLE_MAX_ROWS + 5 }, (_, i) => [i]);
-        expect(storeTableData(creator, ['n'], rows)).to.equal(true);
+        const creator = loadCreator({ columns: ['n'], rows });
         insertStartRow(creator, rows.length);
         expect(saveStartData(creator).rows).to.have.length(AUTOSAVE_TABLE_MAX_ROWS + 6);
         const capped = withSavedRowLimit(AUTOSAVE_TABLE_MAX_ROWS, () => saveStartData(creator));
@@ -1572,8 +1594,8 @@ export function runTablesTests(flock) {
             { keepCanvasAspect: true }
           );
           expect(loadErrors).to.deep.equal([]);
-          expect(liveTable('T').rows).to.deep.equal([[7]]);
-          expect(liveTable('Old')).to.equal(null);
+          expect(tableNamed('T').rows).to.deep.equal([[7]]);
+          expect(tableNamed('Old')).to.equal(null);
         } finally {
           console.error = consoleError;
           stop();
@@ -1703,8 +1725,8 @@ export function runTablesTests(flock) {
         const [owner] = workspace.getBlocksByType('table_get_column', false);
         expect(options(owner)).to.deep.equal(['Name', 'Height', 'Floors']);
         const code = compileFlockProject(json);
-        expect(code).to.include(
-          `Tall = copyTable("Tall", "Buildings");\n  addTableColumn(Tall, 'Floors');`
+        expect(code).to.match(
+          /Tall = copyTable\("Tall", Buildings, "Tall__[^"]{20}"\);\n {2}addTableColumn\(Tall, 'Floors'\);/
         );
         expect(() => flock.prepareUserCode(code)).not.to.throw();
       });
@@ -2177,8 +2199,9 @@ export function runTablesTests(flock) {
               )
             )
           );
+        const withoutKeys = (code) => code.replace(/__[^"]{20}"/g, '__"');
         const code = compile(menu("Bob's name"));
-        expect(code).to.equal(compile(text("Bob's name")));
+        expect(withoutKeys(code)).to.equal(withoutKeys(compile(text("Bob's name"))));
         expect(code).to.include("getTableColumn(Buildings, 'Bob\\'s name')");
       });
 
@@ -2260,20 +2283,13 @@ export function runTablesTests(flock) {
         expect(keys()).to.deep.equal(['table_row_length']);
       });
 
-      it('generates start rows matched to the columns by name', function () {
-        const code = compileFlockProject(
-          project(
-            creatorWith(
-              { columns: ['Height', 'Name', 'Gone'], rows: [[828, 'Burj "Khalifa"', 'x']] },
-              'Name',
-              'Height',
-              'New'
-            )
-          )
-        );
-        expect(code, code).to.include(
-          `createTable("Buildings", ['Name', 'Height', 'New'], [["Burj \\"Khalifa\\"",828,""]]);`
-        );
+      it('keeps start rows matched to the columns by name, out of the code', function () {
+        const extraState = { columns: ['Height', 'Name', 'Gone'], rows: [[828, 'Burj "Khalifa"', 'x']] };
+        const code = compileFlockProject(project(creatorWith(extraState, 'Name', 'Height', 'New')));
+        expect(code, code).to.match(/Buildings = useTable\("Buildings", "Buildings__[^"]{20}"\);/);
+        expect(code).not.to.include('Khalifa');
+        const creator = load(extraState, 'Name', 'Height', 'New');
+        expect(startData(creator).rows).to.deep.equal([['Burj "Khalifa"', 828, '']]);
         expect(() => flock.prepareUserCode(code)).not.to.throw();
       });
 
@@ -3361,7 +3377,7 @@ export function runTablesTests(flock) {
         const reloaded = workspace.getBlocksByType('table_create', false)[0];
         expect(startColumnSpecs(reloaded)[0]).to.deep.equal({ name: '__proto__', type: 'number' });
         const code = compileFlockProject(json);
-        expect(code, code).to.include('[["__proto__",{"type":"number"}]]');
+        expect(code, code).to.match(/Shop = useTable\("Shop", "Shop__[^"]{20}"\);/);
         flock.createTable('Odd', ['__proto__'], [['7']], [['__proto__', { type: 'number' }]]);
         expect(flock.getTableValue('Odd', 1, '__proto__')).to.equal(7);
       });
@@ -3743,9 +3759,8 @@ export function runTablesTests(flock) {
             )
           )
         );
-        expect(code, code).to.include(
-          `Shop = createTable("Shop", ['Price', 'When'], [], ${JSON.stringify(Object.entries(types))});`
-        );
+        expect(code, code).to.match(/Shop = useTable\("Shop", "Shop__[^"]{20}"\);/);
+        expect(startData(load(['Price', 'When'], { columns: ['Price', 'When'], rows: [], types })).types).to.deep.equal(types);
         expect(code, code).to.include('addTableRow(Shop, [2.5, "2026-11-22"]);');
         expect(() => flock.prepareUserCode(code)).not.to.throw();
       });
@@ -4348,6 +4363,7 @@ export function runTablesTests(flock) {
           this.timeout(20000);
           const creator = load(['Name']);
           flock.createTable('Shop', ['Name'], numbered(400000));
+          registerTable(tableKey('Shop', creator.id), liveTable('Shop'));
           await withEditorStyles(() => {
             openTableView(creator);
             expect(drawn()).to.be.below(60);

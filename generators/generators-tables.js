@@ -7,7 +7,8 @@ import {
   passLocalVariableIds,
 } from './generators-utilities.js';
 import { optionValue } from '../runtime/engine/data.js';
-import { addedColumnType, startColumns, startData, startRows } from '../blocks/tableData.js';
+import { addedColumnType } from '../blocks/tableData.js';
+import { tableKey } from '../api/tables.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../blocks/boardPlacementOptions.js';
 import {
   PIE_COUNT_ROWS,
@@ -26,32 +27,26 @@ export function registerTablesGenerators(javascriptGenerator) {
 
   javascriptGenerator.forBlock['table_create'] = function (block) {
     const { generatedName, userVariableName } = getVariableInfo(block, 'VAR');
-    const columns = `[${startColumns(block)
-      .map((name) => javascriptGenerator.quote_(name))
-      .join(', ')}]`;
-    const rows = startRows(block);
-    const { types } = startData(block);
-    const entries = Object.entries(types);
-    const typed = entries.length ? `, ${JSON.stringify(entries)}` : '';
-    const data = rows.length || typed ? `, ${JSON.stringify(rows)}${typed}` : '';
-    return `${generatedName} = createTable(${JSON.stringify(userVariableName)}, ${columns}${data});\n`;
+    const key = tableKey(userVariableName, block.id);
+    return `${generatedName} = useTable(${JSON.stringify(userVariableName)}, ${JSON.stringify(key)});\n`;
   };
 
   javascriptGenerator.forBlock['table_from'] = function (block, generator) {
     const { generatedName, userVariableName } = getVariableInfo(block, 'VAR');
-    const source = getVariableInfo(block, 'SOURCE').userVariableName;
+    const source = tableVar(block, 'SOURCE');
     const steps = generator.statementToCode(block, 'DO');
-    const copy = `copyTable(${JSON.stringify(userVariableName)}, ${JSON.stringify(source)})`;
+    const key = JSON.stringify(tableKey(userVariableName, block.id));
+    const copy = `copyTable(${JSON.stringify(userVariableName)}, ${source}, ${key})`;
     return `${generatedName} = ${copy};\n${steps.replace(new RegExp(`^${generator.INDENT}`, 'gm'), '')}`;
   };
 
   javascriptGenerator.forBlock['create_board'] = function (block) {
-    const { userVariableName } = getVariableInfo(block, 'TABLE');
+    const table = tableVar(block);
     if (isScreenBoard(block)) {
       const board = getVariableInfo(block, 'ID_VAR');
       const field = (name, fallback) => JSON.stringify(block.getFieldValue(name) || fallback);
       const options = [
-        `table: ${JSON.stringify(userVariableName)}`,
+        `table: ${table}`,
         `color: ${value(block, 'COLOR', '"#1f2937"')}`,
         `width: ${value(block, 'WIDTH', '4')}`,
         `height: ${value(block, 'HEIGHT', '3')}`,
@@ -69,7 +64,7 @@ export function registerTablesGenerators(javascriptGenerator) {
 `;
     }
     return createMesh(block, 'Board', [
-      `table: ${JSON.stringify(userVariableName)}`,
+      `table: ${table}`,
       `color: ${value(block, 'COLOR', '"#1f2937"')}`,
       `width: ${value(block, 'WIDTH', '4')}`,
       `height: ${value(block, 'HEIGHT', '3')}`,
@@ -80,10 +75,9 @@ export function registerTablesGenerators(javascriptGenerator) {
   };
 
   javascriptGenerator.forBlock['create_pie_chart'] = function (block) {
-    const { userVariableName } = getVariableInfo(block, 'TABLE');
     const field = (name, fallback) => JSON.stringify(block.getFieldValue(name) ?? fallback);
     return createMesh(block, 'PieChart', [
-      `table: ${JSON.stringify(userVariableName)}`,
+      `table: ${tableVar(block)}`,
       `labels: ${field('LABELS', '')}`,
       `sizes: ${field('SIZES', PIE_COUNT_ROWS)}`,
       `colours: ${field('COLOURS', PIE_DEFAULT_COLOURS)}`,
@@ -94,10 +88,9 @@ export function registerTablesGenerators(javascriptGenerator) {
   };
 
   javascriptGenerator.forBlock['create_pictogram'] = function (block) {
-    const { userVariableName } = getVariableInfo(block, 'TABLE');
     const field = (name, fallback) => JSON.stringify(block.getFieldValue(name) ?? fallback);
     return createMesh(block, 'Pictogram', [
-      `table: ${JSON.stringify(userVariableName)}`,
+      `table: ${tableVar(block)}`,
       `labels: ${field('LABELS', '')}`,
       `sizes: ${field('SIZES', PIE_COUNT_ROWS)}`,
       `each: ${value(block, 'EACH', String(PICTOGRAM_EACH))}`,

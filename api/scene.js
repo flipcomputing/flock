@@ -1,7 +1,7 @@
 import { TEXTURE_TILE_SIZE } from '../config.js';
 import { assetUrl } from './assets.js';
 import { isHeightDirection } from './material.js';
-import { tableContents } from './tables.js';
+import { tableContents, tableLabel } from './tables.js';
 import { terrainGrid, terrainHeightAt, terrainKey, terrainLayout } from './terrain.js';
 import {
   isBodyAlive,
@@ -1204,7 +1204,7 @@ export const flockScene = {
       flock.reportBlockError({
         api: 'createMapFromTable',
         key,
-        values: { table: name, ...values, ...column },
+        values: { table: tableLabel(name), ...values, ...column },
       });
     }
     flock.createMap({ grid }, material);

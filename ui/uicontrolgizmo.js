@@ -9,6 +9,7 @@ import { readColourValue } from './blockmesh.js';
 import { anchorAxis } from '../api/ui.js';
 import { svgIcon } from './dom.js';
 import { MONITOR_DEFAULTS } from '../blocks/monitorOptions.js';
+import { tableRefOf } from './tableLiveSync.js';
 
 const KEY_STEP = 10;
 const KEY_STEP_FINE = 1;
@@ -73,7 +74,7 @@ const UI_BLOCKS = {
       SIZE: { option: 'size', empty: 0 },
     },
     fields: ALIGN_FIELDS,
-    extra: (block) => ({ table: block.getField('TABLE')?.getVariable?.()?.name ?? '' }),
+    extra: (block) => ({ table: tableRefOf(block) }),
   },
   show_variable: {
     inputs: {
