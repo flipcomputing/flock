@@ -1015,13 +1015,24 @@ function relayoutCopies(block, changeEvent) {
     return false;
   }
   const changed = block.workspace.getBlockById(changeEvent.blockId);
-  if (changed === block && changeEvent.name in COPIES_LINK_FIELDS) {
+  const scaleBlock = block.getInputTargetBlock('SCALE');
+  const relink =
+    changed === block
+      ? changeEvent.name in COPIES_LINK_FIELDS || changeEvent.name === 'SCALE_MODE'
+      : Boolean(changed) && changed === scaleBlock && changeEvent.name === 'NUM';
+  if (relink) {
     if (cloneRebuildTimers.has(block.id)) return false;
+    const fixed = block.getFieldValue('SCALE_MODE') === 'UNIT';
+    if (fixed && !scaleBlock?.getField('NUM')) return false;
     const links = {};
     for (const [field, key] of Object.entries(COPIES_LINK_FIELDS)) {
       links[key] = block.getFieldValue(field);
     }
-    return flock._relinkCollection(block.id, links);
+    return flock._relinkCollection(
+      block.id,
+      links,
+      fixed ? readNumberInput(block, 'SCALE', 1) : null
+    );
   }
   const countBlock = block.getInputTargetBlock('COUNT');
   if (changed && changed === countBlock && changeEvent.name === 'NUM') {

@@ -1107,6 +1107,10 @@ function createCopiesInternal(block) {
               label: block.getFieldValue('LABEL'),
               note: block.getFieldValue('NOTE'),
             },
+            scale:
+              block.getFieldValue('SCALE_MODE') === 'UNIT'
+                ? readNumberInput(block, 'SCALE', 1)
+                : null,
           }
         : { count: readNumberInput(block, 'COUNT', 1) }),
       layout: block.getFieldValue('LAYOUT'),

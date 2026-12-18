@@ -1105,3 +1105,20 @@ export const cases = {
     );
   })(),
 };
+
+cases.copies_table_scale = (() => {
+  const project = structuredClone(cases.copies_table);
+  const find = (block) => {
+    if (!block) return null;
+    if (block.type === 'create_table_copies') return block;
+    for (const input of Object.values(block.inputs ?? {})) {
+      const found = find(input.block);
+      if (found) return found;
+    }
+    return find(block.next?.block);
+  };
+  const copies = project.blocks.blocks.map(find).find(Boolean);
+  copies.fields.SCALE_MODE = 'UNIT';
+  copies.inputs.SCALE = num(2);
+  return project;
+})();

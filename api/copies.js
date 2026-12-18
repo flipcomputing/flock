@@ -194,11 +194,19 @@ function labelContent(cell) {
   return text ? { text: shortLabel(text) } : null;
 }
 
+export function copyScale(scale) {
+  const per = Number(scale);
+  return scale !== null && scale !== undefined && scale !== '' && Number.isFinite(per) && per > 0
+    ? per
+    : null;
+}
+
 // One entry per row: the width, height, depth and size factors (from zero,
-// size by volume), the colour, material, alpha (a percentage, or from zero)
+// size by volume; or, with units, so a value of units.per is one world unit
+// long, or one cubic unit, for a template units.size across), the colour, material, alpha (a percentage, or from zero)
 // label and note (lowest to highest value over two octaves); a missing
 // entry keeps the template's own.
-export function copyLinkValues(table, links, count, baseColour) {
+export function copyLinkValues(table, links, count, baseColour, units = null) {
   const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
   const rows = (Array.isArray(table?.rows) ? table.rows : []).slice(0, Math.max(0, count));
   const values = rows.map(() => ({}));
@@ -216,8 +224,24 @@ export function copyLinkValues(table, links, count, baseColour) {
       if (value !== null) values[i][key] = factor(Math.max(value / highest, SHORTEST));
     });
   };
-  for (const key of Object.keys(AXIS_LINKS)) fromZero(key, (share) => share * LONGEST);
-  fromZero('size', (share) => Math.cbrt(share) * BIGGEST);
+  const inUnits = (key, factor) => {
+    const column = cellsOf(links[key]);
+    if (!column || columnKind(column.spec, column.cells) !== 'number') return;
+    column.cells.map(cellNumber).forEach((value, i) => {
+      if (value !== null) values[i][key] = factor(Math.max(value / units.per, SHORTEST));
+    });
+  };
+  if (units) {
+    const { x, y, z } = units.size;
+    for (const [key, axis] of Object.entries(AXIS_LINKS)) {
+      const across = units.size[axis];
+      if (across > 0) inUnits(key, (length) => length / across);
+    }
+    if (x * y * z > 0) inUnits('size', (amount) => Math.cbrt(amount / (x * y * z)));
+  } else {
+    for (const key of Object.keys(AXIS_LINKS)) fromZero(key, (share) => share * LONGEST);
+    fromZero('size', (share) => Math.cbrt(share) * BIGGEST);
+  }
   const colour = cellsOf(links.colour);
   if (colour) {
     colourValues(colour.cells, colour.spec, baseColour).forEach((value, i) => {
@@ -316,6 +340,19 @@ function keepBottom(mesh, change) {
   mesh.computeWorldMatrix(true);
 }
 
+function unscaledSize(mesh) {
+  const saved = mesh.metadata?.originalMin && mesh.metadata?.originalMax;
+  const { min, max } = saved
+    ? { min: mesh.metadata.originalMin, max: mesh.metadata.originalMax }
+    : mesh.getTotalVertices() > 0
+      ? {
+          min: mesh.getBoundingInfo().boundingBox.minimum,
+          max: mesh.getBoundingInfo().boundingBox.maximum,
+        }
+      : flock.getHierarchyLocalBounds(mesh);
+  return max.subtract(min);
+}
+
 function resized(mesh) {
   flock.retileTextures?.(mesh);
   flock.updatePhysics?.(mesh);
@@ -329,6 +366,7 @@ function startTableSync({
   template,
   table,
   links,
+  scale,
   blockKey,
   copiesId,
   addCopy,
@@ -498,9 +536,17 @@ function startTableSync({
       const colours = coloured ? meshColours(template) : [];
       const keepColours = own?.colours && colours[0] === own.applied;
       const keepScaling = own?.scaled?.equalsWithEpsilon(template.scaling, 1e-6);
+      const scaling = keepScaling ? own.scaling : template.scaling.clone();
+      const size = unscaledSize(template).multiplyInPlace(scaling);
+      if (template.parent) {
+        const parentScale = new flock.BABYLON.Vector3();
+        template.parent.computeWorldMatrix(true).decompose(parentScale);
+        size.multiplyInPlace(parentScale);
+      }
       own = {
-        scaling: keepScaling ? own.scaling : template.scaling.clone(),
+        scaling,
         scaled: keepScaling ? own.scaled : null,
+        size: { x: Math.abs(size.x), y: Math.abs(size.y), z: Math.abs(size.z) },
         k: (bottom - template.getAbsolutePosition().y) / scaleY,
         colours: keepColours ? own.colours : colours,
         applied: keepColours ? own.applied : null,
@@ -509,7 +555,8 @@ function startTableSync({
     },
     compute() {
       const base = flock.getColorFromString(own.colours[0] ?? FALLBACK_COLOUR);
-      values = copyLinkValues(liveTable(sync.table), links, sync.count(), base);
+      const units = scale ? { per: scale, size: own.size } : null;
+      values = copyLinkValues(liveTable(sync.table), links, sync.count(), base, units);
       extent = {};
       for (const [key, axis] of Object.entries(AXIS_LINKS)) {
         extent[axis] = Math.max(1, ...values.map((value) => (value[key] ?? 1) * (value.size ?? 1)));
@@ -631,8 +678,9 @@ function startTableSync({
       sync.stop();
       sync.restore();
     },
-    relink(next) {
+    relink(next, nextScale) {
       links = next;
+      scale = nextScale;
       scaled ||= scales(links);
       coloured ||= paints(links);
       watchNotes();
@@ -950,6 +998,7 @@ export const flockCopies = {
     count = 1,
     table = null,
     links = null,
+    scale = null,
     layout = 'ROW',
     spacing = 1.2,
     perRow = 3,
@@ -1106,6 +1155,7 @@ export const flockCopies = {
           template,
           table,
           links: copyLinks(links),
+          scale: copyScale(scale),
           blockKey,
           copiesId,
           addCopy: makeCopy,
@@ -1177,10 +1227,10 @@ export const flockCopies = {
       }
     });
   },
-  _relinkCollection(blockKey, links) {
+  _relinkCollection(blockKey, links, scale = null) {
     const syncs = [...tableSyncs].filter((sync) => sync.blockKey === blockKey);
     whileUnturned(turnGroups(blockKey, true), () => {
-      for (const sync of syncs) sync.relink(copyLinks(links));
+      for (const sync of syncs) sync.relink(copyLinks(links), copyScale(scale));
     });
     return syncs.length > 0;
   },

@@ -465,7 +465,7 @@ export default {
   create_copies:
     'add collection %1 from %2 count: %3 \nlayout: %4 spacing: %5 per row: %6 \neach: %7 number: %8 %9',
   create_table_copies:
-    'add collection %1 from %2 rows of %3 \nlayout: %4 spacing: %5 per row: %6 \nvolume: %10 width: %7 height: %8 depth: %9 \ncolor: %11 material: %12 alpha: %13 label: %14 note: %15 %16 \neach: %17 row: %18 number: %19 %20',
+    'add collection %1 from %2 rows of %3 \nlayout: %4 spacing: %5 per row: %6 \nvolume: %10 width: %7 height: %8 depth: %9 scale: %16 %17 %18 \ncolor: %11 material: %12 alpha: %13 label: %14 note: %15 %19 \neach: %20 row: %21 number: %22 %23',
   create_board:
     'add board %1 showing %2 %3 width: %4 height: %5 rows: %6 size: %11 \n%10 x: %7 y: %8 z: %9',
   create_pictogram:
@@ -1649,8 +1649,10 @@ export default {
   create_copies_tooltip:
     'Add a collection of copies of an object in a row, stack, grid or circle. The object is the first item. The first section runs for each item, with its number.',
   create_table_copies_tooltip:
-    'Add one copy of an object for each row of a table. Volume, width, height, depth, color, material, alpha, label and note can come from columns. Click an object to play its note. The object is the first item. It changes when the table changes.',
+    'Add one copy of an object for each row of a table. Volume, width, height, depth, color, material, alpha, label and note can come from columns. Set a scale to compare collections. Click an object to play its note. The object is the first item. It changes when the table changes.',
   copies_link_none: 'none',
+  copies_scale_AUTO_option: 'auto',
+  copies_scale_UNIT_option: '1 unit =',
   create_pie_chart_tooltip:
     'Add a 3D pie chart of a table. Each label gets one slice. Its size is the amount from a number column, or from counting rows. It changes when the table changes.',
   pie_count_rows: 'count rows',

@@ -617,6 +617,13 @@ export function defineSceneBlocks() {
           link('ALPHA', true),
           link('LABEL', false),
           link('NOTE', true),
+          {
+            type: 'field_dropdown',
+            name: 'SCALE_MODE',
+            options: ['AUTO', 'UNIT'].map((value) => [getOption(`copies_scale_${value}`), value]),
+          },
+          { type: 'input_dummy', name: 'SCALE_ROW' },
+          { type: 'input_value', name: 'SCALE', check: 'Number' },
           { type: 'input_dummy', name: 'LINKS' },
         ],
         [{ type: 'field_grabbable_variable', name: 'ROW_VAR', variable: 'row' }]
@@ -634,6 +641,14 @@ export function defineSceneBlocks() {
       };
       this.getField('SIZE').setValidator(showAxisLinks);
       showAxisLinks(this.getFieldValue('SIZE'));
+      this.getInput('SCALE').connection.setShadowState({ type: 'math_number', fields: { NUM: 1 } });
+      const showScale = (mode) => {
+        this.getInput('SCALE').setVisible(mode === 'UNIT');
+        if (this.rendered) this.queueRender();
+        return mode;
+      };
+      this.getField('SCALE_MODE').setValidator(showScale);
+      showScale(this.getFieldValue('SCALE_MODE'));
     },
   };
 }

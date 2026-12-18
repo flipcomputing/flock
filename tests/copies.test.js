@@ -1,10 +1,15 @@
 import { expect } from 'chai';
+import * as Blockly from 'blockly';
+import { createMeshOnCanvas } from '../ui/addmeshes.js';
+import { dispatchBlockEvent, enableBlockHandlers } from '../blocks/blocks.js';
+import { meshMap } from '../generators/generators.js';
 import {
   colourShade,
   copyColumnDefaults,
   copyCount,
   copyLinkValues,
   copyOffsets,
+  copyScale,
   MAX_COPIES,
   NO_LINK,
 } from '../api/copies.js';
@@ -86,6 +91,43 @@ export function runCopiesTests(flock) {
       it('scales size from zero by volume so the largest is twice as big', function () {
         const values = copyLinkValues(table(['Pop'], [[1], [2], [8]]), { size: 'pop' }, 3, '');
         expect(values.map((value) => value.size)).to.deep.equal([1, Math.cbrt(0.25) * 2, 2]);
+      });
+
+      it('sizes axes in world units when given a scale', function () {
+        const values = copyLinkValues(
+          table(['H'], [[10], [5], [0], [-2], ['']]),
+          { height: 'H', width: 'H' },
+          5,
+          '',
+          { per: 5, size: { x: 2, y: 0.5, z: 1 } }
+        );
+        expect(values.map((value) => value.height)).to.deep.equal([4, 2, 0.02, 0.02, undefined]);
+        expect(values.map((value) => value.width)).to.deep.equal([1, 0.5, 0.005, 0.005, undefined]);
+      });
+
+      it('sizes by volume in cubic world units when given a scale', function () {
+        const values = copyLinkValues(table(['V'], [[8], [27]]), { size: 'V' }, 2, '', {
+          per: 1,
+          size: { x: 1, y: 1, z: 1 },
+        });
+        expect(values[0].size).to.be.closeTo(2, 1e-9);
+        expect(values[1].size).to.be.closeTo(3, 1e-9);
+      });
+
+      it('uses the same scale for tables with different largest values', function () {
+        const units = { per: 10, size: { x: 1, y: 1, z: 1 } };
+        const small = copyLinkValues(table(['N'], [[10], [20]]), { height: 'N' }, 2, '', units);
+        const big = copyLinkValues(table(['N'], [[20], [40]]), { height: 'N' }, 2, '', units);
+        expect(small.map((value) => value.height)).to.deep.equal([1, 2]);
+        expect(big.map((value) => value.height)).to.deep.equal([2, 4]);
+      });
+
+      it('treats a missing or non-positive scale as auto', function () {
+        for (const scale of [null, undefined, '', 0, -1, 'big', NaN, Infinity]) {
+          expect(copyScale(scale)).to.equal(null);
+        }
+        expect(copyScale(2.5)).to.equal(2.5);
+        expect(copyScale('4')).to.equal(4);
       });
 
       it('scales width and depth from zero like height', function () {
@@ -979,7 +1021,7 @@ export function runCopiesTests(flock) {
           expect(alphas()).to.deep.equal([1, 1]);
         });
 
-        async function linkedScales(id, links, layout = 'ROW') {
+        async function linkedScales(id, links, layout = 'ROW', scale = null) {
           const boxId = makeBox(`copiesSrc__${id}`);
           const table = makeTable(`copiesTable${id}`, [
             ['a', 4, 'x'],
@@ -991,6 +1033,7 @@ export function runCopiesTests(flock) {
             table,
             links,
             layout,
+            scale,
             blockKey: `${id}Key`,
           });
           expect(await pollUntil(() => copiesOf(id).length === 1)).to.be.true;
@@ -1020,6 +1063,62 @@ export function runCopiesTests(flock) {
           const half = Math.cbrt(0.5) * 2;
           expect(scales[0]).to.deep.equal([2, 2, 2]);
           for (const value of scales[1]) expect(value).to.be.closeTo(half, 1e-6);
+        });
+
+        it('sizes linked axes in world units with a scale', async function () {
+          const { template, copy, scales } = await linkedScales(
+            'copiesTestUnits',
+            { height: 'Height' },
+            'ROW',
+            1
+          );
+          expect(scales).to.deep.equal([
+            [1, 4, 1],
+            [1, 2, 1],
+          ]);
+          const tall = (mesh) => {
+            const { min, max } = flock.getEffectiveWorldBounds(mesh);
+            return max.y - min.y;
+          };
+          expect(tall(template)).to.be.closeTo(4, 1e-4);
+          expect(tall(copy)).to.be.closeTo(2, 1e-4);
+          expect(flock._relinkCollection('copiesTestUnitsKey', { height: 'Height' }, 4)).to.be.true;
+          expect(tall(template)).to.be.closeTo(1, 1e-4);
+          expect(tall(copy)).to.be.closeTo(0.5, 1e-4);
+          flock._relinkCollection('copiesTestUnitsKey', { height: 'Height' });
+          expect(template.scaling.y).to.equal(3);
+        });
+
+        it('sizes in world units inside a scaled parent', async function () {
+          const parentId = makeBox('copiesSrc__unitsParent');
+          const boxId = makeBox('copiesSrc__unitsChild');
+          const parent = flock.scene.getMeshByName(parentId);
+          parent.scaling.set(2, 2, 2);
+          parent.computeWorldMatrix(true);
+          await flock.setParent(parentId, boxId);
+          const table = makeTable('copiesTableUnitsParent', [
+            ['a', 4, 'x'],
+            ['b', 2, 'x'],
+          ]);
+          flock.createCopies({
+            sourceMeshName: boxId,
+            copiesId: 'copiesTestUnitsParent',
+            table,
+            links: { height: 'Height' },
+            scale: 1,
+            blockKey: 'copiesTestUnitsParentKey',
+          });
+          expect(await pollUntil(() => copiesOf('copiesTestUnitsParent').length === 1)).to.be.true;
+          const template = flock.scene.getMeshByName(boxId);
+          const tall = (mesh) => {
+            mesh.computeWorldMatrix(true);
+            const { min, max } = flock.getEffectiveWorldBounds(mesh);
+            return max.y - min.y;
+          };
+          await pollUntil(() => Math.abs(tall(template) - 4) < 1e-3, 1200);
+          expect(tall(template)).to.be.closeTo(4, 1e-3);
+          flock._relinkCollection('copiesTestUnitsParentKey', { height: 'Height' }, 2);
+          expect(tall(template)).to.be.closeTo(2, 1e-3);
         });
 
         it('changes links on the items it already made', async function () {
@@ -1144,6 +1243,220 @@ export function runCopiesTests(flock) {
           await new Promise((resolve) => setTimeout(resolve, 300));
           expect(copiesOf('copiesTestT4')).to.have.length(0);
         });
+      });
+    });
+
+    describe('table collection block in the editor', function () {
+      this.timeout(10000);
+      let ws;
+      let ownWorkspace = null;
+      let startBlock;
+      let dispatch;
+      let otherTable = null;
+      const number = (n) => ({ shadow: { type: 'math_number', fields: { NUM: n } } });
+      const copiesId = 'scaleForest';
+      const copiesOf = (id) =>
+        flock.scene.meshes.filter(
+          (m) => m.metadata?.copiesId === id && !m.metadata.lookVisual && !m.isDisposed()
+        );
+
+      function withHeadlessBlocks(fn) {
+        const stubs = ['initSvg', 'render'].filter((name) => !Blockly.Block.prototype[name]);
+        stubs.forEach((name) => (Blockly.Block.prototype[name] = function () {}));
+        try {
+          return fn();
+        } finally {
+          stubs.forEach((name) => delete Blockly.Block.prototype[name]);
+        }
+      }
+
+      before(function () {
+        if (Blockly.common?.setMainWorkspace && !Blockly.getMainWorkspace()) {
+          ownWorkspace = new Blockly.Workspace();
+          Blockly.common.setMainWorkspace(ownWorkspace);
+        }
+        ws = Blockly.getMainWorkspace();
+        enableBlockHandlers(ws);
+      });
+
+      after(function () {
+        ownWorkspace?.dispose();
+      });
+
+      beforeEach(function () {
+        flock.createTable('scaleTrees', ['Name', 'Height'], [['a', 4], ['b', 2]], {
+          Height: { type: 'number' },
+        });
+        startBlock = null;
+      });
+
+      afterEach(function () {
+        if (dispatch) ws.removeChangeListener(dispatch);
+        dispatch = null;
+        flock._disposeCollection(copiesId);
+        const box = startBlock?.getInputTargetBlock('DO');
+        if (box) {
+          flock.scene.meshes
+            .filter((m) => m.metadata?.blockKey === box.id && !m.isDisposed())
+            .forEach((m) => flock.disposeMesh(m));
+          delete meshMap[box.id];
+          delete meshMap[box.getNextBlock()?.id];
+        }
+        Blockly.Events.disable();
+        try {
+          startBlock?.dispose(false);
+          otherTable?.dispose(false);
+          otherTable = null;
+          for (const id of ['v_scaleBox', 'v_scaleForest', 'v_scaleTrees', 'v_scaleTrees2']) {
+            if (ws.getVariableById(id)) ws.deleteVariableById(id);
+          }
+        } finally {
+          Blockly.Events.enable();
+        }
+        flock.tables?.delete('scaleTrees');
+        flock.tables?.delete('scaleTrees2');
+      });
+
+      async function buildInEditor(scaleMode, scale = 1) {
+        Blockly.Events.disable();
+        try {
+          ws.createVariable('scaleBox', '', 'v_scaleBox');
+          ws.createVariable(copiesId, '', 'v_scaleForest');
+          ws.createVariable('scaleTrees', 'Table', 'v_scaleTrees');
+          const copies = {
+            type: 'create_table_copies',
+            fields: {
+              ID_VAR: { id: 'v_scaleForest' },
+              SOURCE_MESH: { id: 'v_scaleBox' },
+              TABLE: { id: 'v_scaleTrees' },
+              HEIGHT: 'Height',
+              SIZE: '__none__',
+              LAYOUT: 'ROW',
+              SCALE_MODE: scaleMode,
+            },
+            inputs: { SPACING: number(1.2), PER_ROW: number(3), SCALE: number(scale) },
+          };
+          const box = {
+            type: 'create_box',
+            fields: { ID_VAR: { id: 'v_scaleBox' } },
+            inputs: {
+              WIDTH: number(1),
+              HEIGHT: number(1),
+              DEPTH: number(1),
+              X: number(0),
+              Y: number(0),
+              Z: number(0),
+            },
+            next: { block: copies },
+          };
+          startBlock = withHeadlessBlocks(() =>
+            Blockly.serialization.blocks.append(
+              { type: 'start', inputs: { DO: { block: box } } },
+              ws
+            )
+          );
+        } finally {
+          Blockly.Events.enable();
+        }
+        const boxBlock = startBlock.getInputTargetBlock('DO');
+        const copiesBlock = boxBlock.getNextBlock();
+        withHeadlessBlocks(() => createMeshOnCanvas(boxBlock));
+        withHeadlessBlocks(() => createMeshOnCanvas(copiesBlock));
+        expect(await pollUntil(() => flock._collectionExists(copiesId) === true)).to.be.true;
+        const template = flock.scene.meshes.find(
+          (m) => m.metadata?.blockKey === boxBlock.id && !m.metadata?.copiesId && !m.isDisposed()
+        );
+        dispatch = (event) => dispatchBlockEvent(ws, event);
+        ws.addChangeListener(dispatch);
+        return { copiesBlock, template };
+      }
+
+      const tall = (mesh) => {
+        mesh.computeWorldMatrix(true);
+        const { min, max } = flock.getEffectiveWorldBounds(mesh);
+        return max.y - min.y;
+      };
+      const tallest = (template) =>
+        Math.max(tall(template), ...copiesOf(copiesId).map(tall));
+
+      it('loads older blocks as auto and saves the scale', function () {
+        Blockly.Events.disable();
+        try {
+          ws.createVariable('scaleTrees', 'Table', 'v_scaleTrees');
+          const old = withHeadlessBlocks(() =>
+            Blockly.serialization.blocks.append(
+              {
+                type: 'create_table_copies',
+                fields: { TABLE: { id: 'v_scaleTrees' }, HEIGHT: 'Height', SIZE: '__none__' },
+              },
+              ws
+            )
+          );
+          expect(old.getFieldValue('SCALE_MODE')).to.equal('AUTO');
+          expect(old.getInput('SCALE').isVisible()).to.be.false;
+          expect(old.getInputTargetBlock('SCALE')?.getFieldValue('NUM')).to.equal(1);
+          withHeadlessBlocks(() => {
+            old.setFieldValue('UNIT', 'SCALE_MODE');
+            old.getInputTargetBlock('SCALE').setFieldValue(25, 'NUM');
+          });
+          expect(old.getInput('SCALE').isVisible()).to.be.true;
+          const saved = Blockly.serialization.blocks.save(old);
+          old.dispose(false);
+          const loaded = withHeadlessBlocks(() => Blockly.serialization.blocks.append(saved, ws));
+          expect(loaded.getFieldValue('SCALE_MODE')).to.equal('UNIT');
+          expect(loaded.getInput('SCALE').isVisible()).to.be.true;
+          expect(loaded.getInputTargetBlock('SCALE').getFieldValue('NUM')).to.equal(25);
+          loaded.dispose(false);
+        } finally {
+          Blockly.Events.enable();
+        }
+      });
+
+      it('builds with the scale set on the block', async function () {
+        const { template } = await buildInEditor('UNIT', 1);
+        expect(await pollUntil(() => Math.abs(tall(template) - 4) < 1e-3, 1500)).to.be.true;
+        const [copy] = copiesOf(copiesId);
+        expect(await pollUntil(() => Math.abs(tall(copy) - 2) < 1e-3, 1500)).to.be.true;
+      });
+
+      it('builds with auto scale by default', async function () {
+        const { template } = await buildInEditor('AUTO', 1);
+        expect(await pollUntil(() => Math.abs(tall(template) - 3) < 1e-3, 1500)).to.be.true;
+      });
+
+      it('changes the scale live from the block', async function () {
+        const { copiesBlock, template } = await buildInEditor('UNIT', 1);
+        expect(await pollUntil(() => Math.abs(tall(template) - 4) < 1e-3, 1500)).to.be.true;
+        withHeadlessBlocks(() => copiesBlock.getInputTargetBlock('SCALE').setFieldValue(4, 'NUM'));
+        expect(await pollUntil(() => Math.abs(tall(template) - 1) < 1e-3, 1500)).to.be.true;
+        withHeadlessBlocks(() => copiesBlock.setFieldValue('AUTO', 'SCALE_MODE'));
+        expect(await pollUntil(() => Math.abs(tallest(template) - 3) < 1e-3, 1500)).to.be.true;
+        expect(tall(template)).to.be.closeTo(3, 1e-3);
+      });
+
+      it('keeps the scale when changing the table rebuilds the collection', async function () {
+        const { copiesBlock, template } = await buildInEditor('UNIT', 2);
+        expect(await pollUntil(() => Math.abs(tall(template) - 2) < 1e-3, 1500)).to.be.true;
+        flock.createTable('scaleTrees2', ['Name', 'Height'], [['a', 8], ['b', 6]], {
+          Height: { type: 'number' },
+        });
+        withHeadlessBlocks(() => {
+          ws.createVariable('scaleTrees2', 'Table', 'v_scaleTrees2');
+          otherTable = Blockly.serialization.blocks.append(
+            {
+              type: 'table_create',
+              fields: { VAR: { id: 'v_scaleTrees2' } },
+              extraState: { columns: ['Name', 'Height'] },
+            },
+            ws
+          );
+          copiesBlock.setFieldValue('v_scaleTrees2', 'TABLE');
+        });
+        expect(await pollUntil(() => Math.abs(tall(template) - 4) < 1e-3, 3000)).to.be.true;
+        expect(await pollUntil(() => copiesOf(copiesId).length === 1, 3000)).to.be.true;
+        const copyTall = () => tall(copiesOf(copiesId)[0]);
+        await pollUntil(() => Math.abs(copyTall() - 3) < 1e-3, 1500);
+        expect(copyTall()).to.be.closeTo(3, 1e-3);
       });
     });
   });

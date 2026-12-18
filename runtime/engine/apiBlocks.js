@@ -865,6 +865,7 @@ export function registerApiExecutors(map) {
               label: block.getFieldValue('LABEL'),
               note: block.getFieldValue('NOTE'),
             }),
+            ...(block.getFieldValue('SCALE_MODE') === 'UNIT' ? [opt.input('scale', 'SCALE', 1)] : []),
           ]
         : [opt.input('count', 'COUNT', 1)]),
       opt.constant('layout', block.getFieldValue('LAYOUT')),

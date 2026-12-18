@@ -590,7 +590,7 @@ links: ${JSON.stringify({
           alpha: block.getFieldValue('ALPHA'),
           label: block.getFieldValue('LABEL'),
           note: block.getFieldValue('NOTE'),
-        })},`
+        })},${block.getFieldValue('SCALE_MODE') === 'UNIT' ? `\nscale: ${value('SCALE', '1')},` : ''}`
       : `count: ${value('COUNT', '1')},`;
 
     return `${collection} = createCopies({
