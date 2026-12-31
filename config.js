@@ -432,7 +432,7 @@ export const materialNames = [
   'none.png',
   'arrows.png',
   'birds.png',
-  'brick.png',
+  'bricks.png',
   'building.png',
   'butterflies.png',
   'car.png',
