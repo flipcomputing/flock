@@ -72,6 +72,18 @@ You will also find full dev setup for [contributing to Flock XR](https://github.
 
 Flock XR is licensed under the MIT License. By contributing, you agree that your contributions will be licensed under the same license.
 
+### Updating your local copy
+
+If you have [just](https://github.com/casey/just) installed, you can optionally use the included `justfile` to get the latest code and dependencies:
+
+```bash
+just update
+```
+
+This runs `git pull` followed by `npm install`. If you don't have `just`, you can run those two commands yourself instead.
+
+If you're working from a fork, sync it with the main Flock XR repository on GitHub first. Otherwise, `git pull` will only get the changes already in your fork.
+
 ### Project Structure
 
 Flock XR is based on Blockly, the Babylon JS library and the Havok physics engine. Most 3D assets have been created within the project using Blender, with some audio from [Kenney.nl](https://kenney.nl/).
