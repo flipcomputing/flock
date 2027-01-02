@@ -82,6 +82,8 @@ just update
 
 This runs `git pull` followed by `npm install`. If you don't have `just`, you can run those two commands yourself instead.
 
+If you're working from a fork, sync it with the main Flock XR repository on GitHub first. Otherwise, `git pull` will only get the changes already in your fork.
+
 ### Project Structure
 
 Flock XR is based on Blockly, the Babylon JS library and the Havok physics engine. Most 3D assets have been created within the project using Blender, with some audio from [Kenney.nl](https://kenney.nl/).
